@@ -1,0 +1,178 @@
+# Implementation Plan — GraveKeeper
+
+This plan translates [TECHNICAL_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/TECHNICAL_SPEC.md), [GAME_DESIGN_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/GAME_DESIGN_SPEC.md), [UI_AND_CONTROLS_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/UI_AND_CONTROLS_SPEC.md), and [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md) into **7 vertical, playable milestones**.
+
+Each milestone produces a runnable build, preserves clean separation between pure TypeScript core logic (`src/game/core/`, `src/storage/`) and Phaser/Preact presentation, and finishes with automated unit tests (**Vitest**) plus manual desktop & mobile verification.
+
+---
+
+## Milestone Roadmap Overview
+
+```mermaid
+flowchart LR
+    M1["M1: Scaffold,<br/>Data & Bridge"] --> M2["M2: Radial Map,<br/>Camera & Input"]
+    M2 --> M3["M3: Day Loop,<br/>Funerals & Sections"]
+    M3 --> M4["M4: Night Combat,<br/>BFS & Dawn Loop"]
+    M4 --> M5["M5: Stations, 10 Skills<br/>& Pause-to-Aim"]
+    M5 --> M6["M6: Defenses,<br/>Lighting & Audio"]
+    M6 --> M7["M7: Saves, PWA<br/>& Polish"]
+```
+
+---
+
+## Milestone 1: Project Scaffold, Data Modules & UI Bridge
+**Goal:** Establish the Vite + TypeScript + Phaser 3 + Preact + Vitest workspace, crisp `32×32 px` pixel-art rendering pipeline, static data configs, and the typed Preact ↔ Phaser bridge.
+
+### Deliverables
+- **Tooling & Config:** `package.json`, `tsconfig.json`, `vite.config.ts` (including `vite-plugin-pwa` base setup), Vitest configuration, and directory scaffold matching `TECHNICAL_SPEC.md`.
+- **Static Data Layer (`src/data/`):** Strongly typed data definitions for all 5 sections, 3 firearms, 5 rare drops, 10 skills (5 Martial + 5 Spirit), 4 zombie archetypes, 3 plot tiers, funeral speed levels, defenses, and potions from `DATA_AND_BALANCE_SPEC.md`.
+- **Bridge Layer (`src/bridge/`):** Typed Event Bus and reactive HUD/Dialog snapshot store connecting Phaser simulation state to Preact components without 60 FPS DOM churn.
+- **Rendering & Pixel Art Baseline:** `BootScene`, `PreloadScene`, and `GameplayScene` configured with `pixelArt: true`, `roundPixels: true`, `Phaser.Scale.RESIZE`, and DPR cap (`Math.min(devicePixelRatio, 2)`). Generate a cohesive procedural `32×32` dark gothic pixel-art placeholder atlas so the game is visually legible from day one.
+- **UI Shell (`src/ui/`):** Root Preact overlay (`pointer-events: none`), Title Screen shell, minimal HUD layout frame, and Mobile Portrait → **"Rotate Device to Landscape"** lock overlay.
+
+### Exit Criteria
+- `npm run build` and `npm test` pass with zero TypeScript errors.
+- Game boots to Title Screen and transitions into the Phaser viewport with crisp pixel rendering.
+- Resizing to mobile portrait displays the rotate overlay and pauses gameplay cleanly.
+
+---
+
+## Milestone 2: Hand-Crafted Radial Graveyard Map, Camera & Unified Input
+**Goal:** Build the `72×72` radial Chapel-centered graveyard map (`10 / 15 / 20 / 25 / 30` plots = 100 total), smooth camera follow, tile collision, and unified Desktop + Mobile twin-stick controls.
+
+### Deliverables
+- **Hand-Crafted Map (`src/data/mapLayout.ts` + `src/game/map/`):**
+  - Central **Chapel Courtyard** housing all 5 station squares (**Blacksmith**, **Weapons Master**, **Chapel Altar**, dormant **Sacrificial Altar**, **Chapel Bell**).
+  - 5 radially arranged, gated sections with simplified maze alleys (2–3 tile main arteries, 1–2 tile plot alleys, ≥ 2 exits per subsection) and exact plot counts (`10, 15, 20, 25, 30`).
+  - Tilemap renderer showing walls/hedges/fences, locked wrought-iron gates, empty plots, alleys, and Chapel stations.
+- **Unified Input System (`src/input/`):**
+  - `InputManager` emitting per-frame `InputState` (`move`, `aim`, `isFiring`, `skillTriggers`, `pause`).
+  - **Desktop Adapter:** `WASD`/Arrows + world-space mouse aim + left-click fire + hotkeys (`1–4`, `Q`, `E`, `Esc`).
+  - **Mobile Multi-Touch Adapter:** Independent floating Left Move Stick + Right Aim/Fire Stick (deadzone `0.15`, outer fire threshold `0.65`, Right Stick disabled during Day) + auto-switch between touch and mouse hints.
+  - **Optional Gamepad Adapter:** Standard dual-stick mapping into `InputState`.
+- **Daytime Square Selection:** Hover border highlight (desktop) and square tap detection (mobile) converting screen coordinates cleanly to `(tileX, tileY)`.
+
+### Exit Criteria
+- Unit tests verify exact plot counts (`10 / 15 / 20 / 25 / 30` = 100), valid station coordinates, and full alley connectivity when gates open.
+- Gravekeeper walks smoothly through alleys with accurate collision against walls, locked gates, plots, and stations on both desktop (`WASD`) and mobile touch (virtual stick).
+
+---
+
+## Milestone 3: Day Phase Loop, Funerals, Square Action Picker & Section Unlocks
+**Goal:** Deliver the complete daytime management loop—interacting with squares via the Action Picker to perform funerals, advance the clock, upgrade plots, consecrate graves, and unlock sections.
+
+### Deliverables
+- **Pure Core Systems (`src/game/core/`):**
+  - `dayLoop.ts`: `08:00–22:00` clock arithmetic, funeral duration by tool level/rare modifier, mandatory 1-funeral check (waived when all 100 plots are filled).
+  - `graves.ts`: Plot occupancy, plot tiers (`1–3`), random section-weighted zombie archetype assignment, consecration (Relic or Faith), section completion detection (`unlockedSection: 1 → 5`).
+  - `economy.ts`: Gold/Faith/Relic balance validation, funeral payouts scaled by section and tool modifiers.
+- **Unified Tile Action Picker & Funeral Dialog (`src/ui/dialogs/`):**
+  - Clicking/tapping any square during Day opens the contextual Tile Action Picker (`Empty Plot`, `Occupied Grave`, `Alley`, `Station`, `Locked Gate`).
+  - Funeral Dialog previews time cost (`08:00 → 12:00`), Plot Tier selection (Standard / Stone / Reinforced Crypt), optional Relic consecration toggle, and Gold/Faith payout.
+  - Occupied unconsecrated grave inspection + post-burial consecration (Faith or Relic).
+- **Section Unlock Flow:** Filling the final plot of Section `N` opens the gate tiles to Section `N+1`, updates walkable collision, and fires a toast notification (*"Section 2 Unlocked!"*).
+- **Top HUD & Begin Night Trigger:** Live clock, phase badge, Gold/Faith/Relics counters, Nights Survived, and **Begin Night** button (plus Chapel Bell square) enabled once ≥ 1 funeral is complete.
+
+### Exit Criteria
+- Comprehensive Vitest suite covering clock bounds, funeral speed tiers, mandatory funeral gating, consecration rules, section unlock transitions, and the 100-plot filled edge case.
+- Player can manually complete multiple days of funerals, observe clock advancement, consecrate graves, and physically walk through newly opened Section 2 gates.
+
+---
+
+## Milestone 4: Night Combat, BFS Pathfinding, Firearms, Enemies & Dawn Loop
+**Goal:** Make the full Day ↔ Night survival loop playable from start to Game Over.
+
+### Deliverables
+- **BFS Flow-Field Pathfinding (`src/game/core/flowField.ts`):**
+  - Grid BFS distance field recomputed from the Gravekeeper's tile (throttled ≤ 5 Hz) across walkable tiles (`CHAPEL_FLOOR`, `ALLEY`, open `GATE`), treating traps/lanterns as zero-penalty walkable tiles.
+  - Smooth vector sampling + lightweight enemy separation to prevent stacking.
+- **Staggered Cluster Spawner (`src/game/systems/spawner.ts`):**
+  - Groups active unconsecrated graves into nearby clusters (3–6 graves/burst), releases bursts every `4.5 s` (or early when < 3 zombies remain), and plays a `1.5 s` rumble/glow telegraph before eruption.
+  - Immediate Dawn resolution if `0` active graves exist.
+- **Combat, Object Pooling & 4 Enemy Archetypes:**
+  - Pooled projectiles, hit particles, floating damage numbers, and zombies.
+  - **Firearms:** Continuous infinite firing for **Revolver** (starter), **Blunderbuss** (5-pellet cone + knockback), and **Crossbow** (piercing bolt).
+  - **Enemies:** **Shambler**, **Ghoul**, **Blight Spitter** (telegraphed ranged bile), and **Dread Brute** (high HP, knockback resistance), using the multiplicative `Base × Section × Plot × Tool` stat formula.
+- **Loot & Dawn Resolution:**
+  - Zombies drop **Relics**, **Healing Souls** (`+15 HP` instant heal), and **Rare Weapons/Tools** (with duplicate-prevention reroll → Relic fallback). Never drop Gold.
+  - Proximity auto-pickup during combat; auto-magnetize all remaining loot to the Gravekeeper at Dawn.
+  - Dawn restores HP & Mana to 100%, increments `nightsSurvived`, resets clock to `08:00`, and reopens daytime stations.
+- **Game Over Flow:** Reaching `0 HP` triggers the Game Over summary screen (Nights Survived, stats, Play Again / Main Menu).
+
+### Exit Criteria
+- Unit tests for BFS pathfinding around walls/alleys, zombie stat formula + `0.35×` floor clamp, drop table & rare-item deduplication, and Dawn state transitions.
+- Playable end-to-end multi-night arcade survival loop on both desktop and mobile controls.
+
+---
+
+## Milestone 5: Daytime Stations, 10-Skill System & Pause-to-Aim Targeting
+**Goal:** Implement all 4 Chapel Courtyard stations, all 10 progressive skills (5 Martial + 5 Spirit), 4-slot customizable loadout, HP/Mana potions, and Pause-to-Aim targeting UX.
+
+### Deliverables
+- **Daytime Station Dialogs (`src/ui/dialogs/`):**
+  - **Blacksmith (Gold):** Buy/upgrade/equip Firearms (Revolver, Blunderbuss, Crossbow + zombie-dropped Rare Variants), Funeral Speed upgrades (`Lv 0–4`), HP & Mana Potions, and Iron Spikes / Lantern Posts inventory + blueprint upgrades.
+  - **Weapons Master (Gold):** Learn & upgrade (`Lv 1–3`) the **5 Martial skills** unlocked per section + assign to Slots `1–4`.
+  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per section + assign to Slots `1–4`, upgrade **Max Mana (`Lv 0–5`)**, and unlock the **Sacrificial Altar** (`40 Faith`).
+  - **Sacrificial Altar:** Convert **Relics → Faith** (`1 → 25`, Sacrifice 1 or Sacrifice All).
+- **Bottom Action Bar (`src/ui/hud/`):**
+  - **4 customizable Skill Slots (`S1–S4`)** with cooldown sweeps, Mana indicators, and desktop hotkeys (`1–4`).
+  - **2 flanking Potion Buttons** (HP `Q`, Mana `E`) with inventory counters.
+- **Pause-to-Aim State Machine & All 10 Skills (`src/game/systems/skills.ts`):**
+  - Instant skills: *Shovel Sweep*, *Sanctuary Ward*, *Evade Roll*, *Fan Volley*.
+  - Pause-to-Aim skills (`TargetingPaused` freezes combat, renders canvas AoE/line preview; Desktop left-click cast / right-click or `Esc` cancel; Mobile drag-to-place + explicit **Cast / Cancel** buttons): *Hallowed Chains*, *Consecrated Bolt*, *Gravebreaker Shot*, *Lantern Flare*, *Lead Tempest*, *Divine Judgment*.
+
+### Exit Criteria
+- Unit tests for section-gated unlocks (1 Martial + 1 Spirit per section), Mana/cooldown validation, skill loadout slotting, potion usage, and Relic sacrifice math.
+- Manual test confirming Pause-to-Aim cancels cleanly with zero Mana/cooldown spent, and casts accurately on both desktop and mobile Option B controls.
+
+---
+
+## Milestone 6: Free-Placed Defenses, Dark Gothic Lighting & Audio
+**Goal:** Add tactical alleyway defenses with durability and upgrades, atmospheric night lighting, and mobile-safe Web Audio feedback.
+
+### Deliverables
+- **Defense Placement & Lifecycle (`src/game/systems/defenses.ts`):**
+  - Tile Action Picker on empty `ALLEY` squares places **Iron Spikes** or **Lantern Posts** from inventory; occupied defense squares display remaining durability (non-pickable).
+  - **Iron Spikes:** `0.6 s` damage/slow tick on zombies walking across tile; decrements durability per hit; breaks at `0` freeing the tile. Upgrade tracks: **Durability** & **Damage** (section-gated).
+  - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Upgrade tracks: **Durability** & **Light Radius** (section-gated).
+- **Dark Gothic Night Lighting & Visual Polish:**
+  - Soft darkness overlay during Night with additive/cutout radial illumination around the Gravekeeper, active Lantern Posts, weapon muzzle flashes, and holy magic skills.
+  - Polished `32×32` pixel sprites/animations for Gravekeeper, 4 zombie archetypes, graves (empty, tiers 1–3, consecrated), defenses, and Chapel Courtyard stations.
+- **Audio Manager (`src/game/systems/audio.ts`):**
+  - Web Audio SFX (revolver/blunderbuss/crossbow shots, shovel sweep, holy magic casts, grave spawn rumble, zombie hit/death, pickup chime, funeral bell, dawn chord) + optional subtle gothic ambient loop.
+  - First-gesture mobile Safari/Chrome audio unlock + Master/SFX/Music volume sliders and Screen Shake toggle in Settings.
+
+### Exit Criteria
+- Unit tests verifying Iron Spike hit durability expiration, Lantern Post nightly burn-down, and Blacksmith defense upgrade scaling.
+- Playtest confirms zombies path directly across alley traps, lantern auras visibly illuminate and weaken zombies at night, and audio unlocks cleanly on mobile browsers.
+
+---
+
+## Milestone 7: Save System (Dawn Auto-Save & Save on Demand), PWA & Release QA
+**Goal:** Harden persistence, offline PWA packaging, mobile ergonomics, and end-to-end playability.
+
+### Deliverables
+- **Persistence (`src/storage/saveManager.ts`):**
+  - Versioned `localStorage` schemas from `DATA_AND_BALANCE_SPEC.md`: `gravekeeper_run_v1`, `gravekeeper_records_v1`, `gravekeeper_settings_v1`.
+  - **Dawn Auto-Save:** Automatically saves clean Day start state after Dawn resolution.
+  - **Save on Demand (Pause Menu):** Saves exact Day state during Day, or immutable **Start-of-Night checkpoint** (`phase: "night_start"`) during Night.
+  - **Continue Run** on Title Screen; active run save automatically cleared on Game Over while preserving High Score & Settings.
+  - Safe schema validation & graceful fallback if `localStorage` is corrupted or unavailable.
+- **PWA & Production Packaging:**
+  - Complete Web App Manifest (`display: "fullscreen"` / `"standalone"`, `orientation: "landscape"`), pixel-art app icons, and `vite-plugin-pwa` service worker for offline play.
+- **QA, Performance & Balance Pass:**
+  - Verify stable 60 FPS under heavy Section 3–5 zombie counts (pool sizing, zero per-frame allocations).
+  - Touch ergonomics audit (`>= 44×44 px` hit targets, zero thumb-stick / bottom-bar overlap, safe-area inset checks).
+  - Full run balance tuning (Gold/Faith pacing across Sections 1–5, potion & defense costs, endgame skill impact).
+
+### Exit Criteria
+- Unit tests covering `RunSaveV1` round-trip serialization, Start-of-Night checkpoint recovery, Game Over cleanup, and corrupted-save resilience.
+- Production `vite build` passes within the `< 2 MB` core bundle target; full playthrough verified on desktop and mobile landscape.
+
+---
+
+## Cross-Cutting Definition of Done (Every Milestone)
+1. Pure simulation rules (`src/game/core/`, `src/storage/`) have passing **Vitest** unit tests.
+2. Zero TypeScript errors (`tsc --noEmit`) and clean production build (`vite build`).
+3. Verified on both **Desktop** (`WASD` + Mouse) and **Mobile Landscape** (touch viewport + safe areas).
+4. Specs remain the single source of truth—any balance or architectural adjustment discovered during implementation is reflected back into the relevant `*_SPEC.md` file.

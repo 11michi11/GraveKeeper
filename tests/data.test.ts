@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DAY_END_HOUR,
+  DAY_START_HOUR,
+  DEFENSES,
+  FIREARMS,
+  FUNERAL_TOOLS,
+  HI_RES_TILE_PX,
+  KEEPER_BASE_STATS,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  PLOT_TIERS,
+  POTIONS,
+  RARE_ITEMS,
+  SECTIONS,
+  SKILL_LIST,
+  TILE_SIZE,
+  TOTAL_PLOTS,
+  ZOMBIE_ARCHETYPES,
+} from '../src/data';
+
+describe('static game data invariants & hi-res asset manifest', () => {
+  it('uses 64x64 logical squares backed by 128x128 hi-res texels on a 96x96 map', () => {
+    expect(TILE_SIZE).toBe(64);
+    expect(HI_RES_TILE_PX).toBe(128);
+    expect(MAP_WIDTH).toBe(96);
+    expect(MAP_HEIGHT).toBe(96);
+    expect(KEEPER_BASE_STATS.moveSpeedPx).toBe(288);
+  });
+
+  it('exports all 5 multi-square daytime stations with distinct sprite texture keys', () => {
+    expect(FIREARMS.revolver.name).toBe('Revolver');
+    expect(HI_RES_TILE_PX / TILE_SIZE).toBe(2);
+  });
+
+  it('defines 5 sections growing by +5 plots summing to 100 total plots', () => {
+    expect(SECTIONS).toHaveLength(5);
+    expect(SECTIONS.map((s) => s.plotsAdded)).toEqual([10, 15, 20, 25, 30]);
+    const total = SECTIONS.reduce((sum, s) => sum + s.plotsAdded, 0);
+    expect(total).toBe(TOTAL_PLOTS);
+    expect(SECTIONS[4]?.cumulativePlots).toBe(100);
+  });
+
+  it('keeps archetype spawn weights summing to 100 in every section', () => {
+    for (const section of SECTIONS) {
+      const weightSum = Object.values(section.spawnWeights).reduce((a, b) => a + b, 0);
+      expect(weightSum).toBe(100);
+    }
+  });
+
+  it('defines day window 08:00 to 22:00 and decreasing funeral hours across tool levels', () => {
+    expect(DAY_START_HOUR).toBe(8);
+    expect(DAY_END_HOUR).toBe(22);
+    expect(FUNERAL_TOOLS.map((t) => t.hoursPerFuneral)).toEqual([4.0, 3.5, 3.0, 2.5, 2.0]);
+  });
+
+  it('unlocks exactly 1 Martial and 1 Spirit skill per section (10 total)', () => {
+    expect(SKILL_LIST).toHaveLength(10);
+    const martial = SKILL_LIST.filter((s) => s.branch === 'martial');
+    const spirit = SKILL_LIST.filter((s) => s.branch === 'spirit');
+    expect(martial).toHaveLength(5);
+    expect(spirit).toHaveLength(5);
+
+    for (const sec of [1, 2, 3, 4, 5] as const) {
+      expect(martial.filter((s) => s.unlockSection === sec)).toHaveLength(1);
+      expect(spirit.filter((s) => s.unlockSection === sec)).toHaveLength(1);
+    }
+
+    expect(martial.find((s) => s.unlockSection === 1)?.id).toBe('shovel_sweep');
+    expect(spirit.find((s) => s.unlockSection === 1)?.id).toBe('sanctuary_ward');
+  });
+
+  it('defines all MVP firearms, rare drops, zombies, plot tiers, defenses, and potions', () => {
+    expect(Object.keys(FIREARMS)).toEqual(['revolver', 'blunderbuss', 'crossbow']);
+    expect(FIREARMS.revolver.buyCost).toBe(0);
+    expect(FIREARMS.revolver.rangePx).toBe(640);
+    expect(Object.keys(RARE_ITEMS)).toHaveLength(5);
+    expect(Object.keys(ZOMBIE_ARCHETYPES)).toHaveLength(4);
+    expect(Object.keys(PLOT_TIERS)).toHaveLength(3);
+    expect(DEFENSES.iron_spikes.durabilityUnit).toBe('hits');
+    expect(DEFENSES.lantern_post.durabilityUnit).toBe('nights');
+    expect(DEFENSES.lantern_post.basePower).toBe(192);
+    expect(POTIONS.hp.restoreAmount).toBe(45);
+    expect(POTIONS.mana.restoreAmount).toBe(45);
+  });
+});

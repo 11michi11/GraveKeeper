@@ -1,26 +1,23 @@
 import Phaser from 'phaser';
+import type { GameBridge } from '../bridge';
+import { BootScene } from './scenes/BootScene';
+import { PreloadScene } from './scenes/PreloadScene';
+import { GameplayScene } from './scenes/GameplayScene';
 
-class BootScene extends Phaser.Scene {
-  constructor() {
-    super('BootScene');
-  }
+export function createGame(parent: HTMLElement, bridge: GameBridge): Phaser.Game {
+  const cappedDpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  create(): void {
-    this.cameras.main.setBackgroundColor('#0e0f14');
-  }
-}
-
-export function createGame(parent: HTMLElement): Phaser.Game {
-  return new Phaser.Game({
+  const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    backgroundColor: '#0e0f14',
-    pixelArt: true,
+    backgroundColor: '#161e19',
+    antialias: true,
     roundPixels: true,
     scale: {
       mode: Phaser.Scale.RESIZE,
       width: '100%',
       height: '100%',
+      zoom: 1,
     },
     physics: {
       default: 'arcade',
@@ -32,6 +29,10 @@ export function createGame(parent: HTMLElement): Phaser.Game {
     input: {
       activePointers: 4,
     },
-    scene: [BootScene],
+    scene: [BootScene, PreloadScene, GameplayScene],
   });
+
+  game.registry.set('bridge', bridge);
+  game.registry.set('cappedDpr', cappedDpr);
+  return game;
 }

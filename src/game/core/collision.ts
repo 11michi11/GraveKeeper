@@ -1,0 +1,78 @@
+import {
+  getTileAt,
+  isTileWalkable,
+  TILE_SIZE,
+  type GraveyardMapData,
+  type SectionId,
+  type Vec2,
+} from '../../data';
+
+export function isBoxWalkable(
+  map: GraveyardMapData,
+  cx: number,
+  cy: number,
+  halfW: number,
+  halfH: number,
+  unlockedSection: SectionId,
+): boolean {
+  const minTx = Math.floor((cx - halfW) / TILE_SIZE);
+  const maxTx = Math.floor((cx + halfW) / TILE_SIZE);
+  const minTy = Math.floor((cy - halfH) / TILE_SIZE);
+  const maxTy = Math.floor((cy + halfH) / TILE_SIZE);
+
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      const tile = getTileAt(map, tx, ty);
+      if (!isTileWalkable(tile, unlockedSection)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+export function moveWithTileCollision(
+  map: GraveyardMapData,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  halfW: number,
+  halfH: number,
+  unlockedSection: SectionId,
+): Vec2 {
+  let nextX = x;
+  let nextY = y;
+
+  if (dx !== 0) {
+    const tryX = nextX + dx;
+    if (isBoxWalkable(map, tryX, nextY, halfW, halfH, unlockedSection)) {
+      nextX = tryX;
+    } else {
+      const tileEdge =
+        dx > 0
+          ? Math.floor((tryX + halfW) / TILE_SIZE) * TILE_SIZE - halfW - 0.01
+          : (Math.floor((tryX - halfW) / TILE_SIZE) + 1) * TILE_SIZE + halfW + 0.01;
+      if (isBoxWalkable(map, tileEdge, nextY, halfW, halfH, unlockedSection)) {
+        nextX = tileEdge;
+      }
+    }
+  }
+
+  if (dy !== 0) {
+    const tryY = nextY + dy;
+    if (isBoxWalkable(map, nextX, tryY, halfW, halfH, unlockedSection)) {
+      nextY = tryY;
+    } else {
+      const tileEdge =
+        dy > 0
+          ? Math.floor((tryY + halfH) / TILE_SIZE) * TILE_SIZE - halfH - 0.01
+          : (Math.floor((tryY - halfH) / TILE_SIZE) + 1) * TILE_SIZE + halfH + 0.01;
+      if (isBoxWalkable(map, nextX, tileEdge, halfW, halfH, unlockedSection)) {
+        nextY = tileEdge;
+      }
+    }
+  }
+
+  return { x: nextX, y: nextY };
+}

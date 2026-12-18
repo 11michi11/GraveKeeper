@@ -1,7 +1,92 @@
-export function App() {
+import { useEffect, useState } from 'preact/hooks';
+import type { BridgeState, GameBridge } from '../bridge';
+import { Dialogs } from './components/Dialogs';
+import { HudOverlay } from './components/HudOverlay';
+import { RotateOverlay } from './components/RotateOverlay';
+import { TitleScreen } from './components/TitleScreen';
+
+interface AppProps {
+  bridge: GameBridge;
+}
+
+function checkNeedsLandscape(): boolean {
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const isCompactOrTouch =
+    window.innerWidth < 900 ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    navigator.maxTouchPoints > 0;
+  return isPortrait && isCompactOrTouch;
+}
+
+export function App({ bridge }: AppProps) {
+  const [state, setState] = useState<BridgeState>(() => bridge.getState());
+  const [needsLandscape, setNeedsLandscape] = useState<boolean>(() => checkNeedsLandscape());
+
+  useEffect(() => {
+    return bridge.subscribeState(setState);
+  }, [bridge]);
+
+  useEffect(() => {
+    const syncOrientation = () => {
+      const portraitLock = checkNeedsLandscape();
+      setNeedsLandscape(portraitLock);
+      bridge.dispatchIntent({ type: 'SET_ORIENTATION_PAUSED', paused: portraitLock });
+    };
+
+    syncOrientation();
+    window.addEventListener('resize', syncOrientation);
+    window.addEventListener('orientationchange', syncOrientation);
+    return () => {
+      window.removeEventListener('resize', syncOrientation);
+      window.removeEventListener('orientationchange', syncOrientation);
+    };
+  }, [bridge]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      const current = bridge.getState();
+      if (current.screen !== 'playing') {
+        if (current.activeDialog) {
+          bridge.dispatchIntent({ type: 'CLOSE_DIALOG' });
+        }
+        return;
+      }
+      if (current.activeDialog?.kind === 'tilePicker') {
+        bridge.dispatchIntent({ type: 'CLOSE_DIALOG' });
+      } else if (current.activeDialog?.kind === 'settings') {
+        bridge.dispatchIntent({ type: 'OPEN_DIALOG', dialog: { kind: 'pause' } });
+      } else {
+        bridge.dispatchIntent({ type: 'SET_PAUSED', paused: !current.paused });
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [bridge]);
+
+  useEffect(() => {
+    if (state.toasts.length === 0) {
+      return;
+    }
+    const oldest = state.toasts[0];
+    if (!oldest) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      bridge.dismissToast(oldest.id);
+    }, 3600);
+    return () => window.clearTimeout(timer);
+  }, [bridge, state.toasts]);
+
   return (
     <div class="ui-overlay">
-      <div class="boot-banner">GraveKeeper — Dev Environment Ready</div>
+      {state.screen === 'title' && <TitleScreen state={state} bridge={bridge} />}
+      {state.screen === 'playing' && <HudOverlay hud={state.hud} bridge={bridge} />}
+      <Dialogs state={state} bridge={bridge} />
+      {needsLandscape && <RotateOverlay />}
     </div>
   );
 }

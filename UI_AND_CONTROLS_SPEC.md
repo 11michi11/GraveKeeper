@@ -2,9 +2,13 @@
 
 ## 1. Visual Direction & Rendering Style
 
-- **Art Style:** **Dark Gothic Pixel Art (Mid-Resolution, Not Grainy)**
-  - Target tile resolution: **32×32 px** world squares (characters ~32×48 px, detailed tombstones, wrought-iron fences, stone alleys, flickering lanterns) to keep silhouettes crisp and atmospheric without overly chunky/grainy low-res pixels.
-  - Rendering mode: Phaser WebGL with `pixelArt: true` (nearest-neighbor filtering, `roundPixels: true`) and clean camera zoom scaling so pixels stay sharp across desktop and mobile displays.
+- **Art Style:** **High-Resolution 32-bit Dark Gothic Pixel Art (Stardew / Graveyard-Keeper Level of Detail, Dark Gothic Palette)**
+  - **2× Hi-Res Texel Density:** Each logical `64×64` world square renders **`128×128 px`** of detailed pixel artwork (`0.5` world scale so every screen pixel is richly detailed even on high-DPI displays):
+    - Central **Chapel Building (`8×6` squares):** up to `1024×768 px` artwork with pitched slate shingles, stone masonry, gothic buttresses, stained-glass rose window, arched oak double doors, and bell tower.
+    - **Multi-Square Daytime Stations (`3×2` / `2×2` squares):** `384×256 px` and `256×256 px` richly illustrated structures (Blacksmith Forge, Weapons Master Pavilion, Chapel Altar, Sacrificial Altar, Chapel Bell Arch).
+    - **Characters & Props:** Detailed 3/4 top-down sprites (`~112×160 px` Gravekeeper, `~112×112 px` zombies, `128×128 px` tombstones/crypts, gnarled cypress trees, mossy boulders, stumps, mushrooms, wrought-iron fences, flickering lanterns).
+  - **Organic Terrain & Environmental Detail:** Cobblestone alleys and courtyard flagstones blend organically into dark mossy grass verges with subtle pebbles, grass blades, cracks, and soft drop shadows (avoiding flat geometric boxes while preserving clear `64×64` logical square boundaries for tile picking and collision).
+  - **Asset Pipeline:** Real transparent PNG sprites and seamless ground textures stored in `public/assets/sprites/` and loaded by `PreloadScene`.
 - **Atmosphere & Day/Night Mood:**
   - **Day:** Overcast muted slate-blues, desaturated mossy greens, weathered stone, warm torchlight near Chapel stations.
   - **Night:** Deep indigo/charcoal darkness overlay with soft radial warm glow around the Gravekeeper, **Lantern Posts**, muzzle flashes, and holy magic effects (enhancing readability of enemies, traps, and projectiles).
@@ -77,13 +81,13 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 
 ## 4. Unified Daytime Square Interaction & Action Picker
 
-The entire graveyard map is partitioned into discrete **square tiles (32×32 px)**. During the **Day Phase**, clicking (desktop) or tapping (mobile) any valid square opens a contextual **Tile Action Picker Dialog**.
+The entire graveyard map is partitioned into discrete **square tiles (64×64 px)**. During the **Day Phase**, clicking (desktop) or tapping (mobile) any valid square opens a contextual **Tile Action Picker Dialog**.
 
 ### 4.1 Visual Selection Feedback (Day Phase)
-- **Desktop:** Hovering over tiles renders a crisp pixel selection border:
-  - **Soft Gold/White outline:** Interactive square (plot, station, valid alley placement tile).
-  - **Muted / No highlight:** Non-interactive obstacle (walls, fences, locked section).
-- **Mobile:** Tapping a square briefly highlights that square and anchors/opens the **Tile Action Picker Dialog** (showing the selected tile's name/type so the player always knows exactly which square they tapped).
+- **Desktop:** Hovering over tiles renders a crisp pixel selection border (highlighting the full multi-square footprint when hovering a **Chapel Courtyard Station**, or a single `64×64` square for plots and alley tiles):
+  - **Soft Gold/White outline:** Interactive square or multi-square station (plot, station, valid alley placement tile).
+  - **Muted / No highlight:** Non-interactive obstacle (walls, fences, Chapel structure body, locked section).
+- **Mobile:** Tapping a square briefly highlights that square (or full station footprint) and anchors/opens the **Tile Action Picker Dialog** (showing the selected tile's or station's name/type so the player always knows exactly what they tapped).
 
 ### 4.2 Contextual Tile Action Matrix
 
@@ -94,7 +98,7 @@ The entire graveyard map is partitioned into discrete **square tiles (32×32 px)
 | **Occupied Grave (Consecrated)** | Shows status (*"Consecrated — Peaceful"*). No combat threat. |
 | **Walkable Alley / Path Square** *(Empty)* | **Place Iron Spikes** (shows count in inventory; disabled with *"Buy at Blacksmith"* hint if `0`), **Place Lantern Post** (shows count in inventory). |
 | **Walkable Alley / Path Square** *(Has Defense)* | Inspect defense (*Iron Spikes* / *Lantern Post*) and remaining durability (defenses are **not pickable/relocatable** once placed; square frees automatically when durability expires). |
-| **Chapel Courtyard Station** | Opens the station's dedicated dialog (**Blacksmith**, **Weapons Master**, **Chapel Altar**, **Sacrificial Altar**, or **Chapel Bell**). |
+| **Chapel Courtyard Station** *(Multi-Square `2×2` or `3×2`)* | Clicking/tapping **any square** of the station opens its dedicated dialog (**Blacksmith**, **Weapons Master**, **Chapel Altar**, **Sacrificial Altar**, or **Chapel Bell**). |
 | **Locked Section Gate / Plot** | Shows requirement tooltip (*"Fill all plots in Section N to unlock"*). |
 
 > **Design Note:** Using the square Action Picker for both **funerals/consecration** and **free defense placement** eliminates separate "build modes", keeps controls identical across desktop and mobile, and ensures traps/lanterns snap cleanly inside alley chokepoints.

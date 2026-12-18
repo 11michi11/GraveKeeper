@@ -1,4 +1,5 @@
 import { h, render } from 'preact';
+import { GameBridge } from './bridge';
 import { createGame } from './game/createGame';
 import { App } from './ui/App';
 import './ui/styles.css';
@@ -10,5 +11,6 @@ if (!gameContainer || !uiContainer) {
   throw new Error('Missing #game-root or #ui-root mount element');
 }
 
-createGame(gameContainer);
-render(h(App, null), uiContainer);
+const bridge = new GameBridge();
+createGame(gameContainer, bridge);
+render(h(App, { bridge }), uiContainer);

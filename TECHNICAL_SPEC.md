@@ -133,7 +133,7 @@ The DOM UI container sits directly over the full-viewport Phaser canvas:
 - **Viewport Management:** Full-screen layout using `100dvh` / `100vw`, `touch-action: none`, `user-select: none`, and CSS safe-area padding (`env(safe-area-inset-*)`) to respect notches and gesture bars.
 - **Camera & World Scaling:** Use `Phaser.Scale.RESIZE` paired with a dynamic camera zoom factor derived from viewport dimensions so desktop and mobile players see a fair, balanced gameplay area without stretching.
 - **Orientation Strategy:** Mobile play **enforces Landscape orientation** (displaying a pause/rotate overlay in Portrait) for comfortable dual-thumb ergonomics alongside the centered bottom 4-slot skill bar.
-- **Rendering Mode & Budget:** Mid-resolution Dark Gothic Pixel Art (**32×32 px** world tiles, `pixelArt: true`, `roundPixels: true`). Cap effective device pixel ratio (`Math.min(window.devicePixelRatio, 2)`) and pack sprites into texture atlases to minimize draw calls and prevent mobile overheating.
+- **Rendering Mode & Budget:** High-Resolution 32-bit Dark Gothic Pixel Art (**`128×128 px` hi-res texel density** per `64×64` logical world square; **`1024×768 px`** central Chapel; **`384×256 px` / `256×256 px`** multi-square stations) loaded as pre-baked PNG assets from `public/assets/sprites/`. Rendered with crisp pixel filtering and DPR capped at `Math.min(window.devicePixelRatio, 2)` across `2048×2048 px` WebGL-safe terrain chunks.
 
 ### 4.5 Persistence & Save Architecture
 
@@ -179,7 +179,7 @@ GraveKeeper/
 
 The open decisions originally deferred in v0.1 have been finalized across [GAME_DESIGN_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/GAME_DESIGN_SPEC.md) and [UI_AND_CONTROLS_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/UI_AND_CONTROLS_SPEC.md):
 1. **UI Overlay Implementation:** **Preact + CSS** (~4 KB declarative components).
-2. **Visual Style & Rendering Mode:** **Dark Gothic Pixel Art (32×32 px tiles, not overly grainy)** with `pixelArt: true` and crisp pixel scaling.
+2. **Visual Style & Rendering Mode:** **High-Resolution 32-bit Dark Gothic Pixel Art (`128×128 px` texels per `64×64` world square)** — rich 3/4 top-down RPG pixel detail (curved roof shingles, weathered masonry, dark-outlined organic foliage, mossy grass-to-cobblestone transitions, environmental props) with dark gothic lighting and real PNG assets in `public/assets/sprites/`.
 3. **Mobile Orientation Policy:** **Landscape-enforced** on mobile devices (with a rotate-device pause overlay in Portrait).
 4. **Action Dialog & Targeting Behavior:** All daytime dialogs suspend world movement/input; aimed/AoE combat skills **pause** nighttime gameplay while selecting the target area (Desktop click-to-cast, Mobile tap/drag + explicit Cast button).
 5. **Save Granularity:** **Auto-save at Dawn** plus **Save on Demand** from the Pause menu in `localStorage` (active run save clears on Game Over; High Score and Settings persist independently).

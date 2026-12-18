@@ -37,24 +37,28 @@ flowchart LR
 
 ---
 
-## Milestone 2: Hand-Crafted Radial Graveyard Map, Camera & Unified Input
-**Goal:** Build the `72×72` radial Chapel-centered graveyard map (`10 / 15 / 20 / 25 / 30` plots = 100 total), smooth camera follow, tile collision, and unified Desktop + Mobile twin-stick controls.
+## Milestone 2: Hand-Crafted Radial Graveyard Map, Hi-Res 32-bit Dark Gothic Pixel Art, Camera & Unified Input
+**Goal:** Deliver high-resolution 32-bit Dark Gothic Pixel Art (`128×128 px` texel density per `64×64` logical square, real PNG sprites in `public/assets/sprites/`, organic mossy-grass-to-cobblestone terrain, gothic cypress trees & boulders), build the spacious **`96×96`** radial graveyard centered on a **large `8×6` Chapel building** with **multi-square (`2×2` / `3×2`) daytime stations** and 5 gated sections (`10 / 15 / 20 / 25 / 30` plots = 100 total where even Section 1 spans well beyond a single screen), plus smooth camera follow, tile collision, and unified Desktop + Mobile twin-stick controls.
 
 ### Deliverables
-- **Hand-Crafted Map (`src/data/mapLayout.ts` + `src/game/map/`):**
-  - Central **Chapel Courtyard** housing all 5 station squares (**Blacksmith**, **Weapons Master**, **Chapel Altar**, dormant **Sacrificial Altar**, **Chapel Bell**).
-  - 5 radially arranged, gated sections with simplified maze alleys (2–3 tile main arteries, 1–2 tile plot alleys, ≥ 2 exits per subsection) and exact plot counts (`10, 15, 20, 25, 30`).
-  - Tilemap renderer showing walls/hedges/fences, locked wrought-iron gates, empty plots, alleys, and Chapel stations.
+- **Hi-Res Dark Gothic Pixel-Art Assets (`public/assets/sprites/`) & Data (`src/data/`):**
+  - Real preloaded transparent PNG pixel-art sprites for the **Grand Gothic Chapel (`8×6`)**, all **5 multi-square daytime stations (`3×2` / `2×2`)**, **Gravekeeper**, **grave plots**, **wrought-iron fences/gates**, **lantern posts**, and **environmental props** (gnarled dark trees, cypresses, mossy boulders, stumps).
+  - Rich organic `128×128 px` terrain textures (dark mossy graveyard turf, rounded shaded cobblestone alleys, weathered Courtyard flagstones) with soft organic turf-to-cobble edges.
+  - Sync all pixel speeds/ranges in `src/data/` to the `64×64` logical square grid (`DATA_AND_BALANCE_SPEC.md`).
+- **Hand-Crafted Radial Map (`src/data/mapLayout.ts` + `src/game/map/`):**
+  - Large central **Chapel Building (`8×6`)** framed by a spacious **Chapel Courtyard (`20×16`)** housing all 5 multi-square stations (**Blacksmith `3×2`**, **Weapons Master `3×2`**, **Chapel Altar `2×2`**, dormant **Sacrificial Altar `2×2`**, **Chapel Bell `2×2`**).
+  - 5 radially arranged, gated sections with simplified maze alleys (`2–3` square main avenues, `2`-square internal alleys, ≥ 2 exits per subsection) and exact plot counts (`10, 15, 20, 25, 30`), sized so Section 1 alone requires camera exploration.
+  - Tilemap renderer showing walls/hedges/fences, locked wrought-iron gates, empty plots, alleys, the Chapel landmark, and multi-square stations.
 - **Unified Input System (`src/input/`):**
   - `InputManager` emitting per-frame `InputState` (`move`, `aim`, `isFiring`, `skillTriggers`, `pause`).
   - **Desktop Adapter:** `WASD`/Arrows + world-space mouse aim + left-click fire + hotkeys (`1–4`, `Q`, `E`, `Esc`).
   - **Mobile Multi-Touch Adapter:** Independent floating Left Move Stick + Right Aim/Fire Stick (deadzone `0.15`, outer fire threshold `0.65`, Right Stick disabled during Day) + auto-switch between touch and mouse hints.
   - **Optional Gamepad Adapter:** Standard dual-stick mapping into `InputState`.
-- **Daytime Square Selection:** Hover border highlight (desktop) and square tap detection (mobile) converting screen coordinates cleanly to `(tileX, tileY)`.
+- **Daytime Square & Multi-Square Selection:** Hover border highlight (desktop) and tap detection (mobile) converting screen coordinates to `(tileX, tileY)`, highlighting the full footprint when targeting any square of a multi-square station.
 
 ### Exit Criteria
-- Unit tests verify exact plot counts (`10 / 15 / 20 / 25 / 30` = 100), valid station coordinates, and full alley connectivity when gates open.
-- Gravekeeper walks smoothly through alleys with accurate collision against walls, locked gates, plots, and stations on both desktop (`WASD`) and mobile touch (virtual stick).
+- Unit tests verify exact plot counts (`10 / 15 / 20 / 25 / 30` = 100), multi-square station footprints, central Chapel placement, and full alley connectivity when gates open.
+- Gravekeeper walks smoothly through spacious alleys with camera follow and accurate collision against walls, Chapel building, locked gates, plots, and stations on both desktop (`WASD`) and mobile touch (virtual stick).
 
 ---
 
@@ -137,7 +141,7 @@ flowchart LR
   - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Upgrade tracks: **Durability** & **Light Radius** (section-gated).
 - **Dark Gothic Night Lighting & Visual Polish:**
   - Soft darkness overlay during Night with additive/cutout radial illumination around the Gravekeeper, active Lantern Posts, weapon muzzle flashes, and holy magic skills.
-  - Polished `32×32` pixel sprites/animations for Gravekeeper, 4 zombie archetypes, graves (empty, tiers 1–3, consecrated), defenses, and Chapel Courtyard stations.
+  - Polished `64×64` high-detail pixel sprites/animations for Gravekeeper, 4 zombie archetypes, graves (empty, tiers 1–3, consecrated), defenses, the central Chapel building, and multi-square Chapel Courtyard stations.
 - **Audio Manager (`src/game/systems/audio.ts`):**
   - Web Audio SFX (revolver/blunderbuss/crossbow shots, shovel sweep, holy magic casts, grave spawn rumble, zombie hit/death, pickup chime, funeral bell, dawn chord) + optional subtle gothic ambient loop.
   - First-gesture mobile Safari/Chrome audio unlock + Master/SFX/Music volume sliders and Screen Shake toggle in Settings.

@@ -7,49 +7,59 @@ This document defines the hand-crafted graveyard topology, pathfinding rules, co
 ## 1. Hand-Crafted Graveyard Map & Pathfinding
 
 ### 1.1 Radial Hub-and-Wings Topology
-The graveyard is a single hand-crafted **square tilemap** (`32×32 px` tiles; suggested bounds **`72 × 72` tiles** = `2304 × 2304 px`) centered around the **Chapel Courtyard**, with **5 gated Graveyard Sections** radiating outward around it.
+The graveyard is a single hand-crafted **square tilemap** (**`64×64` logical world units per square**, rendered with **`128×128 px` hi-res pixel-art textures** for rich 32-bit detail; suggested bounds **`96 × 96` squares** = `6144 × 6144` world units) anchored by a **large central Chapel building (`8×6` squares)** inside a spacious **Chapel Courtyard (`20×16` squares)**, with **5 gated Graveyard Sections** radiating outward around it.
+
+- **Organic Environmental Framing:** Non-walkable `WALL` and perimeter areas are richly dressed with dark gothic cypress/gnarled trees, mossy boulders, wrought-iron fencing, weathered stumps, and overgrown mossy grass verges that transition organically into cobblestone alleys.
+- **Viewport-to-Zone Scale:** At native `1.0×` camera zoom on a `1280×720` screen (~`20×11` visible squares), even **Section 1** (`~28×19` squares spanning north of the Courtyard) extends comfortably beyond a single screen, encouraging active exploration and camera follow from Day 1.
 
 ```text
-                    +------------------------+
-                    |   Section 5 (30 plots) |
-                    |    [Outer Catacombs]   |
-                    +-----------||-----------+
-                                ||
-     +------------------+  +----+----+  +------------------+
-     |    Section 4     |  |Section 1|  |    Section 2     |
-     |   (25 plots)     |==|(10 plts)|==|   (15 plots)     |
-     |  [West Ossuary]  |  +----+----+  |  [East Orchard]  |
-     +--------+---------+       ||      +---------+--------+
-              |           +-----+-----+           |
-              +===========|  CHAPEL   |===========+
-                          | COURTYARD |
-                          | (Stations)|
-                          +-----+-----+
-                                ||
-                    +-----------+------------+
-                    |   Section 3 (20 plots) |
-                    |    [South Crypts]      |
-                    +------------------------+
+                    +----------------------------+
+                    |    Section 5 (30 plots)    |
+                    |     [Outer Catacombs]      |
+                    +-------------||-------------+
+                                  ||
+     +--------------------+  +----+----+  +--------------------+
+     |     Section 4      |  |Section 1|  |     Section 2      |
+     |    (25 plots)      |==|(10 plts)|==|    (15 plots)      |
+     |   [West Ossuary]   |  +----+----+  |   [East Orchard]   |
+     +---------+----------+       ||      +----------+---------+
+               |          +-------+-------+          |
+               +==========|   CHAPEL      |==========+
+                          |  [8x6 Bldg]   |
+                          |  + Courtyard  |
+                          | (2x2/3x2 Stn) |
+                          +-------+-------+
+                                  ||
+                    +-------------+--------------+
+                    |    Section 3 (20 plots)    |
+                    |     [South Crypts]         |
+                    +----------------------------+
 ```
 *(Double bars `||` / `==` denote wrought-iron section gates that open permanently once the preceding section is 100% filled.)*
 
-### 1.2 Tile Types & Layout Rules
-Every `32×32 px` square has one primary `TileType`:
-- `CHAPEL_FLOOR`: Walkable courtyard stone around the central Chapel.
-- `STATION`: Non-walkable interactive station square inside the Chapel Courtyard (**Blacksmith**, **Weapons Master**, **Chapel Altar**, **Sacrificial Altar** [dormant until unlocked], **Chapel Bell**).
-- `ALLEY`: Walkable path/corridor inside unlocked sections; valid for free placement of **Iron Spikes** and **Lantern Posts**.
-- `PLOT`: Grave plot square belonging to a specific `sectionId` (`1–5`). Walkable when empty; occupied graves act as low cover/walkable-slow or impassable tombstones (MVP rule: **empty & occupied plots are solid obstacles** for movement, ensuring narrow 1–2 tile alleys between plot rows function as true chokepoints!).
+### 1.2 Tile Types, Multi-Square Landmarks & Layout Rules
+Every **`64×64 px`** square has one primary `TileType`:
+- `CHAPEL_FLOOR`: Walkable courtyard stone surrounding the central Chapel building.
+- `CHAPEL_BUILDING`: Impassable footprint (`8×6` squares = `512×384 px`) of the grand central gothic Chapel landmark (slate roof, stained-glass rose window, buttresses, bell tower).
+- `STATION`: Impassable **multi-square** interactive station footprints placed around the Chapel Courtyard (clicking/tapping *any* square of a station opens its Action Dialog):
+  - **Blacksmith Forge:** `3×2` squares (`192×128 px`) — furnace, anvil, bellows, canopy.
+  - **Weapons Master Pavilion:** `3×2` squares (`192×128 px`) — weapon racks, archery target, training post.
+  - **Chapel Altar Portico:** `2×2` squares (`128×128 px`) — ornate sanctuary altar integrated at the Chapel entrance terrace.
+  - **Sacrificial Altar Shrine:** `2×2` squares (`128×128 px`) — dark obsidian shrine (dormant until unlocked).
+  - **Chapel Bell Arch:** `2×2` squares (`128×128 px`) — tall stone belfry arch with hanging brass bell.
+- `ALLEY`: Walkable cobblestone path/corridor inside unlocked sections; valid for free placement of **Iron Spikes** and **Lantern Posts**.
+- `PLOT`: `1×1` (`64×64 px`) grave plot square belonging to a specific `sectionId` (`1–5`). Empty & occupied plots are solid obstacles for movement, ensuring narrow alleys between plot subsections function as true chokepoints.
 - `WALL`: Impassable stone wall, hedge, or wrought-iron fence shaping the simplified maze.
 - `GATE`: Impassable until `sectionId` unlocks, then converts to walkable `ALLEY`.
 
 #### Alleyway & Chokepoint Design Constraints
-- Main arteries connecting the Chapel Courtyard to each section are **2–3 tiles wide** (preventing unfair single-tile player trapping while letting 2–3 Iron Spikes seal a lane).
-- Internal plot subsections are separated by **1–2 tile alleys** with at least **two exits/loops** per subsection so players can always kite without getting cornered in dead ends.
+- Main avenues connecting the Chapel Courtyard to each section are **2–3 squares wide** (preventing unfair single-tile trapping while letting 2–3 Iron Spikes seal a lane).
+- Internal plot subsections are separated by **2-square alleys** (with selective 1–2 square chokepoint necks) and at least **two exits/loops** per subsection so players can kite smoothly without dead-end traps.
 
 ### 1.3 Grid Pathfinding (BFS Flow-Field)
-- During the Night phase, the game maintains a single **BFS distance flow-field** computed outward from the Gravekeeper's current tile across all currently walkable tiles (`CHAPEL_FLOOR`, `ALLEY`, open `GATE`).
-- **Update cadence:** Recomputed whenever the player moves to a new tile (throttled to max ~5 Hz), costing < 0.2 ms on a `72×72` grid even on mobile.
-- **Trap & Lantern Walkability:** `ALLEY` tiles containing **Iron Spikes** or **Lantern Posts** remain fully walkable with **no extra pathfinding penalty**, guaranteeing zombies march directly through chokepoint defenses rather than routing around them.
+- During the Night phase, the game maintains a single **BFS distance flow-field** computed outward from the Gravekeeper's current square across all currently walkable squares (`CHAPEL_FLOOR`, `ALLEY`, open `GATE`).
+- **Update cadence:** Recomputed whenever the player moves to a new square (throttled to max ~5 Hz), costing `< 0.5 ms` on a `96×96` grid even on mobile.
+- **Trap & Lantern Walkability:** `ALLEY` squares containing **Iron Spikes** or **Lantern Posts** remain fully walkable with **no extra pathfinding penalty**, guaranteeing zombies march directly through chokepoint defenses rather than routing around them.
 - **Local Separation:** Zombies follow the flow-field gradient toward the player plus lightweight boid separation so swarms don't collapse onto one exact pixel.
 
 ---
@@ -106,7 +116,7 @@ Base funeral payout scales slightly by section (`Section 1: 30 Gold / 15 Faith`,
 
 ### 4.1 Gravekeeper Base Stats & Mana Progression
 - **Base HP:** `100` (restored to 100% at Dawn).
-- **Move Speed:** `160 px/s` (`5 tiles/s`).
+- **Move Speed:** `288 px/s` (`4.5 squares/s` on the `64×64 px` grid).
 - **Base Max Mana:** `60` (restored to 100% at Dawn).
 - **Max Mana Upgrades (Chapel Altar — Faith):** 5 levels (`+25 Max Mana` per level → up to `185 Max Mana`; costs `25 / 50 / 85 / 130 / 190 Faith`).
 
@@ -115,9 +125,9 @@ All firearms feature **infinite continuous firing** (no reload lock). Each firea
 
 | Firearm | Unlock Section | Buy Cost | Base DMG | Fire Rate | Projectiles / Behavior | Range |
 | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
-| **Revolver** *(Starter)* | 1 | Free | `14` | `3.2 /s` | 1 accurate fast round | `320 px` (10 tiles) |
-| **Blunderbuss** | 2 | `160 Gold` | `9 × 5` | `1.3 /s` | 5-pellet `36°` cone + light knockback | `176 px` (5.5 tiles) |
-| **Crossbow** | 3 | `280 Gold` | `34` | `1.5 /s` | 1 high-velocity bolt, pierces up to `2` enemies | `416 px` (13 tiles) |
+| **Revolver** *(Starter)* | 1 | Free | `14` | `3.2 /s` | 1 accurate fast round | `640 px` (10 squares) |
+| **Blunderbuss** | 2 | `160 Gold` | `9 × 5` | `1.3 /s` | 5-pellet `36°` cone + light knockback | `352 px` (5.5 squares) |
+| **Crossbow** | 3 | `280 Gold` | `34` | `1.5 /s` | 1 high-velocity bolt, pierces up to `2` enemies | `832 px` (13 squares) |
 
 ### 4.3 Rare Zombie-Dropped Weapons & Tools (Unique Modifiers)
 Dropped rarely by slain zombies (never sold for Gold; equippable via the Blacksmith loadout tab). Each rare item replaces/enhances its base weapon or funeral tool with a unique passive modifier:
@@ -140,21 +150,21 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 
 | Unlock Section | Skill Name | Targeting | Learn Cost | Cooldown | Mana | MVP Effect (Lv 1 Baseline) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1** | **Shovel Sweep** | Instant (Aim Cone) | `45 Gold` | `4.0 s` | `0` | `140°` melee arc (`64 px` reach); `24 DMG` + strong knockback. |
-| **2** | **Evade Roll** | Instant (Move Dir) | `110 Gold` | `5.5 s` | `0` | Quick `110 px` dash with `0.35 s` invulnerability frames; passes through enemies. |
+| **1** | **Shovel Sweep** | Instant (Aim Cone) | `45 Gold` | `4.0 s` | `0` | `140°` melee arc (`128 px` reach); `24 DMG` + strong knockback. |
+| **2** | **Evade Roll** | Instant (Move Dir) | `110 Gold` | `5.5 s` | `0` | Quick `224 px` dash with `0.35 s` invulnerability frames; passes through enemies. |
 | **3** | **Fan Volley** | Instant (Aim Cone) | `210 Gold` | `7.0 s` | `10` | Fires a rapid 7-shot spread (`60°`) dealing `18 DMG` per shot with mild knockback. |
-| **4** | **Gravebreaker Shot** | **Pause-to-Aim (Line)** | `340 Gold` | `9.5 s` | `15` | High-caliber piercing line (`450 px`); `95 DMG` to all zombies in line, breaks Brute armor. |
-| **5** *(Endgame)* | **Lead Tempest** | **Pause-to-Aim (AoE Circle)** | `520 Gold` | `14.0 s` | `20` | Unleashes a `3.0 s` hail of silvered fire in a `112 px` radius (`220 total DMG` + heavy stagger/knockback). |
+| **4** | **Gravebreaker Shot** | **Pause-to-Aim (Line)** | `340 Gold` | `9.5 s` | `15` | High-caliber piercing line (`896 px`); `95 DMG` to all zombies in line, breaks Brute armor. |
+| **5** *(Endgame)* | **Lead Tempest** | **Pause-to-Aim (AoE Circle)** | `520 Gold` | `14.0 s` | `20` | Unleashes a `3.0 s` hail of silvered fire in a `224 px` radius (`220 total DMG` + heavy stagger/knockback). |
 
 ### 5.2 Spirit Skills (Chapel Altar — Faith)
 
 | Unlock Section | Skill Name | Targeting | Learn Cost | Cooldown | Mana | MVP Effect (Lv 1 Baseline) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1** | **Sanctuary Ward** | Instant (Self Buff) | `25 Faith` | `10.0 s` | `20` | Grants a `35 HP` holy shield and `+20%` move speed for `5.0 s`. |
-| **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `88 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. |
-| **3** | **Consecrated Bolt** | **Pause-to-Aim (Line)** | `105 Faith` | `8.0 s` | `30` | Fires a piercing radiant beam (`420 px`, `32 px` wide) dealing `80 Holy DMG` to all struck enemies. |
-| **4** | **Lantern Flare** | **Pause-to-Aim (AoE Circle)** | `175 Faith` | `11.0 s` | `35` | Ignites a `96 px` zone for `4.5 s`, dealing `36 DPS` holy burn and weakening enemy damage by `25%`. |
-| **5** *(Endgame)* | **Divine Judgment** | **Pause-to-Aim (AoE Circle)** | `280 Faith` | `16.0 s` | `50` | Calls a pillar of dawn (`128 px` radius): `180 instant Holy DMG`, `2.0 s` stun, plus `40 DPS` consecrated ground for `4.0 s`. |
+| **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `176 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. |
+| **3** | **Consecrated Bolt** | **Pause-to-Aim (Line)** | `105 Faith` | `8.0 s` | `30` | Fires a piercing radiant beam (`832 px`, `64 px` wide) dealing `80 Holy DMG` to all struck enemies. |
+| **4** | **Lantern Flare** | **Pause-to-Aim (AoE Circle)** | `175 Faith` | `11.0 s` | `35` | Ignites a `192 px` zone for `4.5 s`, dealing `36 DPS` holy burn and weakening enemy damage by `25%`. |
+| **5** *(Endgame)* | **Divine Judgment** | **Pause-to-Aim (AoE Circle)** | `280 Faith` | `16.0 s` | `50` | Calls a pillar of dawn (`256 px` radius): `180 instant Holy DMG`, `2.0 s` stun, plus `40 DPS` consecrated ground for `4.0 s`. |
 
 ---
 
@@ -166,7 +176,7 @@ Once placed on an `ALLEY` square via the Tile Action Picker, defenses **cannot b
 | Defense | Buy Cost | Base Effect | Durability Model | Upgrade Tracks (Unlocked per Section 1–5) |
 | :--- | :---: | :--- | :--- | :--- |
 | **Iron Spikes** | `35 Gold` | Deals `12 DMG` per trigger (`0.6 s` tick) & slows zombies by `35%` while on tile. | **20 hits** (loses `1` durability per damage tick; breaks at `0`). | **Durability** (`+8 hits/lv`) & **Spike Damage** (`+5 DMG/lv`). |
-| **Lantern Post** | `50 Gold` | Illuminates `96 px` radius (`3 tiles`); zombies inside take `+20%` damage and move `20%` slower. | **3 Nights** (burns `1` oil/durability per survived night; burns out at `0`). | **Durability** (`+1 Night/lv`) & **Light Radius** (`+24 px/lv`). |
+| **Lantern Post** | `50 Gold` | Illuminates `192 px` radius (`3 squares`); zombies inside take `+20%` damage and move `20%` slower. | **3 Nights** (burns `1` oil/durability per survived night; burns out at `0`). | **Durability** (`+1 Night/lv`) & **Light Radius** (`+48 px/lv`). |
 
 ### 6.2 Potions (Blacksmith — Gold)
 - **HP Potion:** `25 Gold` — Restores **`45 HP`** immediately (`Q` on desktop / left potion tap button on mobile).
@@ -180,10 +190,10 @@ Once placed on an `ALLEY` square via the Tile Action Picker, defenses **cannot b
 
 | Archetype | Base HP | Speed | Contact / Attack DMG | Behavior |
 | :--- | :---: | :---: | :---: | :--- |
-| **Shambler** | `36` | `78 px/s` | `10` (melee) | Standard pursuer; pressures in numbers. |
-| **Ghoul** | `24` | `132 px/s` | `8` (fast melee) | Rapid alley flanker; punishes standing still. |
-| **Blight Spitter** | `32` | `72 px/s` | `12` (ranged bile, `165 px/s` proj) | Stops at `~200 px` line-of-sight to fire telegraphed bile (`2.2 s` cooldown). |
-| **Dread Brute** | `115` | `56 px/s` | `22` (heavy melee) | High-HP juggernaut; resists knockback by `50%`. |
+| **Shambler** | `36` | `145 px/s` | `10` (melee) | Standard pursuer; pressures in numbers. |
+| **Ghoul** | `24` | `240 px/s` | `8` (fast melee) | Rapid alley flanker; punishes standing still. |
+| **Blight Spitter** | `32` | `135 px/s` | `12` (ranged bile, `320 px/s` proj) | Stops at `~384 px` (`6 squares`) line-of-sight to fire telegraphed bile (`2.2 s` cooldown). |
+| **Dread Brute** | `115` | `105 px/s` | `22` (heavy melee) | High-HP juggernaut; resists knockback by `50%`. |
 
 #### Effective Zombie Stat Formula
 $$\text{FinalHP} = \text{BaseHP} \times \text{SectionMult}_{\text{HP}} \times (1 - \text{PlotWeakening}_{\text{HP}}) \times (1 - \text{ToolWeakening}_{\text{HP}})$$

@@ -57,7 +57,8 @@ stateDiagram-v2
 ## 3. Graveyard Structure, Plots & Progression
 
 ### 3.1 Structured Alleyway Layout (Simplified Maze)
-- The graveyard is **not** an open flat field. It is organized around a central/north **Chapel Courtyard** (housing daytime stations) connected to **5 gated Graveyard Sections**.
+- The graveyard is **not** an open flat field. At the exact center stands a **large landmark Chapel building** (`8×6` squares) surrounded by a spacious **Chapel Courtyard** housing multi-square daytime stations, with **5 gated Graveyard Sections** radiating outward around it.
+- Even **Section 1** is spacious enough that it extends well beyond a single screen, encouraging real exploration and camera panning across winding alleys from Day 1.
 - Each section features a simplified maze-like structure of **walls, hedges, iron fences, narrow alleys, and plot subsections**.
 - This topology creates natural **chokepoints**, making free-placed traps (Iron Spikes) and Lantern Posts tactically impactful because zombies must navigate alleys instead of walking freely around defenses.
 
@@ -112,7 +113,7 @@ GraveKeeper uses a strict **Mundane vs. Spiritual** resource split so every curr
 
 ## 5. Daytime Interactive Stations
 
-Located in the **Chapel Courtyard**, open **only during the Day**. Approaching a station and interacting opens its **Action Dialog**:
+Located around the central **Chapel** inside the **Chapel Courtyard**, open **only during the Day**. Each station is a detailed **multi-square structure** (`2×2` or `3×2` squares); clicking/tapping any square within a station's footprint opens its **Action Dialog**:
 
 | Station | Currency | Responsibilities |
 | :--- | :--- | :--- |

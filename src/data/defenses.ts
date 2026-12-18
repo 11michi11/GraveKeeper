@@ -1,9 +1,9 @@
-import type { DefenseType, PlotTier, PotionType, SectionId } from './types';
+import type { DefenseType, PlotTier, PotionType, ZoneId } from './types';
 
 export interface PlotTierDefinition {
   tier: PlotTier;
   name: string;
-  unlockSection: SectionId;
+  unlockZone: ZoneId;
   goldCost: number;
   hpWeakeningPct: number;
   dmgWeakeningPct: number;
@@ -35,7 +35,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
   1: {
     tier: 1,
     name: 'Earth Grave',
-    unlockSection: 1,
+    unlockZone: 1,
     goldCost: 0,
     hpWeakeningPct: 0,
     dmgWeakeningPct: 0,
@@ -43,7 +43,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
   2: {
     tier: 2,
     name: 'Stone Tomb',
-    unlockSection: 1,
+    unlockZone: 1,
     goldCost: 25,
     hpWeakeningPct: 0.2,
     dmgWeakeningPct: 0.15,
@@ -51,7 +51,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
   3: {
     tier: 3,
     name: 'Reinforced Crypt',
-    unlockSection: 2,
+    unlockZone: 2,
     goldCost: 60,
     hpWeakeningPct: 0.4,
     dmgWeakeningPct: 0.3,

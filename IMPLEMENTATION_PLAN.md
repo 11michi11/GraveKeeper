@@ -1,6 +1,6 @@
 # Implementation Plan — GraveKeeper
 
-This plan translates [TECHNICAL_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/TECHNICAL_SPEC.md), [GAME_DESIGN_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/GAME_DESIGN_SPEC.md), [UI_AND_CONTROLS_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/UI_AND_CONTROLS_SPEC.md), and [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md) into **7 vertical, playable milestones**.
+This plan translates [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md), [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md), [GAME_DESIGN_SPEC.md](GAME_DESIGN_SPEC.md), [UI_AND_CONTROLS_SPEC.md](UI_AND_CONTROLS_SPEC.md), and [DATA_AND_BALANCE_SPEC.md](DATA_AND_BALANCE_SPEC.md) into **7 vertical, playable milestones**.
 
 Each milestone produces a runnable build, preserves clean separation between pure TypeScript core logic (`src/game/core/`, `src/storage/`) and Phaser/Preact presentation, and finishes with automated unit tests (**Vitest**) plus manual desktop & mobile verification.
 
@@ -11,7 +11,7 @@ Each milestone produces a runnable build, preserves clean separation between pur
 ```mermaid
 flowchart LR
     M1["M1: Scaffold,<br/>Data & Bridge"] --> M2["M2: Radial Map,<br/>Camera & Input"]
-    M2 --> M3["M3: Day Loop,<br/>Funerals & Sections"]
+    M2 --> M3["M3: Day Loop,<br/>Funerals & Zones"]
     M3 --> M4["M4: Night Combat,<br/>BFS & Dawn Loop"]
     M4 --> M5["M5: Stations, 10 Skills<br/>& Pause-to-Aim"]
     M5 --> M6["M6: Defenses,<br/>Lighting & Audio"]
@@ -25,9 +25,9 @@ flowchart LR
 
 ### Deliverables
 - **Tooling & Config:** `package.json`, `tsconfig.json`, `vite.config.ts` (including `vite-plugin-pwa` base setup), Vitest configuration, and directory scaffold matching `TECHNICAL_SPEC.md`.
-- **Static Data Layer (`src/data/`):** Strongly typed data definitions for all 5 sections, 3 firearms, 5 rare drops, 10 skills (5 Martial + 5 Spirit), 4 zombie archetypes, 3 plot tiers, funeral speed levels, defenses, and potions from `DATA_AND_BALANCE_SPEC.md`.
+- **Static Data Layer (`src/data/`):** Strongly typed data definitions for all 5 zones, 3 firearms, 5 rare drops, 10 skills (5 Martial + 5 Spirit), 4 zombie archetypes, 3 plot tiers, funeral speed levels, defenses, and potions from `DATA_AND_BALANCE_SPEC.md`.
 - **Bridge Layer (`src/bridge/`):** Typed Event Bus and reactive HUD/Dialog snapshot store connecting Phaser simulation state to Preact components without 60 FPS DOM churn.
-- **Rendering & Pixel Art Baseline:** `BootScene`, `PreloadScene`, and `GameplayScene` configured with `pixelArt: true`, `roundPixels: true`, `Phaser.Scale.RESIZE`, and DPR cap (`Math.min(devicePixelRatio, 2)`). Generate a cohesive procedural `32×32` dark gothic pixel-art placeholder atlas so the game is visually legible from day one.
+- **Rendering & Pixel Art Baseline:** `BootScene`, `PreloadScene`, and `GameplayScene` configured with `pixelArt: true`, `roundPixels: true`, `Phaser.Scale.RESIZE`, and DPR cap (`Math.min(devicePixelRatio, 2)`). Initial bootstrap placeholder atlas used only for M1 bring-up (superseded by the purpose-made hi-bit PNG pipeline in [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md)).
 - **UI Shell (`src/ui/`):** Root Preact overlay (`pointer-events: none`), Title Screen shell, minimal HUD layout frame, and Mobile Portrait → **"Rotate Device to Landscape"** lock overlay.
 
 ### Exit Criteria
@@ -38,17 +38,21 @@ flowchart LR
 ---
 
 ## Milestone 2: Hand-Crafted Radial Graveyard Map, Hi-Res 32-bit Dark Gothic Pixel Art, Camera & Unified Input
-**Goal:** Deliver high-resolution 32-bit Dark Gothic Pixel Art (`128×128 px` texel density per `64×64` logical square, real PNG sprites in `public/assets/sprites/`, organic mossy-grass-to-cobblestone terrain, gothic cypress trees & boulders), build the spacious **`96×96`** radial graveyard centered on a **large `8×6` Chapel building** with **multi-square (`2×2` / `3×2`) daytime stations** and 5 gated sections (`10 / 15 / 20 / 25 / 30` plots = 100 total where even Section 1 spans well beyond a single screen), plus smooth camera follow, tile collision, and unified Desktop + Mobile twin-stick controls.
+**Goal:** Deliver high-resolution 32-bit Dark Gothic Pixel Art (`128×128 px` texel density per `64×64` logical square, real PNG sprites & 4-way character sprite sheets in `public/assets/sprites/`, grounded static structures without synthetic drop shadows, rich main paths + mossy dirt + gothic floor decals), build the spacious **`96×96`** radial graveyard centered on a **large `8×6` Chapel building** with **multi-square (`2×2` / `3×2`) daytime stations** and 5 gated **Zones** (`10 / 15 / 20 / 25 / 30` plots = 100 total, ~50% zone-themed maze density with alcoves/dead-ends, where even Zone 1 spans well beyond a single screen), plus smooth camera follow, tile collision, centered bottom HP/Mana + skill bar HUD, and unified Desktop + Mobile twin-stick controls.
 
 ### Deliverables
-- **Hi-Res Dark Gothic Pixel-Art Assets (`public/assets/sprites/`) & Data (`src/data/`):**
-  - Real preloaded transparent PNG pixel-art sprites for the **Grand Gothic Chapel (`8×6`)**, all **5 multi-square daytime stations (`3×2` / `2×2`)**, **Gravekeeper**, **grave plots**, **wrought-iron fences/gates**, **lantern posts**, and **environmental props** (gnarled dark trees, cypresses, mossy boulders, stumps).
-  - Rich organic `128×128 px` terrain textures (dark mossy graveyard turf, rounded shaded cobblestone alleys, weathered Courtyard flagstones) with soft organic turf-to-cobble edges.
-  - Sync all pixel speeds/ranges in `src/data/` to the `64×64` logical square grid (`DATA_AND_BALANCE_SPEC.md`).
+- **Hi-Res Dark Gothic Pixel-Art Assets (`public/assets/tiles/` & `public/assets/sprites/`) & Data (`src/data/`):**
+  - Governed by **[ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md)** and the canonical references in `docs/art-references/`.
+  - Preloaded transparent PNG pixel-art sprites for the **Grand Gothic Chapel (`8×6`)**, all **5 multi-square daytime stations (`3×2` / `2×2`)**, **Lantern Posts**, and **environmental props** (gnarled oak trees, cypresses, mossy boulders). **No synthetic ground shadows under static structures or props.**
+  - **4-Way Animated Character Sprite Sheet:** `4×4` (`Down`/`Left`/`Right`/`Up` × 4 frames, `128×160 px`/cell) walk + idle sprite sheet for the **Gravekeeper** (`public/assets/sprites/keeper_spritesheet.png`, with subtle runtime ground shadow beneath moving characters only).
+  - Purpose-made `128×128 px` PNG terrain, walls, 1×1 monuments, walkable floor decals, gates, plots/graves, and iron spikes baked into `32×32` `RenderTexture` chunks in `GraveyardRenderer` (retiring legacy procedural `src/game/assets/generateTerrainTextures.ts`).
+  - Sync all pixel speeds/ranges in `src/data/` to the `64×64` logical square grid (`DATA_AND_BALANCE_SPEC.md`) and standardize naming to **Zones** (`zoneId`, `unlockedZone`).
 - **Hand-Crafted Radial Map (`src/data/mapLayout.ts` + `src/game/map/`):**
   - Large central **Chapel Building (`8×6`)** framed by a spacious **Chapel Courtyard (`20×16`)** housing all 5 multi-square stations (**Blacksmith `3×2`**, **Weapons Master `3×2`**, **Chapel Altar `2×2`**, dormant **Sacrificial Altar `2×2`**, **Chapel Bell `2×2`**).
-  - 5 radially arranged, gated sections with simplified maze alleys (`2–3` square main avenues, `2`-square internal alleys, ≥ 2 exits per subsection) and exact plot counts (`10, 15, 20, 25, 30`), sized so Section 1 alone requires camera exploration.
-  - Tilemap renderer showing walls/hedges/fences, locked wrought-iron gates, empty plots, alleys, the Chapel landmark, and multi-square stations.
+  - 5 radially arranged, gated **Zones** (`Old Parish Yard`, `East Orchard`, `South Crypts`, `West Ossuary`, `Outer Catacombs`) with **~50% zone-themed maze density** (combining walls, hedges, fences, ruined crypts, pillars, and 1×1 small structures), **tactical alcoves and dead-ends**, `2–3` square main avenues, `1–2` square maze branches, and exact plot counts (`10, 15, 20, 25, 30`).
+  - Tilemap renderer showing zone-themed obstacles, locked wrought-iron gates, empty plots, main paths vs. mossy dirt, floor decals, the Chapel landmark, and multi-square stations.
+- **HUD Vitals Placement (`src/ui/`):**
+  - Prominent **HP (left) & Mana (right)** bars stacked centered directly above the bottom action bar, matching the exact total width of the full action bar (`[HP Pot] [S1–S4] [MP Pot]`), left-to-right fill with centered numeric labels, and responsive height (`24–28 px` desktop / `18–20 px` mobile landscape).
 - **Unified Input System (`src/input/`):**
   - `InputManager` emitting per-frame `InputState` (`move`, `aim`, `isFiring`, `skillTriggers`, `pause`).
   - **Desktop Adapter:** `WASD`/Arrows + world-space mouse aim + left-click fire + hotkeys (`1–4`, `Q`, `E`, `Esc`).
@@ -60,26 +64,44 @@ flowchart LR
 - Unit tests verify exact plot counts (`10 / 15 / 20 / 25 / 30` = 100), multi-square station footprints, central Chapel placement, and full alley connectivity when gates open.
 - Gravekeeper walks smoothly through spacious alleys with camera follow and accurate collision against walls, Chapel building, locked gates, plots, and stations on both desktop (`WASD`) and mobile touch (virtual stick).
 
+### Active Graphics Overhaul Backlog (M2.5 — Full Purpose-Made PNG Migration)
+Tracks replacement of all placeholder/Canvas2D graphics to achieve full compliance with **[ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md)** (under the mandatory **Sample-and-Approve Gate for All New Graphics** in `README.md` Rule #9):
+
+#### Completed in M2.5
+- [x] **Gravekeeper Hi-Bit Spritesheet:** Replaced placeholder `public/assets/sprites/keeper_spritesheet.png` with clean transparent RGBA `4×4` (`512×640 px`, `128×160 px`/cell) sheet matching [`docs/art-references/ref_keeper_spritesheet.jpg`](docs/art-references/ref_keeper_spritesheet.jpg) (zero chroma fringe, aligned foot anchors, no baked ground shadow).
+- [x] **Ground Tiles (`public/assets/tiles/`):** Produced seamless `128×128 px` PNGs for `tile_chapel_floor` (warmer/safer dressed sandstone sanctuary flagstones), `tile_path_0..1`, `tile_dirt_0..1`, and `tile_turf_0..1` following the blended Option A + Option B figure-ground rule (`ref_terrain_clean.jpg` + `ref_terrain_rich.jpg`).
+- [x] **1×1 Small Structures (`public/assets/tiles/`):** Produced transparent RGBA `128×128 px` PNGs for all 8 `struct_*` monuments (`statue`, `obelisk`, `shrine`, `brazier`, `broken_pillar`, `skull_cairn`, `sarcophagus`, `obsidian_obelisk`) matching [`docs/art-references/ref_late_zones_monuments.jpg`](docs/art-references/ref_late_zones_monuments.jpg).
+- [x] **Plots, Grave Tiers, Spikes & Decals:** Produced `128×128 px` transparent RGBA PNGs for `tile_plot_empty`, `tile_grave_t1..t3`, `tile_grave_consecrated`, all 8 `decal_*` floor decals (`public/assets/tiles/`), and `defense_spikes.png` (`public/assets/sprites/`) matching [`docs/art-references/ref_graves_spikes_decals.jpg`](docs/art-references/ref_graves_spikes_decals.jpg).
+- [x] **Retire Procedural Terrain Generator:** Rebuilt `PreloadScene` and `GraveyardRenderer` from scratch to load pre-rendered PNGs + 47-tile blob auto-tiling (`src/game/core/wallAutoTile.ts` + `tests/wallAutoTile.test.ts`), and deleted `src/game/assets/generateTerrainTextures.ts`.
+- [x] **Shambler Zombie Hi-Bit Spritesheet (M4 Ready):** Delivered `public/assets/sprites/zombie_shambler_spritesheet.png` (`512×640 px`, anchored by [`docs/art-references/ref_zombie_shambler_spritesheet.jpg`](docs/art-references/ref_zombie_shambler_spritesheet.jpg)).
+- [x] **Desktop Responsive UI Scaling:** Added `--u` viewport scaling in `src/ui/styles.css` for 1080p (16:9) and 1440p (16:9 & 21:9 ultrawide), leaving mobile landscape untouched.
+
+#### Open Visual Bugs & Remaining Assets (Pending Sample-and-Approve After Image Quota Reset)
+- [ ] **Hand-Crafted Wall Tops, Vertical Runs & `2×2+` Solid Roofs (Sample-and-Approve First):** Replace the flat, stretched, repetitive programmatically synthesized wall-top textures in `public/assets/tiles/wall_*.png` with crisp, purpose-made hi-bit pixel art matching the 3/4 wall sides across all 8 `WallVariant`s (`hedge`, `stone_wall`, `garden_wall`, `iron_fence`, `crypt_wall`, `ossuary_wall`, `iron_grate`, `catacomb_wall`). Present samples for user approval before rebuilding the 47-tile sheets.
+- [ ] **Orientation-Aware Continuous Locked Gates (Sample-and-Approve First):** Fix the bug where vertical Courtyard/Zone locked gates render as stacked miniature horizontal gates. Sample and approve cohesive horizontal (N/S passage) and vertical (E/W passage) multi-tile chained wrought-iron gates anchored by stone end-pillars, add pure gate-orientation/span resolution + unit tests in `src/game/core/`, and rebuild `PreloadScene` / `GraveyardRenderer` cleanly from scratch.
+- [ ] **1-Tile-Thick Iron Barrier Rule (`wall_iron_fence` / `wall_iron_grate`, Sample-and-Approve First):** Eliminate solid `2×2+` iron-bar/grate blocks (which render poorly as dark metal grids). Restrict `iron_fence` and `iron_grate` strictly to 1-tile-thick runs/corners in `src/data/mapLayout.ts` (using `garden_wall` / `ossuary_wall` masonry for `2×2+` solid masses in Zones 2 & 4) and produce sampled & approved crisp horizontal/vertical iron barrier art + stone corner posts.
+- [ ] **Remaining 4×4 Zombie Spritesheets (Milestone 4, Sample-and-Approve First):** Deliver transparent RGBA `4×4` spritesheets for `zombie_ghoul_spritesheet.png`, `zombie_blight_spitter_spritesheet.png`, and `zombie_dread_brute_spritesheet.png`.
+
 ---
 
-## Milestone 3: Day Phase Loop, Funerals, Square Action Picker & Section Unlocks
-**Goal:** Deliver the complete daytime management loop—interacting with squares via the Action Picker to perform funerals, advance the clock, upgrade plots, consecrate graves, and unlock sections.
+## Milestone 3: Day Phase Loop, Funerals, Square Action Picker & Zone Unlocks
+**Goal:** Deliver the complete daytime management loop—interacting with squares via the Action Picker to perform funerals, advance the clock, upgrade plots, consecrate graves, and unlock zones.
 
 ### Deliverables
 - **Pure Core Systems (`src/game/core/`):**
   - `dayLoop.ts`: `08:00–22:00` clock arithmetic, funeral duration by tool level/rare modifier, mandatory 1-funeral check (waived when all 100 plots are filled).
-  - `graves.ts`: Plot occupancy, plot tiers (`1–3`), random section-weighted zombie archetype assignment, consecration (Relic or Faith), section completion detection (`unlockedSection: 1 → 5`).
-  - `economy.ts`: Gold/Faith/Relic balance validation, funeral payouts scaled by section and tool modifiers.
+  - `graves.ts`: Plot occupancy, plot tiers (`1–3`), random zone-weighted zombie archetype assignment, consecration (Relic or Faith), zone completion detection (`unlockedZone: 1 → 5`).
+  - `economy.ts`: Gold/Faith/Relic balance validation, funeral payouts scaled by zone and tool modifiers.
 - **Unified Tile Action Picker & Funeral Dialog (`src/ui/dialogs/`):**
   - Clicking/tapping any square during Day opens the contextual Tile Action Picker (`Empty Plot`, `Occupied Grave`, `Alley`, `Station`, `Locked Gate`).
   - Funeral Dialog previews time cost (`08:00 → 12:00`), Plot Tier selection (Standard / Stone / Reinforced Crypt), optional Relic consecration toggle, and Gold/Faith payout.
   - Occupied unconsecrated grave inspection + post-burial consecration (Faith or Relic).
-- **Section Unlock Flow:** Filling the final plot of Section `N` opens the gate tiles to Section `N+1`, updates walkable collision, and fires a toast notification (*"Section 2 Unlocked!"*).
+- **Zone Unlock Flow:** Filling the final plot of Zone `N` opens the gate tiles to Zone `N+1`, updates walkable collision, and fires a toast notification (*"Zone 2 Unlocked!"*).
 - **Top HUD & Begin Night Trigger:** Live clock, phase badge, Gold/Faith/Relics counters, Nights Survived, and **Begin Night** button (plus Chapel Bell square) enabled once ≥ 1 funeral is complete.
 
 ### Exit Criteria
-- Comprehensive Vitest suite covering clock bounds, funeral speed tiers, mandatory funeral gating, consecration rules, section unlock transitions, and the 100-plot filled edge case.
-- Player can manually complete multiple days of funerals, observe clock advancement, consecrate graves, and physically walk through newly opened Section 2 gates.
+- Comprehensive Vitest suite covering clock bounds, funeral speed tiers, mandatory funeral gating, consecration rules, zone unlock transitions, and the 100-plot filled edge case.
+- Player can manually complete multiple days of funerals, observe clock advancement, consecrate graves, and physically walk through newly opened Zone 2 gates.
 
 ---
 
@@ -94,9 +116,9 @@ flowchart LR
   - Groups active unconsecrated graves into nearby clusters (3–6 graves/burst), releases bursts every `4.5 s` (or early when < 3 zombies remain), and plays a `1.5 s` rumble/glow telegraph before eruption.
   - Immediate Dawn resolution if `0` active graves exist.
 - **Combat, Object Pooling & 4 Enemy Archetypes:**
-  - Pooled projectiles, hit particles, floating damage numbers, and zombies.
+  - Pooled projectiles, hit particles, floating damage numbers, and zombies. All solid structures (`WALL`, `CHAPEL_BUILDING`, `STATION`, locked `GATE`, and 1×1 small structures) **block projectiles** (firearms and Blight Spitter bile); low grave `PLOT` tiles allow projectiles to pass over.
   - **Firearms:** Continuous infinite firing for **Revolver** (starter), **Blunderbuss** (5-pellet cone + knockback), and **Crossbow** (piercing bolt).
-  - **Enemies:** **Shambler**, **Ghoul**, **Blight Spitter** (telegraphed ranged bile), and **Dread Brute** (high HP, knockback resistance), using the multiplicative `Base × Section × Plot × Tool` stat formula.
+  - **Enemies:** **Shambler**, **Ghoul**, **Blight Spitter** (telegraphed ranged bile), and **Dread Brute** (high HP, knockback resistance) with purpose-made **`4×4` animated PNG spritesheets** (`public/assets/sprites/zombie_*_spritesheet.png`, subtle runtime ground shadow, Shambler anchored by [`docs/art-references/ref_zombie_shambler_spritesheet.jpg`](docs/art-references/ref_zombie_shambler_spritesheet.jpg) per [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md)) and the multiplicative `Base × Zone × Plot × Tool` stat formula.
 - **Loot & Dawn Resolution:**
   - Zombies drop **Relics**, **Healing Souls** (`+15 HP` instant heal), and **Rare Weapons/Tools** (with duplicate-prevention reroll → Relic fallback). Never drop Gold.
   - Proximity auto-pickup during combat; auto-magnetize all remaining loot to the Gravekeeper at Dawn.
@@ -115,8 +137,8 @@ flowchart LR
 ### Deliverables
 - **Daytime Station Dialogs (`src/ui/dialogs/`):**
   - **Blacksmith (Gold):** Buy/upgrade/equip Firearms (Revolver, Blunderbuss, Crossbow + zombie-dropped Rare Variants), Funeral Speed upgrades (`Lv 0–4`), HP & Mana Potions, and Iron Spikes / Lantern Posts inventory + blueprint upgrades.
-  - **Weapons Master (Gold):** Learn & upgrade (`Lv 1–3`) the **5 Martial skills** unlocked per section + assign to Slots `1–4`.
-  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per section + assign to Slots `1–4`, upgrade **Max Mana (`Lv 0–5`)**, and unlock the **Sacrificial Altar** (`40 Faith`).
+  - **Weapons Master (Gold):** Learn & upgrade (`Lv 1–3`) the **5 Martial skills** unlocked per zone + assign to Slots `1–4`.
+  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per zone + assign to Slots `1–4`, upgrade **Max Mana (`Lv 0–5`)**, and unlock the **Sacrificial Altar** (`40 Faith`).
   - **Sacrificial Altar:** Convert **Relics → Faith** (`1 → 25`, Sacrifice 1 or Sacrifice All).
 - **Bottom Action Bar (`src/ui/hud/`):**
   - **4 customizable Skill Slots (`S1–S4`)** with cooldown sweeps, Mana indicators, and desktop hotkeys (`1–4`).
@@ -126,7 +148,7 @@ flowchart LR
   - Pause-to-Aim skills (`TargetingPaused` freezes combat, renders canvas AoE/line preview; Desktop left-click cast / right-click or `Esc` cancel; Mobile drag-to-place + explicit **Cast / Cancel** buttons): *Hallowed Chains*, *Consecrated Bolt*, *Gravebreaker Shot*, *Lantern Flare*, *Lead Tempest*, *Divine Judgment*.
 
 ### Exit Criteria
-- Unit tests for section-gated unlocks (1 Martial + 1 Spirit per section), Mana/cooldown validation, skill loadout slotting, potion usage, and Relic sacrifice math.
+- Unit tests for zone-gated unlocks (1 Martial + 1 Spirit per zone), Mana/cooldown validation, skill loadout slotting, potion usage, and Relic sacrifice math.
 - Manual test confirming Pause-to-Aim cancels cleanly with zero Mana/cooldown spent, and casts accurately on both desktop and mobile Option B controls.
 
 ---
@@ -137,11 +159,11 @@ flowchart LR
 ### Deliverables
 - **Defense Placement & Lifecycle (`src/game/systems/defenses.ts`):**
   - Tile Action Picker on empty `ALLEY` squares places **Iron Spikes** or **Lantern Posts** from inventory; occupied defense squares display remaining durability (non-pickable).
-  - **Iron Spikes:** `0.6 s` damage/slow tick on zombies walking across tile; decrements durability per hit; breaks at `0` freeing the tile. Upgrade tracks: **Durability** & **Damage** (section-gated).
-  - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Upgrade tracks: **Durability** & **Light Radius** (section-gated).
+  - **Iron Spikes:** `0.6 s` damage/slow tick on zombies walking across tile; decrements durability per hit; breaks at `0` freeing the tile. Upgrade tracks: **Durability** & **Damage** (zone-gated).
+  - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Upgrade tracks: **Durability** & **Light Radius** (zone-gated).
 - **Dark Gothic Night Lighting & Visual Polish:**
   - Soft darkness overlay during Night with additive/cutout radial illumination around the Gravekeeper, active Lantern Posts, weapon muzzle flashes, and holy magic skills.
-  - Polished `64×64` high-detail pixel sprites/animations for Gravekeeper, 4 zombie archetypes, graves (empty, tiers 1–3, consecrated), defenses, the central Chapel building, and multi-square Chapel Courtyard stations.
+  - Final visual QA pass across all `128×128 px` hi-bit dark gothic PNG tiles, graves (empty, tiers 1–3, consecrated), defenses (`defense_spikes.png`, `defense_lantern.png`), central Chapel, multi-square stations, and `4×4` character/zombie spritesheets per [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) (zero procedural Canvas2D textures remaining).
 - **Audio Manager (`src/game/systems/audio.ts`):**
   - Web Audio SFX (revolver/blunderbuss/crossbow shots, shovel sweep, holy magic casts, grave spawn rumble, zombie hit/death, pickup chime, funeral bell, dawn chord) + optional subtle gothic ambient loop.
   - First-gesture mobile Safari/Chrome audio unlock + Master/SFX/Music volume sliders and Screen Shake toggle in Settings.
@@ -165,9 +187,9 @@ flowchart LR
 - **PWA & Production Packaging:**
   - Complete Web App Manifest (`display: "fullscreen"` / `"standalone"`, `orientation: "landscape"`), pixel-art app icons, and `vite-plugin-pwa` service worker for offline play.
 - **QA, Performance & Balance Pass:**
-  - Verify stable 60 FPS under heavy Section 3–5 zombie counts (pool sizing, zero per-frame allocations).
+  - Verify stable 60 FPS under heavy Zone 3–5 zombie counts (pool sizing, zero per-frame allocations).
   - Touch ergonomics audit (`>= 44×44 px` hit targets, zero thumb-stick / bottom-bar overlap, safe-area inset checks).
-  - Full run balance tuning (Gold/Faith pacing across Sections 1–5, potion & defense costs, endgame skill impact).
+  - Full run balance tuning (Gold/Faith pacing across Zones 1–5, potion & defense costs, endgame skill impact).
 
 ### Exit Criteria
 - Unit tests covering `RunSaveV1` round-trip serialization, Start-of-Night checkpoint recovery, Game Over cleanup, and corrupted-save resilience.

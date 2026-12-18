@@ -12,11 +12,11 @@ import {
   PLOT_TIERS,
   POTIONS,
   RARE_ITEMS,
-  SECTIONS,
   SKILL_LIST,
   TILE_SIZE,
   TOTAL_PLOTS,
   ZOMBIE_ARCHETYPES,
+  ZONES,
 } from '../src/data';
 
 describe('static game data invariants & hi-res asset manifest', () => {
@@ -33,18 +33,50 @@ describe('static game data invariants & hi-res asset manifest', () => {
     expect(HI_RES_TILE_PX / TILE_SIZE).toBe(2);
   });
 
-  it('defines 5 sections growing by +5 plots summing to 100 total plots', () => {
-    expect(SECTIONS).toHaveLength(5);
-    expect(SECTIONS.map((s) => s.plotsAdded)).toEqual([10, 15, 20, 25, 30]);
-    const total = SECTIONS.reduce((sum, s) => sum + s.plotsAdded, 0);
+  it('defines 5 zones growing by +5 plots summing to 100 total plots', () => {
+    expect(ZONES).toHaveLength(5);
+    expect(ZONES.map((z) => z.plotsAdded)).toEqual([10, 15, 20, 25, 30]);
+    const total = ZONES.reduce((sum, z) => sum + z.plotsAdded, 0);
     expect(total).toBe(TOTAL_PLOTS);
-    expect(SECTIONS[4]?.cumulativePlots).toBe(100);
+    expect(ZONES[4]?.cumulativePlots).toBe(100);
   });
 
-  it('keeps archetype spawn weights summing to 100 in every section', () => {
-    for (const section of SECTIONS) {
-      const weightSum = Object.values(section.spawnWeights).reduce((a, b) => a + b, 0);
+  it('keeps archetype spawn weights summing to 100 in every zone', () => {
+    for (const zone of ZONES) {
+      const weightSum = Object.values(zone.spawnWeights).reduce((a, b) => a + b, 0);
       expect(weightSum).toBe(100);
+    }
+  });
+
+  it('defines a valid visual theme for every zone with primaryWall, secondaryWall, and smallStructures', () => {
+    const validWalls = new Set([
+      'hedge',
+      'stone_wall',
+      'iron_fence',
+      'garden_wall',
+      'crypt_wall',
+      'ossuary_wall',
+      'iron_grate',
+      'catacomb_wall',
+    ]);
+    const validStructures = new Set([
+      'statue',
+      'obelisk',
+      'shrine',
+      'brazier',
+      'broken_pillar',
+      'skull_cairn',
+      'sarcophagus',
+      'obsidian_obelisk',
+    ]);
+
+    for (const zone of ZONES) {
+      expect(validWalls.has(zone.theme.primaryWall)).toBe(true);
+      expect(validWalls.has(zone.theme.secondaryWall)).toBe(true);
+      expect(zone.theme.smallStructures.length).toBeGreaterThan(0);
+      for (const structure of zone.theme.smallStructures) {
+        expect(validStructures.has(structure)).toBe(true);
+      }
     }
   });
 
@@ -54,20 +86,20 @@ describe('static game data invariants & hi-res asset manifest', () => {
     expect(FUNERAL_TOOLS.map((t) => t.hoursPerFuneral)).toEqual([4.0, 3.5, 3.0, 2.5, 2.0]);
   });
 
-  it('unlocks exactly 1 Martial and 1 Spirit skill per section (10 total)', () => {
+  it('unlocks exactly 1 Martial and 1 Spirit skill per zone (10 total)', () => {
     expect(SKILL_LIST).toHaveLength(10);
     const martial = SKILL_LIST.filter((s) => s.branch === 'martial');
     const spirit = SKILL_LIST.filter((s) => s.branch === 'spirit');
     expect(martial).toHaveLength(5);
     expect(spirit).toHaveLength(5);
 
-    for (const sec of [1, 2, 3, 4, 5] as const) {
-      expect(martial.filter((s) => s.unlockSection === sec)).toHaveLength(1);
-      expect(spirit.filter((s) => s.unlockSection === sec)).toHaveLength(1);
+    for (const zoneId of [1, 2, 3, 4, 5] as const) {
+      expect(martial.filter((s) => s.unlockZone === zoneId)).toHaveLength(1);
+      expect(spirit.filter((s) => s.unlockZone === zoneId)).toHaveLength(1);
     }
 
-    expect(martial.find((s) => s.unlockSection === 1)?.id).toBe('shovel_sweep');
-    expect(spirit.find((s) => s.unlockSection === 1)?.id).toBe('sanctuary_ward');
+    expect(martial.find((s) => s.unlockZone === 1)?.id).toBe('shovel_sweep');
+    expect(spirit.find((s) => s.unlockZone === 1)?.id).toBe('sanctuary_ward');
   });
 
   it('defines all MVP firearms, rare drops, zombies, plot tiers, defenses, and potions', () => {

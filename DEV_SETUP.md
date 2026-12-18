@@ -104,7 +104,7 @@ GraveKeeper/
 ├── src/
 │   ├── main.ts              # Mounts Phaser 3 canvas (#game-root) + Preact UI (#ui-root)
 │   ├── bridge/              # Typed Event Bus, HUD snapshot store & UI command intents
-│   ├── data/                # Static configs (sections, weapons, skills, enemies, defenses, 96x96 map)
+│   ├── data/                # Static configs (zones, weapons, skills, enemies, defenses, 96x96 map)
 │   ├── game/
 │   │   ├── assets/          # 128x128 hi-res organic terrain texture generator
 │   │   ├── core/            # Pure TypeScript simulation rules & tile collision (Vitest-tested)

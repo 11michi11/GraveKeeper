@@ -1,5 +1,5 @@
 export * from './types';
-export * from './sections';
+export * from './zones';
 export * from './weapons';
 export * from './skills';
 export * from './enemies';

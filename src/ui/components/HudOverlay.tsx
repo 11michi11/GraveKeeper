@@ -30,38 +30,24 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
             </div>
             <div class="area-pill">{hud.currentAreaName}</div>
           </div>
-          <div class="vitals-group">
-            <div class="vital-bar" aria-label={`HP ${hud.hp} of ${hud.maxHp}`}>
-              <div class="vital-fill vital-hp" style={{ width: `${hpPct}%` }} />
-              <span class="vital-text">
-                HP {Math.ceil(hud.hp)}/{hud.maxHp}
-              </span>
-            </div>
-            <div class="vital-bar" aria-label={`Mana ${hud.mana} of ${hud.maxMana}`}>
-              <div class="vital-fill vital-mana" style={{ width: `${manaPct}%` }} />
-              <span class="vital-text">
-                MP {Math.ceil(hud.mana)}/{hud.maxMana}
-              </span>
-            </div>
-          </div>
-        </div>
 
-        <div class="hud-resources">
-          <div class="resource-pill res-gold" title="Gold">
-            <span>Gold</span>
-            <strong>{hud.gold}</strong>
-          </div>
-          <div class="resource-pill res-faith" title="Faith">
-            <span>Faith</span>
-            <strong>{hud.faith}</strong>
-          </div>
-          <div class="resource-pill res-relic" title="Relics">
-            <span>Relics</span>
-            <strong>{hud.relics}</strong>
-          </div>
-          <div class="resource-pill res-score" title="Nights Survived">
-            <span>Nights</span>
-            <strong>{hud.nightsSurvived}</strong>
+          <div class="hud-resources">
+            <div class="resource-pill res-gold" title="Gold">
+              <span>Gold</span>
+              <strong>{hud.gold}</strong>
+            </div>
+            <div class="resource-pill res-faith" title="Faith">
+              <span>Faith</span>
+              <strong>{hud.faith}</strong>
+            </div>
+            <div class="resource-pill res-relic" title="Relics">
+              <span>Relics</span>
+              <strong>{hud.relics}</strong>
+            </div>
+            <div class="resource-pill res-score" title="Nights Survived">
+              <span>Nights</span>
+              <strong>{hud.nightsSurvived}</strong>
+            </div>
           </div>
         </div>
 
@@ -93,59 +79,76 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
       </header>
 
       <footer class="hud-bottom">
-        <div class="action-bar">
-          <button
-            type="button"
-            class="potion-btn potion-hp"
-            disabled={hud.potions.hp <= 0}
-            aria-label="Use HP Potion"
-            onClick={() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' })}
-          >
-            {isDesktop && <span class="hotkey-badge">Q</span>}
-            <span class="slot-label">HP</span>
-            <span class="potion-count">{hud.potions.hp}</span>
-          </button>
-
-          <div class="skill-slots">
-            {hud.skillSlots.map((slot) => {
-              const cdPct =
-                slot.cooldownTotalSec > 0
-                  ? Math.min(100, (slot.cooldownRemainingSec / slot.cooldownTotalSec) * 100)
-                  : 0;
-              return (
-                <button
-                  key={slot.slotIndex}
-                  type="button"
-                  class={`skill-slot ${slot.isTargeting ? 'is-targeting' : ''} ${
-                    slot.skillId ? '' : 'is-empty'
-                  }`}
-                  disabled={!slot.skillId || !slot.isReady}
-                  onClick={() =>
-                    bridge.dispatchIntent({ type: 'USE_SKILL', slotIndex: slot.slotIndex })
-                  }
-                >
-                  {isDesktop && <span class="hotkey-badge">{slot.slotIndex + 1}</span>}
-                  <span class="slot-label">{slot.name ?? 'Empty'}</span>
-                  {slot.manaCost > 0 && <span class="mana-badge">{slot.manaCost}</span>}
-                  {cdPct > 0 && (
-                    <div class="cooldown-overlay" style={{ height: `${cdPct}%` }} />
-                  )}
-                </button>
-              );
-            })}
+        <div class="hud-bottom-stack">
+          <div class="vitals-group">
+            <div class="vital-bar" aria-label={`HP ${hud.hp} of ${hud.maxHp}`}>
+              <div class="vital-fill vital-hp" style={{ width: `${hpPct}%` }} />
+              <span class="vital-text">
+                HP {Math.ceil(hud.hp)}/{hud.maxHp}
+              </span>
+            </div>
+            <div class="vital-bar" aria-label={`Mana ${hud.mana} of ${hud.maxMana}`}>
+              <div class="vital-fill vital-mana" style={{ width: `${manaPct}%` }} />
+              <span class="vital-text">
+                MP {Math.ceil(hud.mana)}/{hud.maxMana}
+              </span>
+            </div>
           </div>
 
-          <button
-            type="button"
-            class="potion-btn potion-mana"
-            disabled={hud.potions.mana <= 0}
-            aria-label="Use Mana Potion"
-            onClick={() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'mana' })}
-          >
-            {isDesktop && <span class="hotkey-badge">E</span>}
-            <span class="slot-label">MP</span>
-            <span class="potion-count">{hud.potions.mana}</span>
-          </button>
+          <div class="action-bar">
+            <button
+              type="button"
+              class="potion-btn potion-hp"
+              disabled={hud.potions.hp <= 0}
+              aria-label="Use HP Potion"
+              onClick={() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' })}
+            >
+              {isDesktop && <span class="hotkey-badge">Q</span>}
+              <span class="slot-label">HP</span>
+              <span class="potion-count">{hud.potions.hp}</span>
+            </button>
+
+            <div class="skill-slots">
+              {hud.skillSlots.map((slot) => {
+                const cdPct =
+                  slot.cooldownTotalSec > 0
+                    ? Math.min(100, (slot.cooldownRemainingSec / slot.cooldownTotalSec) * 100)
+                    : 0;
+                return (
+                  <button
+                    key={slot.slotIndex}
+                    type="button"
+                    class={`skill-slot ${slot.isTargeting ? 'is-targeting' : ''} ${
+                      slot.skillId ? '' : 'is-empty'
+                    }`}
+                    disabled={!slot.skillId || !slot.isReady}
+                    onClick={() =>
+                      bridge.dispatchIntent({ type: 'USE_SKILL', slotIndex: slot.slotIndex })
+                    }
+                  >
+                    {isDesktop && <span class="hotkey-badge">{slot.slotIndex + 1}</span>}
+                    <span class="slot-label">{slot.name ?? 'Empty'}</span>
+                    {slot.manaCost > 0 && <span class="mana-badge">{slot.manaCost}</span>}
+                    {cdPct > 0 && (
+                      <div class="cooldown-overlay" style={{ height: `${cdPct}%` }} />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              class="potion-btn potion-mana"
+              disabled={hud.potions.mana <= 0}
+              aria-label="Use Mana Potion"
+              onClick={() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'mana' })}
+            >
+              {isDesktop && <span class="hotkey-badge">E</span>}
+              <span class="slot-label">MP</span>
+              <span class="potion-count">{hud.potions.mana}</span>
+            </button>
+          </div>
         </div>
       </footer>
     </div>

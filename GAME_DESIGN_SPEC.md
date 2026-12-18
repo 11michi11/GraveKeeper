@@ -5,7 +5,7 @@
 **GraveKeeper** is a single-player, top-down twin-stick gothic action shooter structured around an escalating **Day / Night loop**:
 - **By Day:** Manage a growing graveyard. Perform funerals on grave plots to earn **Gold** and **Faith**, spend resources at daytime stations around the Chapel to upgrade your weapons, skills, and tools, consecrate graves, and place defensive traps and lanterns in graveyard alleys.
 - **By Night:** Survive against undead rising from every unconsecrated grave you have buried. Fight with gothic firearms, a shovel, and customizable martial and spirit skills, collecting rare gear, relics, and healing souls.
-- **Core Risk–Reward Tension:** Funerals are the **sole source of Gold** and a primary source of Faith, but every unconsecrated grave permanently adds to future nighttime zombie waves. Performing extra funerals accelerates your economy—at the cost of harder nights and faster progression into deadlier graveyard sections.
+- **Core Risk–Reward Tension:** Funerals are the **sole source of Gold** and a primary source of Faith, but every unconsecrated grave permanently adds to future nighttime zombie waves. Performing extra funerals accelerates your economy—at the cost of harder nights and faster progression into deadlier graveyard zones.
 - **Run Mode & Score (MVP):** Pure arcade single-run survival. Final score is the **number of nights survived**. Run ends when the Gravekeeper's HP reaches `0`.
 
 *(Deferred post-MVP ideas—Chapel Defense, Roguelite Meta-Progression, and Salvage/Upgrade Materials—are tracked in [IDEAS_TO_EXPLORE.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/IDEAS_TO_EXPLORE.md).)*
@@ -56,36 +56,42 @@ stateDiagram-v2
 
 ## 3. Graveyard Structure, Plots & Progression
 
-### 3.1 Structured Alleyway Layout (Simplified Maze)
-- The graveyard is **not** an open flat field. At the exact center stands a **large landmark Chapel building** (`8×6` squares) surrounded by a spacious **Chapel Courtyard** housing multi-square daytime stations, with **5 gated Graveyard Sections** radiating outward around it.
-- Even **Section 1** is spacious enough that it extends well beyond a single screen, encouraging real exploration and camera panning across winding alleys from Day 1.
-- Each section features a simplified maze-like structure of **walls, hedges, iron fences, narrow alleys, and plot subsections**.
-- This topology creates natural **chokepoints**, making free-placed traps (Iron Spikes) and Lantern Posts tactically impactful because zombies must navigate alleys instead of walking freely around defenses.
+### 3.1 Structured Alleyway Layout (~50% Maze Density)
+- The graveyard is **not** an open flat field. At the exact center stands a **large landmark Chapel building** (`8×6` squares) surrounded by a spacious **Chapel Courtyard** housing multi-square daytime stations, with **5 gated Graveyard Zones** radiating outward around it.
+- Even **Zone 1** is spacious enough that it extends well beyond a single screen, encouraging real exploration and camera panning across winding corridors from Day 1.
+- Each Zone is built to roughly **~50% structural maze density** using **zone-themed obstacles** (hedges, stone walls, wrought-iron fences, orchard trees/boulders, ruined crypt walls, ossuary pillars, catacomb monoliths, and **1×1 impassable small structures** like statues, obelisks, broken pillars, shrines, and braziers), intentionally incorporating **tactical alcoves and dead-ends** alongside main avenues.
+- **Cover & Line-of-Sight:** Solid structures (walls, hedges, ruined crypts, small 1×1 structures, Chapel, stations, and locked gates) **block both movement and projectiles** (player firearms and ranged zombie bile). Grave plots block movement as low ground obstacles while letting projectiles pass over.
+- **Continuous Connected Wall & Gate Architecture:** Structural maze walls across all 5 zones use **47-tile 8-neighbor Blob Auto-Tiling** so adjacent horizontal and vertical wall segments fuse continuously (abutting Zone gates seamlessly), corners and junctions miter cleanly, and `2×2+` multi-tile wall clusters merge into cohesive solid masses with crisp, purpose-made hi-bit rooftop/parapet art and a unified southern 3/4 front face (never flat or stretched programmatic strips). Transparent iron barriers (`iron_fence`, `iron_grate`) are restricted strictly to **1-tile-thick** runs/corners (never `2×2+` solid metal grids), locked multi-tile Zone gates adapt to **horizontal vs. vertical** passage orientation as one continuous chained gateway, and free-standing **1×1 small structures** (statues, obelisks, shrines, braziers, broken pillars, skull cairns, sarcophagi, obsidian obelisks) remain standalone cover monuments on grounded terrain without merging into walls (see [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) and [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md)).
+- **Floor Detail & Visual Readability (see [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) and `docs/art-references/`):**
+  - **Chapel Courtyard Sanctuary Contrast:** The central Courtyard uses **warmer, safer dressed sandstone/cathedral flagstones** (`tile_chapel_floor`) bathed in warm lantern glow so the central hub feels unmistakably welcoming and visually distinct from the cold damp slate cobblestones (`path`) and overgrown mossy earth (`dirt`) of the outer Zones.
+  - **Blended Ground vs. Structure Readability:** Walkable Zone interiors distinguish **main worn cobblestone paths** from **overgrown mossy dirt** in between (both walkable and valid for defenses) using calmer, lower-noise tonal contrast blended with subtle weathering and flat non-blocking gothic decals (skulls, bones, ferns, weeds, leaves, cracks, pebbles, moss) so characters, traps, and projectiles pop cleanly at night. Solid walls, plots, and 1×1 monuments carry rich dark-gothic sculptural detail and crisp dark silhouettes so cover reads instantly.
+- This topology creates natural **chokepoints and cover**, making free-placed traps (Iron Spikes) and Lantern Posts tactically impactful because zombies must navigate corridors instead of walking freely around defenses.
 
-### 3.2 Five Expandable Sections
-The graveyard scales across **5 sections**, starting at **10 plots** and growing by **+5 plots** per section (**100 total plots**):
+### 3.2 Five Expandable Zones
+The graveyard scales across **5 zones**, starting at **10 plots** and growing by **+5 plots** per zone (**100 total plots**):
 
-| Section | New Plots | Cumulative Plots | Difficulty & Unlock Effect |
+| Zone | New Plots | Cumulative Plots | Difficulty & Unlock Effect |
 | :--- | :---: | :---: | :--- |
-| **Section 1** | 10 | 10 | Starting area; allows initial upgrades and learning the loop. |
-| **Section 2** | 15 | 25 | Unlocks upon filling Section 1; un-upgraded plots spawn stronger zombies; unlocks Tier 2 weapons, skills & upgrades. |
-| **Section 3** | 20 | 45 | Unlocks upon filling Section 2; higher baseline zombie power & tougher archetypes; unlocks Tier 3 gear & skills. |
-| **Section 4** | 25 | 70 | Unlocks upon filling Section 3; elevated threat scaling; unlocks Tier 4 upgrades. |
-| **Section 5** | 30 | 100 | Final graveyard wing; maximum baseline difficulty & top-tier unlocks. |
+| **Zone 1** | 10 | 10 | Starting area (*Old Parish Yard*); allows initial upgrades and learning the loop. |
+| **Zone 2** | 15 | 25 | Unlocks upon filling Zone 1 (*East Orchard*); un-upgraded plots spawn stronger zombies; unlocks Tier 2 weapons, skills & upgrades. |
+| **Zone 3** | 20 | 45 | Unlocks upon filling Zone 2 (*South Crypts*); higher baseline zombie power & tougher archetypes; unlocks Tier 3 gear & skills. |
+| **Zone 4** | 25 | 70 | Unlocks upon filling Zone 3 (*West Ossuary*); elevated threat scaling; unlocks Tier 4 upgrades. |
+| **Zone 5** | 30 | 100 | Final graveyard wing (*Outer Catacombs*); maximum baseline difficulty & top-tier unlocks. |
 
-- **Section Unlock Trigger:** Filling **all plots** in the currently active section automatically unlocks the gate to the next section.
-- **Full-Graveyard Edge Case (All 100 Plots Filled):** Once all 5 sections (100 plots) are filled, the mandatory daily funeral requirement is lifted; players may continue preparing during Day and surviving consecutive Nights against all remaining unconsecrated graves to push their score.
+- **Zone Visual Progression:** Each unlocked Zone shifts architectural materials and monument craft outward from the warm Chapel Courtyard—from overgrown hedges and parish stonework (*Zone 1*) to orchard garden walls and wrought-iron fences (*Zone 2*), crypt masonry and glowing braziers (*Zone 3*), skull-lined ossuary walls and iron grates (*Zone 4*), and dark basalt catacombs with rune-carved obsidian obelisks (*Zone 5*). Full material themes and reference sheets (`docs/art-references/ref_late_zones_monuments.jpg`) are defined in [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md).
+- **Zone Unlock Trigger:** Filling **all plots** in the currently active zone automatically unlocks the gate to the next zone.
+- **Full-Graveyard Edge Case (All 100 Plots Filled):** Once all 5 zones (100 plots) are filled, the mandatory daily funeral requirement is lifted; players may continue preparing during Day and surviving consecutive Nights against all remaining unconsecrated graves to push their score.
 
 ### 3.3 Funerals, Plot Upgrades & Consecration
 Funerals are initiated by walking up to any **empty plot** during the Day and interacting with it to open the **Funeral Action Dialog**:
 1. **Plot Tier Upgrade (Gold):** Before burying, the player can choose a standard plot (free) or pay **Gold** for an upgraded plot tier (e.g., *Wooden Plot → Stone Plot → Reinforced Crypt*).
-   - Higher plot tiers **weaken the zombie** spawned by that grave (reduced HP and/or damage, offsetting the difficulty scaling of later sections).
+   - Higher plot tiers **weaken the zombie** spawned by that grave (reduced HP and/or damage, offsetting the difficulty scaling of later zones).
 2. **Consecration (Disables Spawning):**
    - **During Funeral:** The player may spend a **Relic** (dropped by zombies) directly in the Funeral Action Dialog to **consecrate** the grave immediately.
    - **Post-Burial:** Interacting with an existing occupied, unconsecrated grave during the Day allows the player to consecrate it using **Faith** or a **Relic**.
-   - A **consecrated grave** visually changes (holy glow/cross) and spawns **0 zombies** on all subsequent nights.
+   - A **consecrated grave** visually changes (warm golden candlelight and sacred sigil glow) and spawns **0 zombies** on all subsequent nights. Grave tiers escalate visually from dug earth (`tile_plot_empty`) → wooden cross (`T1`) → weathered arched headstone (`T2`) → ornate reinforced crypt tomb (`T3`) → consecrated sanctuary light (see [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) and [docs/art-references/ref_graves_spikes_decals.jpg](docs/art-references/ref_graves_spikes_decals.jpg)).
 3. **Rewards & Assignment:**
-   - Completing a funeral advances the clock by the current funeral duration, awards **Gold** and **Faith**, and permanently assigns a **random zombie archetype** (weighted by current section tier) to the grave.
+   - Completing a funeral advances the clock by the current funeral duration, awards **Gold** and **Faith**, and permanently assigns a **random zombie archetype** (weighted by current zone tier) to the grave.
 
 ---
 
@@ -121,7 +127,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 | **Weapons Master** | Gold | Learn, upgrade, and equip **Martial Skills** (melee & ranged combat techniques). |
 | **Chapel Altar** | Faith | Learn, upgrade, and equip **Spirit Skills** (holy attacks, buffs, crowd control); upgrade **Max Mana**; unlock the **Sacrificial Altar**. |
 | **Sacrificial Altar** *(Unlockable)* | Relics → Faith | Convert collected **Relics** into **Faith**. |
-| **Grave Plots** *(In Sections)* | Gold / Faith / Relics | Empty plot: perform funeral (select plot tier & optional Relic consecration). Occupied plot: consecrate existing grave. |
+| **Grave Plots** *(In Zones)* | Gold / Faith / Relics | Empty plot: perform funeral (select plot tier & optional Relic consecration). Occupied plot: consecrate existing grave. |
 | **Chapel Bell** *(or HUD button)* | — | Ends Day and starts Night (enabled once the mandatory daily funeral is complete). |
 
 ---
@@ -130,7 +136,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 
 ### 6.1 Primary Combat & Controls
 - **Movement & Aim:** Twin-stick control (`WASD` + mouse cursor on desktop; left move stick + right aim/fire stick on mobile).
-- **Primary Firearms:** Infinite continuous firing (no manual reload interruption). Players start with the **Revolver** and can unlock/swap firearms as they earn Gold and open sections:
+- **Primary Firearms:** Infinite continuous firing (no manual reload interruption). Players start with the **Revolver** and can unlock/swap firearms as they earn Gold and open zones:
   - **Revolver:** Balanced fire rate, medium range, reliable single-target damage.
   - **Blunderbuss:** Wide short-range pellet cone with knockback—ideal for narrow alleys and swarming Ghouls.
   - **Crossbow:** High-damage piercing bolts suited for lined-up alley corridors and armored Dread Brutes.
@@ -141,7 +147,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 
 ### 6.2 Customizable Skill System (4-Slot Bottom Bar)
 - The player has **4 active skill slots** on the bottom HUD bar and may freely allocate any unlocked **Martial** or **Spirit** skills into those 4 slots during Day.
-- **10 Total MVP Skills (5 Martial + 5 Spirit):** Only 1 Martial (*Shovel Sweep*) and 1 Spirit (*Sanctuary Ward*) skill are available to learn in Section 1; **1 new Martial and 1 new Spirit skill unlock with each new graveyard section**, scaling up to powerful endgame skills in Section 5 (see [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md)).
+- **10 Total MVP Skills (5 Martial + 5 Spirit):** Only 1 Martial (*Shovel Sweep*) and 1 Spirit (*Sanctuary Ward*) skill are available to learn in Zone 1; **1 new Martial and 1 new Spirit skill unlock with each new graveyard zone**, scaling up to powerful endgame skills in Zone 5 (see [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md)).
 - **Potions** (HP & Mana) sit in compact dedicated buttons beside the 4-slot skill bar so they do not occupy skill slots.
 - **Skill Categories:**
   - **Martial Skills (Weapons Master — Gold):** Tied to melee (Shovel) and ranged firearms. Typically use cooldowns (0 or low Mana). Examples:
@@ -159,7 +165,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
   - Instant self-centered or directional melee skills (e.g., *Shovel Sweep*, *Sanctuary Ward*) execute immediately without interrupting flow.
 
 ### 6.3 Free-Placed Graveyard Defenses
-Purchased with **Gold** at the Blacksmith and placed **freely** on valid walkable alley/path squares during the Day via the Tile Action Picker. Placed defenses are **not pickable/relocatable** and have **durability** that wears out during Night combat. Both defenses have upgrade tracks unlocked across graveyard sections:
+Purchased with **Gold** at the Blacksmith and placed **freely** on valid walkable alley/path squares during the Day via the Tile Action Picker. Placed defenses are **not pickable/relocatable** and have **durability** that wears out during Night combat. Both defenses have upgrade tracks unlocked across graveyard zones:
 - **Iron Spikes:** Ground hazard placed in alleys/chokepoints; damages and slows zombies walking across them, losing durability per hit. Upgradeable for **Durability** and **Damage**.
 - **Lantern Posts:** Illuminates a radius around the post; weakens and slows undead inside the light aura, burning down over nights. Upgradeable for **Durability** and **Light Radius**.
 
@@ -167,7 +173,9 @@ Purchased with **Gold** at the Blacksmith and placed **freely** on valid walkabl
 
 ## 7. Enemy Archetypes
 
-When a grave is created during a funeral, one of **4 MVP zombie archetypes** is assigned at random (with spawn weights shifting toward tougher types in later sections). Un-upgraded graves in higher sections apply a difficulty scaling multiplier to zombie stats; upgraded plots apply a weakening reduction.
+When a grave is created during a funeral, one of **4 MVP zombie archetypes** is assigned at random (with spawn weights shifting toward tougher types in later zones). Un-upgraded graves in higher zones apply a difficulty scaling multiplier to zombie stats; upgraded plots apply a weakening reduction.
+
+- **Visual Readability & Silhouette Baseline:** All zombies use purpose-made 4×4 hi-bit dark gothic spritesheets with pallid sage-grey / bone / weathered muddy-shroud palettes and distinct silhouettes so they read cleanly against both dark ground and the dark-cloaked, crimson-scarfed Gravekeeper (see [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) and the approved Shambler baseline in [docs/art-references/ref_zombie_shambler_spritesheet.jpg](docs/art-references/ref_zombie_shambler_spritesheet.jpg)).
 
 | Archetype | Role | Core Behavior | Tactical Counterplay |
 | :--- | :--- | :--- | :--- |
@@ -181,8 +189,10 @@ When a grave is created during a funeral, one of **4 MVP zombie archetypes** is 
 ## 8. HUD & UI Overview (Design Requirements)
 
 Consistent with `TECHNICAL_SPEC.md`, the HUD remains minimal and uncluttered across desktop and mobile:
-- **Top Resources Section:** Displays **Day/Night indicator & Clock (`08:00`–`22:00`)**, **Gold**, **Faith**, **Relics**, and **Nights Survived** (plus current HP & Mana bars).
-- **Bottom Skill Bar:** **4 customizable skill slots** (cooldown + Mana indicators + hotkey badges on desktop) flanked by compact **HP / Mana Potion** buttons, positioned safely between the mobile left/right virtual thumb-stick zones.
+- **Top Resources Bar:** Displays **Day/Night indicator & Clock (`08:00`–`22:00`)**, **Gold**, **Faith**, **Relics**, **Nights Survived**, daytime **Begin Night** trigger, and **Pause** button.
+- **Bottom Vitals & Skill Bar:** Centered at the bottom edge with safe clearance from mobile thumb-stick zones:
+  - **HP (left) and Mana (right) bars** stacked directly above the action bar, matched to the exact total width of the full action bar (`[HP Pot] [S1–S4] [MP Pot]`) with centered numeric values.
+  - **4 customizable skill slots** (cooldown + Mana indicators + hotkey badges on desktop) flanked by compact **HP / Mana Potion** buttons.
 - **Contextual Action Dialogs:** Clean modal overlays for:
   - Grave Plot interaction (Funeral / Plot Upgrade / Consecrate)
   - Daytime Stations (Blacksmith, Weapons Master, Chapel Altar, Sacrificial Altar)
@@ -195,7 +205,7 @@ Consistent with `TECHNICAL_SPEC.md`, the HUD remains minimal and uncluttered acr
 
 ### Included in v1 (MVP)
 - Full Day (`08:00–22:00`, funeral-driven clock) / Night (staggered burst spawns, dawn recovery & loot magnet) loop.
-- 5 unlockable graveyard sections (`10 / 15 / 20 / 25 / 30` plots = 100 total) with simplified alleyway/chokepoint architecture.
+- 5 unlockable graveyard zones (`10 / 15 / 20 / 25 / 30` plots = 100 total) with ~50% themed maze density, alcoves/dead-ends, and projectile-blocking structures.
 - 3 firearms (Revolver, Blunderbuss, Crossbow) + Shovel + rare modified weapon/tool drops.
 - 4-slot customizable skill bar with Martial (Weapons Master) and Spirit (Chapel Altar) skills, including pause-to-aim AoE targeting.
 - Gold / Faith / Relics / Potions economy + Healing Souls.

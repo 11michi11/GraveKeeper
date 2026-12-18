@@ -1,20 +1,118 @@
 import Phaser from 'phaser';
 import type { GameBridge } from '../../bridge';
-import { generateHiResTerrainTextures } from '../assets/generateTerrainTextures';
+import { HI_RES_TILE_PX, type FacingDirection } from '../../data';
 
-const SPRITE_MANIFEST: ReadonlyArray<[string, string]> = [
+/**
+ * Single-frame 128x128 px tile PNGs under public/assets/tiles/ (29 total).
+ * Every key maps 1:1 to /assets/tiles/<key>.png (ART_DIRECTION_SPEC.md Section 6.2).
+ */
+const SINGLE_TILE_KEYS: readonly string[] = [
+  // Ground Tiles (7)
+  'tile_turf_0',
+  'tile_turf_1',
+  'tile_path_0',
+  'tile_path_1',
+  'tile_dirt_0',
+  'tile_dirt_1',
+  'tile_chapel_floor',
+
+  // 1x1 Small Structures (8)
+  'struct_statue',
+  'struct_obelisk',
+  'struct_shrine',
+  'struct_brazier',
+  'struct_broken_pillar',
+  'struct_skull_cairn',
+  'struct_sarcophagus',
+  'struct_obsidian_obelisk',
+
+  // Walkable Floor Decals (8)
+  'decal_skull',
+  'decal_bones',
+  'decal_fern',
+  'decal_weeds',
+  'decal_leaves',
+  'decal_crack',
+  'decal_pebbles',
+  'decal_moss',
+
+  // Locked Zone Gate (1)
+  'tile_gate_locked',
+
+  // Plots & Grave Tiers (5)
+  'tile_plot_empty',
+  'tile_grave_t1',
+  'tile_grave_t2',
+  'tile_grave_t3',
+  'tile_grave_consecrated',
+];
+
+/**
+ * 1024x768 px (8x6 grid of 128x128 px frames) 47-tile 8-neighbor Blob Auto-Tile
+ * structural wall spritesheets under public/assets/tiles/ (8 WallVariant keys).
+ */
+const WALL_AUTOTILE_KEYS: readonly string[] = [
+  'wall_hedge',
+  'wall_stone_wall',
+  'wall_iron_fence',
+  'wall_garden_wall',
+  'wall_crypt_wall',
+  'wall_ossuary_wall',
+  'wall_iron_grate',
+  'wall_catacomb_wall',
+];
+
+/**
+ * Static landmarks, daytime stations, environmental props, and defenses under public/assets/sprites/ (11 total).
+ */
+const SPRITE_MANIFEST: ReadonlyArray<readonly [key: string, url: string]> = [
   ['chapel_building', '/assets/sprites/chapel_building.png'],
   ['station_blacksmith', '/assets/sprites/station_blacksmith.png'],
   ['station_weapons_master', '/assets/sprites/station_weapons_master.png'],
   ['station_chapel_altar', '/assets/sprites/station_chapel_altar.png'],
   ['station_sacrificial_altar', '/assets/sprites/station_sacrificial_altar.png'],
   ['station_chapel_bell', '/assets/sprites/station_chapel_bell.png'],
-  ['sprite_keeper', '/assets/sprites/sprite_keeper.png'],
   ['prop_oak_tree', '/assets/sprites/prop_oak_tree.png'],
   ['prop_cypress_tree', '/assets/sprites/prop_cypress_tree.png'],
   ['prop_boulder', '/assets/sprites/prop_boulder.png'],
   ['defense_lantern', '/assets/sprites/defense_lantern.png'],
+  ['defense_spikes', '/assets/sprites/defense_spikes.png'],
 ];
+
+interface CharacterSheetSpec {
+  readonly textureKey: string;
+  readonly url: string;
+  readonly animPrefix: string;
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+  readonly walkFrameRate: number;
+}
+
+/**
+ * 4x4 animated character & enemy spritesheets (512x640 -> 128x160 per cell).
+ * Row order: 0 = down, 1 = left, 2 = right, 3 = up.
+ */
+const CHARACTER_SHEET_MANIFEST: readonly CharacterSheetSpec[] = [
+  {
+    textureKey: 'keeper_sheet',
+    url: '/assets/sprites/keeper_spritesheet.png',
+    animPrefix: 'keeper',
+    frameWidth: 128,
+    frameHeight: 160,
+    walkFrameRate: 9,
+  },
+  {
+    textureKey: 'zombie_shambler_sheet',
+    url: '/assets/sprites/zombie_shambler_spritesheet.png',
+    animPrefix: 'zombie_shambler',
+    frameWidth: 128,
+    frameHeight: 160,
+    walkFrameRate: 7,
+  },
+];
+
+const SHEET_DIRECTIONS: readonly FacingDirection[] = ['down', 'left', 'right', 'up'];
+const FRAMES_PER_ROW = 4;
 
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -25,18 +123,73 @@ export class PreloadScene extends Phaser.Scene {
     const bridge = this.registry.get('bridge') as GameBridge | undefined;
 
     this.load.on('progress', (value: number) => {
-      bridge?.setLoadProgress(0.1 + value * 0.75, false);
+      bridge?.setLoadProgress(0.1 + value * 0.85, false);
     });
+
+    this.load.on('loaderror', (file: Phaser.Loader.File) => {
+      console.warn(`[PreloadScene] Failed to load asset "${file.key}" from ${String(file.url)}`);
+    });
+
+    for (const key of SINGLE_TILE_KEYS) {
+      this.load.image(key, `/assets/tiles/${key}.png`);
+    }
+
+    for (const key of WALL_AUTOTILE_KEYS) {
+      this.load.spritesheet(key, `/assets/tiles/${key}.png`, {
+        frameWidth: HI_RES_TILE_PX,
+        frameHeight: HI_RES_TILE_PX,
+      });
+    }
 
     for (const [key, url] of SPRITE_MANIFEST) {
       this.load.image(key, url);
+    }
+
+    for (const sheet of CHARACTER_SHEET_MANIFEST) {
+      this.load.spritesheet(sheet.textureKey, sheet.url, {
+        frameWidth: sheet.frameWidth,
+        frameHeight: sheet.frameHeight,
+      });
     }
   }
 
   create(): void {
     const bridge = this.registry.get('bridge') as GameBridge | undefined;
-    generateHiResTerrainTextures(this);
+
+    for (const sheet of CHARACTER_SHEET_MANIFEST) {
+      this.registerCharacterAnimations(sheet);
+    }
+
     bridge?.setLoadProgress(1, true);
     this.scene.start('GameplayScene');
+  }
+
+  private registerCharacterAnimations(sheet: CharacterSheetSpec): void {
+    SHEET_DIRECTIONS.forEach((dir, row) => {
+      const startFrame = row * FRAMES_PER_ROW;
+      const idleKey = `${sheet.animPrefix}_idle_${dir}`;
+      const walkKey = `${sheet.animPrefix}_walk_${dir}`;
+
+      if (!this.anims.exists(idleKey)) {
+        this.anims.create({
+          key: idleKey,
+          frames: [{ key: sheet.textureKey, frame: startFrame }],
+          frameRate: 1,
+          repeat: -1,
+        });
+      }
+
+      if (!this.anims.exists(walkKey)) {
+        this.anims.create({
+          key: walkKey,
+          frames: this.anims.generateFrameNumbers(sheet.textureKey, {
+            start: startFrame,
+            end: startFrame + FRAMES_PER_ROW - 1,
+          }),
+          frameRate: sheet.walkFrameRate,
+          repeat: -1,
+        });
+      }
+    });
   }
 }

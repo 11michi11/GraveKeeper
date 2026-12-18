@@ -1,9 +1,9 @@
-import type { FirearmId, RareItemId, SectionId } from './types';
+import type { FirearmId, RareItemId, ZoneId } from './types';
 
 export interface FirearmDefinition {
   id: FirearmId;
   name: string;
-  unlockSection: SectionId;
+  unlockZone: ZoneId;
   buyCost: number;
   baseDamage: number;
   pellets: number;
@@ -20,7 +20,7 @@ export interface FirearmDefinition {
 export interface FuneralToolLevel {
   level: number;
   name: string;
-  unlockSection: SectionId;
+  unlockZone: ZoneId;
   goldCost: number;
   hoursPerFuneral: number;
 }
@@ -54,7 +54,7 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
   revolver: {
     id: 'revolver',
     name: 'Revolver',
-    unlockSection: 1,
+    unlockZone: 1,
     buyCost: 0,
     baseDamage: 14,
     pellets: 1,
@@ -70,7 +70,7 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
   blunderbuss: {
     id: 'blunderbuss',
     name: 'Blunderbuss',
-    unlockSection: 2,
+    unlockZone: 2,
     buyCost: 160,
     baseDamage: 9,
     pellets: 5,
@@ -86,7 +86,7 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
   crossbow: {
     id: 'crossbow',
     name: 'Crossbow',
-    unlockSection: 3,
+    unlockZone: 3,
     buyCost: 280,
     baseDamage: 34,
     pellets: 1,
@@ -102,14 +102,14 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
 };
 
 export const FUNERAL_TOOLS: readonly FuneralToolLevel[] = [
-  { level: 0, name: 'Rusty Spade', unlockSection: 1, goldCost: 0, hoursPerFuneral: 4.0 },
-  { level: 1, name: 'Iron Spade', unlockSection: 1, goldCost: 80, hoursPerFuneral: 3.5 },
-  { level: 2, name: 'Tempered Shovel', unlockSection: 2, goldCost: 180, hoursPerFuneral: 3.0 },
-  { level: 3, name: 'Master Grave-Spade', unlockSection: 3, goldCost: 340, hoursPerFuneral: 2.5 },
+  { level: 0, name: 'Rusty Spade', unlockZone: 1, goldCost: 0, hoursPerFuneral: 4.0 },
+  { level: 1, name: 'Iron Spade', unlockZone: 1, goldCost: 80, hoursPerFuneral: 3.5 },
+  { level: 2, name: 'Tempered Shovel', unlockZone: 2, goldCost: 180, hoursPerFuneral: 3.0 },
+  { level: 3, name: 'Master Grave-Spade', unlockZone: 3, goldCost: 340, hoursPerFuneral: 2.5 },
   {
     level: 4,
     name: "Undertaker's Reliquary Spade",
-    unlockSection: 4,
+    unlockZone: 4,
     goldCost: 550,
     hoursPerFuneral: 2.0,
   },

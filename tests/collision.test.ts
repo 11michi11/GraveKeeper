@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createGraveyardMap, TILE_SIZE } from '../src/data';
-import { isBoxWalkable, moveWithTileCollision } from '../src/game/core/collision';
+import {
+  isBoxWalkable,
+  isPointBlockedForProjectile,
+  moveWithTileCollision,
+} from '../src/game/core/collision';
 
-describe('tile-grid movement collision', () => {
+function tileCenter(tx: number, ty: number): { x: number; y: number } {
+  return {
+    x: tx * TILE_SIZE + TILE_SIZE / 2,
+    y: ty * TILE_SIZE + TILE_SIZE / 2,
+  };
+}
+
+describe('tile-grid movement and projectile collision', () => {
   const map = createGraveyardMap();
 
   it('allows walking smoothly in the Chapel Courtyard', () => {
@@ -15,7 +26,7 @@ describe('tile-grid movement collision', () => {
     expect(moved.y).toBeCloseTo(startY, 2);
   });
 
-  it('blocks entry through Section 2 gate until unlockedSection >= 2', () => {
+  it('blocks entry through Zone 2 gate until unlockedZone >= 2', () => {
     const beforeGateX = 57 * TILE_SIZE + TILE_SIZE / 2;
     const gateY = 48 * TILE_SIZE + TILE_SIZE / 2;
 
@@ -33,5 +44,45 @@ describe('tile-grid movement collision', () => {
 
     expect(moved.x).toBeGreaterThan(x);
     expect(moved.y).toBeGreaterThanOrEqual(52 * TILE_SIZE + 16);
+  });
+
+  it('blocks projectiles on tall obstacles and locked gates while allowing passage over alleys, courtyard floor, plots, and unlocked gates', () => {
+    const plainWall = map.tiles.find(
+      (t) => t.type === 'WALL' && t.smallStructure === undefined,
+    );
+    const structureWall = map.tiles.find(
+      (t) => t.type === 'WALL' && t.smallStructure !== undefined,
+    );
+    const alley = map.tiles.find((t) => t.type === 'ALLEY' && t.zoneId === 1);
+    const station = map.stations[0];
+    const plot = map.plots[0];
+
+    expect(plainWall).toBeDefined();
+    expect(structureWall).toBeDefined();
+    expect(alley).toBeDefined();
+    expect(station).toBeDefined();
+    expect(plot).toBeDefined();
+
+    const plainWallPt = tileCenter(plainWall!.x, plainWall!.y);
+    const structureWallPt = tileCenter(structureWall!.x, structureWall!.y);
+    const chapelBuildingPt = tileCenter(map.chapelBuilding.x, map.chapelBuilding.y);
+    const stationPt = tileCenter(station!.x, station!.y);
+    const gateZ2Pt = tileCenter(58, 48);
+    const alleyPt = tileCenter(alley!.x, alley!.y);
+    const spawnPt = tileCenter(map.spawnTile.x, map.spawnTile.y);
+    const plotPt = tileCenter(plot!.x, plot!.y);
+
+    // Blocked (true)
+    expect(isPointBlockedForProjectile(map, plainWallPt.x, plainWallPt.y, 1)).toBe(true);
+    expect(isPointBlockedForProjectile(map, structureWallPt.x, structureWallPt.y, 1)).toBe(true);
+    expect(isPointBlockedForProjectile(map, chapelBuildingPt.x, chapelBuildingPt.y, 1)).toBe(true);
+    expect(isPointBlockedForProjectile(map, stationPt.x, stationPt.y, 1)).toBe(true);
+    expect(isPointBlockedForProjectile(map, gateZ2Pt.x, gateZ2Pt.y, 1)).toBe(true);
+
+    // Allowed (false)
+    expect(isPointBlockedForProjectile(map, alleyPt.x, alleyPt.y, 1)).toBe(false);
+    expect(isPointBlockedForProjectile(map, spawnPt.x, spawnPt.y, 1)).toBe(false);
+    expect(isPointBlockedForProjectile(map, plotPt.x, plotPt.y, 1)).toBe(false);
+    expect(isPointBlockedForProjectile(map, gateZ2Pt.x, gateZ2Pt.y, 2)).toBe(false);
   });
 });

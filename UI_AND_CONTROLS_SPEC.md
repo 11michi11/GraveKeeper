@@ -6,8 +6,10 @@
   - **2× Hi-Res Texel Density:** Each logical `64×64` world square renders **`128×128 px`** of detailed pixel artwork (`0.5` world scale so every screen pixel is richly detailed even on high-DPI displays):
     - Central **Chapel Building (`8×6` squares):** up to `1024×768 px` artwork with pitched slate shingles, stone masonry, gothic buttresses, stained-glass rose window, arched oak double doors, and bell tower.
     - **Multi-Square Daytime Stations (`3×2` / `2×2` squares):** `384×256 px` and `256×256 px` richly illustrated structures (Blacksmith Forge, Weapons Master Pavilion, Chapel Altar, Sacrificial Altar, Chapel Bell Arch).
-    - **Characters & Props:** Detailed 3/4 top-down sprites (`~112×160 px` Gravekeeper, `~112×112 px` zombies, `128×128 px` tombstones/crypts, gnarled cypress trees, mossy boulders, stumps, mushrooms, wrought-iron fences, flickering lanterns).
-  - **Organic Terrain & Environmental Detail:** Cobblestone alleys and courtyard flagstones blend organically into dark mossy grass verges with subtle pebbles, grass blades, cracks, and soft drop shadows (avoiding flat geometric boxes while preserving clear `64×64` logical square boundaries for tile picking and collision).
+    - **Characters & Animation:** Detailed 3/4 top-down **4-way animated sprite sheets** (facing Down, Up, Left, Right; multi-frame walk cycle + idle) for **all moving characters** — the Gravekeeper (`~112×160 px`) and all 4 zombie archetypes (`~112×112 px`).
+    - **Props & Small Structures:** `128×128 px` tombstones/crypts, gnarled cypress/orchard trees, mossy boulders, wrought-iron fences, flickering lanterns, and **1×1 impassable small structures** (weathered statues, obelisks, broken pillars, mini-shrines, iron braziers).
+  - **Ground Shadows Rule:** **Static structures and props never have synthetic shadows drawn underneath them** (Chapel, stations, lanterns, trees, boulders, walls, and small structures sit directly grounded on the terrain so they never look like they are levitating). Only **moving characters** (Gravekeeper and zombies) render a subtle ground shadow beneath their feet.
+  - **Organic Terrain & Floor Detail:** Walkable Zone interiors visually distinguish **main worn cobblestone/stone paths** (linking the Chapel Courtyard, Zone gates, and plot clusters) from **overgrown mossy dirt/earth** in between — both remain walkable and valid for trap/lantern placement. Floors are dressed with flat, non-blocking walkable decals (**skulls, bones, ferns/foliage, fallen leaves, weeds, cracked stones, pebbles**) while preserving clear `64×64` logical square boundaries for tile picking and collision.
   - **Asset Pipeline:** Real transparent PNG sprites and seamless ground textures stored in `public/assets/sprites/` and loaded by `PreloadScene`.
 - **Atmosphere & Day/Night Mood:**
   - **Day:** Overcast muted slate-blues, desaturated mossy greens, weathered stone, warm torchlight near Chapel stations.
@@ -29,11 +31,11 @@
 ```text
 +-------------------------------------------------------------------------+
 | [Day 3 | 12:00]  [Gold] [Faith] [Relics]    [Nights: 2] [Begin Night] [=]|
-| [HP Bar ████████  ]  [Mana Bar █████   ]                                |
 |                                                                         |
 |                                                                         |
 |            ( Full-Viewport Phaser 3 Tile-Grid Graveyard )               |
 |                                                                         |
+|                    [HP ██████████] [MP ██████████]                      |
 |   [Left Stick]                                         [Right Stick]    |
 |   (Mobile Only)   [HP] [S1] [S2] [S3] [S4] [MP]        (Mobile Only)    |
 +-------------------------------------------------------------------------+
@@ -42,12 +44,14 @@
 - **Canvas Layer (`z-index: 0`):** Occupies `100vw × 100dvh` with `touch-action: none` and `user-select: none`.
 - **UI Overlay Root (`z-index: 10`):** `pointer-events: none` by default; only interactive HUD elements and open dialogs enable `pointer-events: auto`.
 - **HUD Elements:**
-  - **Top-Left:** Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`), **HP Bar**, **Mana Bar**.
+  - **Top-Left:** Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`) and current area/Zone badge.
   - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; hidden at night), and **Pause / Save (`=`)** button.
-  - **Bottom-Center Action Bar:**
+  - **Bottom-Center Vitals & Action Bar Stack:**
+    - **HP & Mana Bar Row (directly above the action bar):** Centered horizontally and **matched to the exact total width of the entire bottom action bar** (`[HP Pot] [S1–S4] [MP Pot]`) — never stretched across the full screen. **HP Bar on the left**, **Mana Bar on the right** (equal 50/50 split with a small center gap), standard left-to-right fill with crisp centered numeric labels (`HP 100/100`, `MP 60/60`). Sized prominently for combat readability (**`26 px` baseline**, scaling smoothly with desktop `--u` up to ~`35 px` at 1080p and ~`44 px` at 1440p; compact **`19 px`** tall on mobile landscape so they don't crowd the vertical playfield).
     - **4 customizable Skill Slots (`S1–S4`)** displaying icon, cooldown radial/fill overlay, Mana cost badge (dimmed if insufficient Mana), and keyboard hotkey label (`1–4`, shown on desktop only).
     - **2 compact Potion Buttons** flanking the skill bar: **HP Potion** (left, `Q` on desktop) and **Mana Potion** (right, `E` on desktop) showing remaining inventory count.
-    - On mobile, the bottom bar stays compact and centered with guaranteed horizontal clearance from the left and right virtual analog stick zones.
+    - On mobile, the bottom stack stays compact and centered with guaranteed horizontal clearance from the left and right virtual analog stick zones.
+  - **Desktop Responsive Scaling (`--u`):** Desktop viewports (`@media (min-width: 901px) and (min-height: 501px)`) scale all HUD, action bar, vital bar, title screen, dialog, and toast dimensions via a shared CSS unit `--u: clamp(1px, min(calc(0.055vw + 0.33px), calc(0.095dvh + 0.33px)), 2.15px)` (`1×` at 720p, `~1.36×` at 1080p 16:9, `~1.70×` at both 1440p 16:9 and `3440×1440` 21:9 ultrawide so ultrawide never stretches UI, clamped at `2.15×` on 4K). Compact and mobile landscape viewports remain fixed at `--u: 1px` with mobile media rules untouched.
   - **Touch Hit Targets:** Every interactive button on mobile meets at least **`44×44 px`** (`48×48 px` preferred for primary skill slots).
 
 ---
@@ -86,20 +90,20 @@ The entire graveyard map is partitioned into discrete **square tiles (64×64 px)
 ### 4.1 Visual Selection Feedback (Day Phase)
 - **Desktop:** Hovering over tiles renders a crisp pixel selection border (highlighting the full multi-square footprint when hovering a **Chapel Courtyard Station**, or a single `64×64` square for plots and alley tiles):
   - **Soft Gold/White outline:** Interactive square or multi-square station (plot, station, valid alley placement tile).
-  - **Muted / No highlight:** Non-interactive obstacle (walls, fences, Chapel structure body, locked section).
+  - **Muted / No highlight:** Non-interactive obstacle (walls, fences, Chapel structure body, locked zone).
 - **Mobile:** Tapping a square briefly highlights that square (or full station footprint) and anchors/opens the **Tile Action Picker Dialog** (showing the selected tile's or station's name/type so the player always knows exactly what they tapped).
 
 ### 4.2 Contextual Tile Action Matrix
 
 | Square Type | Available Actions in Tile Action Picker |
 | :--- | :--- |
-| **Empty Grave Plot** *(Unlocked Section)* | **Perform Funeral** → opens Funeral options (choose Plot Tier: Standard / Stone / Reinforced Crypt; toggle **Consecrate with Relic** if player has ≥ 1 Relic; displays Gold/Faith reward & time cost). Disabled if insufficient daylight remains before `22:00`. |
+| **Empty Grave Plot** *(Unlocked Zone)* | **Perform Funeral** → opens Funeral options (choose Plot Tier: Standard / Stone / Reinforced Crypt; toggle **Consecrate with Relic** if player has ≥ 1 Relic; displays Gold/Faith reward & time cost). Disabled if insufficient daylight remains before `22:00`. |
 | **Occupied Grave (Unconsecrated)** | Shows grave status (Plot Tier, spawned archetype). Actions: **Consecrate with Faith** (shows cost), **Consecrate with Relic** (if ≥ 1 Relic). |
 | **Occupied Grave (Consecrated)** | Shows status (*"Consecrated — Peaceful"*). No combat threat. |
 | **Walkable Alley / Path Square** *(Empty)* | **Place Iron Spikes** (shows count in inventory; disabled with *"Buy at Blacksmith"* hint if `0`), **Place Lantern Post** (shows count in inventory). |
 | **Walkable Alley / Path Square** *(Has Defense)* | Inspect defense (*Iron Spikes* / *Lantern Post*) and remaining durability (defenses are **not pickable/relocatable** once placed; square frees automatically when durability expires). |
 | **Chapel Courtyard Station** *(Multi-Square `2×2` or `3×2`)* | Clicking/tapping **any square** of the station opens its dedicated dialog (**Blacksmith**, **Weapons Master**, **Chapel Altar**, **Sacrificial Altar**, or **Chapel Bell**). |
-| **Locked Section Gate / Plot** | Shows requirement tooltip (*"Fill all plots in Section N to unlock"*). |
+| **Locked Zone Gate / Plot** | Shows requirement tooltip (*"Fill all plots in Zone N to unlock"*). |
 
 > **Design Note:** Using the square Action Picker for both **funerals/consecration** and **free defense placement** eliminates separate "build modes", keeps controls identical across desktop and mobile, and ensures traps/lanterns snap cleanly inside alley chokepoints.
 
@@ -163,7 +167,7 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen (
    - **Settings** (Audio volumes, Screen Shake toggle)
    - **Abandon Run / Main Menu** (with confirmation prompt).
 9. **Game Over Summary:**
-   - Displays **Nights Survived** (and "New Best!" badge if high score beaten), Total Funerals Performed, Graves Consecrated, Zombies Slain, Sections Unlocked.
+   - Displays **Nights Survived** (and "New Best!" badge if high score beaten), Total Funerals Performed, Graves Consecrated, Zombies Slain, Zones Unlocked.
    - Clears the active mid-run save while preserving High Score and Settings.
    - **Play Again** and **Main Menu** buttons.
 
@@ -171,7 +175,7 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen (
 
 ## 7. Persistence & Save-on-Demand UX
 
-- **Auto-Save at Dawn:** Every time Dawn resolves (after loot magnetization and HP/Mana refill), `SaveManager` automatically persists the complete run state (day/night counter, resources, inventory, graveyard tile/plot/defense states, unlocked sections, learned skills & 4-slot loadout, equipped rare gear) to `localStorage`.
+- **Auto-Save at Dawn:** Every time Dawn resolves (after loot magnetization and HP/Mana refill), `SaveManager` automatically persists the complete run state (day/night counter, resources, inventory, graveyard tile/plot/defense states, unlocked zones, learned skills & 4-slot loadout, equipped rare gear) to `localStorage`.
 - **Save on Demand:** Players can manually trigger **Save Game** from the Pause Menu at any time. During **Day**, it writes exact daytime progress; during **Night**, it writes the **Start-of-Night checkpoint** (reloading replays the active night cleanly from `22:00` with pre-night HP/Mana/loadout, per [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md)).
 - **High Score & Settings:** Stored under separate `localStorage` keys so abandoning a run or dying never erases settings or high scores.
 
@@ -183,7 +187,7 @@ To keep UI responsive without coupling Preact renders to the 60 FPS Phaser loop:
 - **Phaser → Preact (Read-Only Snapshots):**
   - `hudSnapshot`: HP/MaxHP, Mana/MaxMana, Gold, Faith, Relics, Potions (`hp`, `mp`), Phase (`day` | `night` | `targeting`), Clock (`08:00–22:00`), Day/Night number, Zombies Remaining, `canStartNight` flag, 4-slot skill states (id, icon, cooldown progress, Mana cost, ready flag).
   - `activeDialog`: `null` or typed payload (`tilePicker`, `blacksmith`, `weaponsMaster`, `chapelAltar`, `sacrificialAltar`, `pause`, `gameOver`, `rotateWarning`).
-  - `toastEvents`: Short non-blocking notifications (e.g., *"Section 2 Unlocked!"*, *"Rare Drop: Blessed Spade!"*, *"Game Saved"*).
+  - `toastEvents`: Short non-blocking notifications (e.g., *"Zone 2 Unlocked!"*, *"Rare Drop: Blessed Spade!"*, *"Game Saved"*).
 - **Preact → Phaser (Command Intents):**
   - `USE_SKILL(slotIndex)`, `CONFIRM_SKILL_TARGET`, `CANCEL_SKILL_TARGET`
   - `USE_POTION(type)`

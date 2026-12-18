@@ -1,7 +1,13 @@
-import type { SectionId, ZombieArchetypeId } from './types';
+import type { SmallStructureKind, WallVariant, ZombieArchetypeId, ZoneId } from './types';
 
-export interface SectionDefinition {
-  id: SectionId;
+export interface ZoneThemeConfig {
+  primaryWall: WallVariant;
+  secondaryWall: WallVariant;
+  smallStructures: readonly SmallStructureKind[];
+}
+
+export interface ZoneDefinition {
+  id: ZoneId;
   name: string;
   plotsAdded: number;
   cumulativePlots: number;
@@ -11,16 +17,17 @@ export interface SectionDefinition {
   funeralFaithReward: number;
   consecrateFaithCost: number;
   spawnWeights: Record<ZombieArchetypeId, number>;
+  theme: ZoneThemeConfig;
 }
 
 export const DAY_START_HOUR = 8;
 export const DAY_END_HOUR = 22;
 export const TOTAL_PLOTS = 100;
 
-export const SECTIONS: readonly SectionDefinition[] = [
+export const ZONES: readonly ZoneDefinition[] = [
   {
     id: 1,
-    name: 'North Yard',
+    name: 'Old Parish Yard',
     plotsAdded: 10,
     cumulativePlots: 10,
     zombieHpMult: 1.0,
@@ -33,6 +40,11 @@ export const SECTIONS: readonly SectionDefinition[] = [
       ghoul: 25,
       blight_spitter: 10,
       dread_brute: 0,
+    },
+    theme: {
+      primaryWall: 'hedge',
+      secondaryWall: 'stone_wall',
+      smallStructures: ['statue', 'obelisk'],
     },
   },
   {
@@ -51,6 +63,11 @@ export const SECTIONS: readonly SectionDefinition[] = [
       blight_spitter: 18,
       dread_brute: 7,
     },
+    theme: {
+      primaryWall: 'garden_wall',
+      secondaryWall: 'iron_fence',
+      smallStructures: ['shrine', 'statue'],
+    },
   },
   {
     id: 3,
@@ -67,6 +84,11 @@ export const SECTIONS: readonly SectionDefinition[] = [
       ghoul: 28,
       blight_spitter: 25,
       dread_brute: 17,
+    },
+    theme: {
+      primaryWall: 'crypt_wall',
+      secondaryWall: 'stone_wall',
+      smallStructures: ['sarcophagus', 'broken_pillar', 'brazier'],
     },
   },
   {
@@ -85,6 +107,11 @@ export const SECTIONS: readonly SectionDefinition[] = [
       blight_spitter: 30,
       dread_brute: 25,
     },
+    theme: {
+      primaryWall: 'ossuary_wall',
+      secondaryWall: 'iron_grate',
+      smallStructures: ['skull_cairn', 'broken_pillar', 'brazier'],
+    },
   },
   {
     id: 5,
@@ -102,13 +129,18 @@ export const SECTIONS: readonly SectionDefinition[] = [
       blight_spitter: 28,
       dread_brute: 32,
     },
+    theme: {
+      primaryWall: 'catacomb_wall',
+      secondaryWall: 'crypt_wall',
+      smallStructures: ['obsidian_obelisk', 'brazier', 'statue'],
+    },
   },
 ] as const;
 
-export function getSectionById(id: SectionId): SectionDefinition {
-  const section = SECTIONS[id - 1];
-  if (!section) {
-    throw new Error(`Unknown section id: ${id}`);
+export function getZoneById(id: ZoneId): ZoneDefinition {
+  const zone = ZONES[id - 1];
+  if (!zone) {
+    throw new Error(`Unknown zone id: ${id}`);
   }
-  return section;
+  return zone;
 }

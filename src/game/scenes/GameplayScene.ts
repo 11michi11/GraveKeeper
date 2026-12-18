@@ -3,12 +3,13 @@ import type { GameBridge, GameIntent } from '../../bridge';
 import { createInitialHudSnapshot } from '../../bridge';
 import {
   createGraveyardMap,
-  getSectionById,
   getTileAt,
+  getZoneById,
   KEEPER_BASE_STATS,
   TILE_SIZE,
+  type FacingDirection,
   type GraveyardMapData,
-  type SectionId,
+  type ZoneId,
 } from '../../data';
 import { InputManager, STICK_MAX_RADIUS } from '../../input';
 import { moveWithTileCollision } from '../core/collision';
@@ -17,20 +18,42 @@ import { GraveyardRenderer } from '../map/GraveyardRenderer';
 const KEEPER_HALF_W = 18;
 const KEEPER_HALF_H = 16;
 
+// Keeper 128x160 hi-bit spritesheet registration:
+// 134px tall Keeper stands with boots anchored at y = 152 inside the 160px cell.
+// Scaling the 160px cell to 100px yields ~84px visible character height, matching landmark scale.
+const KEEPER_ORIGIN_Y = 152 / 160;
+const KEEPER_TARGET_HEIGHT = 100;
+const KEEPER_FOOT_OFFSET_Y = 6;
+
+function resolveFacingDirection(
+  x: number,
+  y: number,
+  fallback: FacingDirection,
+): FacingDirection {
+  if (Math.abs(x) < 0.1 && Math.abs(y) < 0.1) {
+    return fallback;
+  }
+  if (Math.abs(x) >= Math.abs(y)) {
+    return x < 0 ? 'left' : 'right';
+  }
+  return y < 0 ? 'up' : 'down';
+}
+
 export class GameplayScene extends Phaser.Scene {
   private bridge!: GameBridge;
   private map!: GraveyardMapData;
   private mapRenderer!: GraveyardRenderer;
   private inputManager!: InputManager;
 
-  private keeperSprite!: Phaser.GameObjects.Image;
+  private keeperSprite!: Phaser.GameObjects.Sprite;
   private keeperShadow!: Phaser.GameObjects.Ellipse;
   private aimIndicator!: Phaser.GameObjects.Graphics;
   private stickOverlay!: Phaser.GameObjects.Graphics;
 
   private playerX = 0;
   private playerY = 0;
-  private unlockedSection: SectionId = 1;
+  private facing: FacingDirection = 'down';
+  private unlockedZone: ZoneId = 1;
   private lastAreaName = 'Chapel Courtyard';
   private simPaused = false;
   private unsubscribeIntent: (() => void) | null = null;
@@ -44,19 +67,32 @@ export class GameplayScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#161e19');
 
     this.map = createGraveyardMap();
-    this.mapRenderer = new GraveyardRenderer(this, this.map, this.unlockedSection);
+    this.mapRenderer = new GraveyardRenderer(this, this.map, this.unlockedZone);
 
     this.playerX = this.map.spawnTile.x * TILE_SIZE + TILE_SIZE / 2;
     this.playerY = this.map.spawnTile.y * TILE_SIZE + TILE_SIZE / 2;
 
-    this.keeperShadow = this.add.ellipse(this.playerX, this.playerY + 6, 36, 14, 0x000000, 0.48);
+    // Subtle ground shadow only under moving characters (ART_DIRECTION_SPEC.md Section 3.1)
+    this.keeperShadow = this.add.ellipse(
+      this.playerX,
+      this.playerY + KEEPER_FOOT_OFFSET_Y,
+      36,
+      13,
+      0x000000,
+      0.42,
+    );
     this.keeperShadow.setDepth(this.playerY - 1);
 
-    this.keeperSprite = this.add.image(this.playerX, this.playerY + 8, 'sprite_keeper');
-    this.keeperSprite.setOrigin(0.5, 1);
-    const keeperTargetH = 82;
-    this.keeperSprite.setScale(keeperTargetH / this.keeperSprite.height);
+    this.keeperSprite = this.add.sprite(
+      this.playerX,
+      this.playerY + KEEPER_FOOT_OFFSET_Y,
+      'keeper_sheet',
+      0,
+    );
+    this.keeperSprite.setOrigin(0.5, KEEPER_ORIGIN_Y);
+    this.keeperSprite.setScale(KEEPER_TARGET_HEIGHT / this.keeperSprite.height);
     this.keeperSprite.setDepth(this.playerY + 8);
+    this.keeperSprite.play('keeper_idle_down');
 
     this.aimIndicator = this.add.graphics();
     this.aimIndicator.setDepth(50001);
@@ -95,6 +131,7 @@ export class GameplayScene extends Phaser.Scene {
     if (this.simPaused || state.screen !== 'playing' || state.activeDialog !== null) {
       this.aimIndicator.clear();
       this.stickOverlay.clear();
+      this.playKeeperAnim(false);
       return;
     }
 
@@ -103,7 +140,9 @@ export class GameplayScene extends Phaser.Scene {
 
     const dx = input.move.x * KEEPER_BASE_STATS.moveSpeedPx * dt;
     const dy = input.move.y * KEEPER_BASE_STATS.moveSpeedPx * dt;
-    if (dx !== 0 || dy !== 0) {
+    const isMoving = dx !== 0 || dy !== 0;
+
+    if (isMoving) {
       const next = moveWithTileCollision(
         this.map,
         this.playerX,
@@ -112,21 +151,21 @@ export class GameplayScene extends Phaser.Scene {
         dy,
         KEEPER_HALF_W,
         KEEPER_HALF_H,
-        this.unlockedSection,
+        this.unlockedZone,
       );
       this.playerX = next.x;
       this.playerY = next.y;
-      this.syncKeeperTransform(time, true);
       this.updateCurrentAreaHud();
-    } else {
-      this.syncKeeperTransform(time, false);
     }
 
-    if (input.hasAimInput && Math.abs(input.aim.x) > 0.1) {
-      this.keeperSprite.setFlipX(input.aim.x < 0);
-    } else if (Math.abs(input.move.x) > 0.1) {
-      this.keeperSprite.setFlipX(input.move.x < 0);
+    if (isMoving) {
+      this.facing = resolveFacingDirection(input.move.x, input.move.y, this.facing);
+    } else if (input.hasAimInput) {
+      this.facing = resolveFacingDirection(input.aim.x, input.aim.y, this.facing);
     }
+
+    this.syncKeeperTransform();
+    this.playKeeperAnim(isMoving);
 
     this.drawAimDirection(
       input.hasAimInput ? input.aim.x : 0,
@@ -136,12 +175,18 @@ export class GameplayScene extends Phaser.Scene {
     this.drawVirtualSticks();
   }
 
-  private syncKeeperTransform(time: number, isMoving: boolean): void {
-    const bob = isMoving ? Math.abs(Math.sin(time * 0.015)) * 3 : 0;
-    this.keeperShadow.setPosition(this.playerX, this.playerY + 6);
-    this.keeperShadow.setDepth(this.playerY);
-    this.keeperSprite.setPosition(this.playerX, this.playerY + 8 - bob);
+  private syncKeeperTransform(): void {
+    this.keeperShadow.setPosition(this.playerX, this.playerY + KEEPER_FOOT_OFFSET_Y);
+    this.keeperShadow.setDepth(this.playerY - 1);
+    this.keeperSprite.setPosition(this.playerX, this.playerY + KEEPER_FOOT_OFFSET_Y);
     this.keeperSprite.setDepth(this.playerY + 8);
+  }
+
+  private playKeeperAnim(isMoving: boolean): void {
+    const key = isMoving ? `keeper_walk_${this.facing}` : `keeper_idle_${this.facing}`;
+    if (this.keeperSprite.anims.currentAnim?.key !== key) {
+      this.keeperSprite.play(key, true);
+    }
   }
 
   private updateCurrentAreaHud(): void {
@@ -149,8 +194,8 @@ export class GameplayScene extends Phaser.Scene {
     const ty = Math.floor(this.playerY / TILE_SIZE);
     const tile = getTileAt(this.map, tx, ty);
     let areaName = 'Chapel Courtyard';
-    if (tile?.sectionId) {
-      areaName = `Section ${tile.sectionId}: ${getSectionById(tile.sectionId).name}`;
+    if (tile?.zoneId) {
+      areaName = `Zone ${tile.zoneId}: ${getZoneById(tile.zoneId).name}`;
     }
     if (areaName !== this.lastAreaName) {
       this.lastAreaName = areaName;
@@ -210,17 +255,17 @@ export class GameplayScene extends Phaser.Scene {
     }
 
     if (tile.type === 'PLOT') {
-      const locked = tile.sectionId !== undefined && tile.sectionId > this.unlockedSection;
+      const locked = tile.zoneId !== undefined && tile.zoneId > this.unlockedZone;
       this.mapRenderer.setHighlightRect(tx, ty, 1, 1, locked ? 0x8a4242 : 0xd9ae54);
       return;
     }
 
-    if (tile.type === 'ALLEY' && (!tile.sectionId || tile.sectionId <= this.unlockedSection)) {
+    if (tile.type === 'ALLEY' && (!tile.zoneId || tile.zoneId <= this.unlockedZone)) {
       this.mapRenderer.setHighlightRect(tx, ty, 1, 1, 0x85c7eb);
       return;
     }
 
-    if (tile.type === 'GATE' && tile.sectionId && tile.sectionId > this.unlockedSection) {
+    if (tile.type === 'GATE' && tile.zoneId && tile.zoneId > this.unlockedZone) {
       this.mapRenderer.setHighlightRect(tx, ty, 1, 1, 0x9e4b4b);
       return;
     }
@@ -264,48 +309,48 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    if (tile.type === 'PLOT' && tile.sectionId) {
-      const locked = tile.sectionId > this.unlockedSection;
+    if (tile.type === 'PLOT' && tile.zoneId) {
+      const locked = tile.zoneId > this.unlockedZone;
       this.mapRenderer.setHighlightRect(tx, ty, 1, 1, locked ? 0x8a4242 : 0xd9ae54);
       this.bridge.setDialog({
         kind: 'tilePicker',
         tileX: tx,
         tileY: ty,
         tileType: 'PLOT',
-        sectionId: tile.sectionId,
+        zoneId: tile.zoneId,
         plotId: tile.plotId,
         title: locked
-          ? `Locked Grave Plot (Section ${tile.sectionId})`
+          ? `Locked Grave Plot (Zone ${tile.zoneId})`
           : `Empty Grave Plot (${tile.plotId ?? ''})`,
         subtitle: locked
-          ? `Fill all plots in Section ${tile.sectionId - 1} to unlock this section.`
-          : `Section ${tile.sectionId}: ${getSectionById(tile.sectionId).name}`,
+          ? `Fill all plots in Zone ${tile.zoneId - 1} to unlock this zone.`
+          : `Zone ${tile.zoneId}: ${getZoneById(tile.zoneId).name}`,
       });
       return;
     }
 
-    if (tile.type === 'GATE' && tile.sectionId && tile.sectionId > this.unlockedSection) {
+    if (tile.type === 'GATE' && tile.zoneId && tile.zoneId > this.unlockedZone) {
       this.bridge.setDialog({
         kind: 'tilePicker',
         tileX: tx,
         tileY: ty,
         tileType: 'GATE',
-        sectionId: tile.sectionId,
-        title: `Locked Gate — Section ${tile.sectionId}`,
-        subtitle: `Fill all plots in Section ${tile.sectionId - 1} to open ${getSectionById(tile.sectionId).name}.`,
+        zoneId: tile.zoneId,
+        title: `Locked Gate — Zone ${tile.zoneId}`,
+        subtitle: `Fill all plots in Zone ${tile.zoneId - 1} to open ${getZoneById(tile.zoneId).name}.`,
       });
       return;
     }
 
-    if (tile.type === 'ALLEY' && (!tile.sectionId || tile.sectionId <= this.unlockedSection)) {
+    if (tile.type === 'ALLEY' && (!tile.zoneId || tile.zoneId <= this.unlockedZone)) {
       this.mapRenderer.setHighlightRect(tx, ty, 1, 1, 0x85c7eb);
       this.bridge.setDialog({
         kind: 'tilePicker',
         tileX: tx,
         tileY: ty,
         tileType: 'ALLEY',
-        sectionId: tile.sectionId,
-        title: 'Graveyard Alley Square',
+        zoneId: tile.zoneId,
+        title: tile.floorKind === 'dirt' ? 'Graveyard Earth Square' : 'Graveyard Path Square',
         subtitle: `Square (${tx}, ${ty}) — Valid for Iron Spikes or Lantern Post placement.`,
       });
     }
@@ -353,11 +398,13 @@ export class GameplayScene extends Phaser.Scene {
   private handleIntent(intent: GameIntent): void {
     switch (intent.type) {
       case 'START_NEW_RUN':
-        this.unlockedSection = 1;
-        this.mapRenderer.updateUnlockedSection(1);
+        this.unlockedZone = 1;
+        this.facing = 'down';
+        this.mapRenderer.updateUnlockedZone(1);
         this.playerX = this.map.spawnTile.x * TILE_SIZE + TILE_SIZE / 2;
         this.playerY = this.map.spawnTile.y * TILE_SIZE + TILE_SIZE / 2;
-        this.syncKeeperTransform(0, false);
+        this.syncKeeperTransform();
+        this.playKeeperAnim(false);
         this.lastAreaName = 'Chapel Courtyard';
         this.bridge.updateHud(createInitialHudSnapshot());
         this.bridge.setDialog(null);
@@ -365,7 +412,7 @@ export class GameplayScene extends Phaser.Scene {
         this.bridge.setScreen('playing');
         this.syncPauseState();
         this.bridge.pushToast(
-          'Explore the Courtyard & North Yard (WASD / Left Stick). Click squares to inspect.',
+          'Explore the Courtyard & Zone 1: Old Parish Yard (WASD / Left Stick). Click squares to inspect.',
           'gold',
         );
         break;

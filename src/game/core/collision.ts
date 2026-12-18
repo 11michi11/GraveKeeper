@@ -1,10 +1,11 @@
 import {
+  doesTileBlockProjectiles,
   getTileAt,
   isTileWalkable,
   TILE_SIZE,
   type GraveyardMapData,
-  type SectionId,
   type Vec2,
+  type ZoneId,
 } from '../../data';
 
 export function isBoxWalkable(
@@ -13,7 +14,7 @@ export function isBoxWalkable(
   cy: number,
   halfW: number,
   halfH: number,
-  unlockedSection: SectionId,
+  unlockedZone: ZoneId,
 ): boolean {
   const minTx = Math.floor((cx - halfW) / TILE_SIZE);
   const maxTx = Math.floor((cx + halfW) / TILE_SIZE);
@@ -23,12 +24,24 @@ export function isBoxWalkable(
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
       const tile = getTileAt(map, tx, ty);
-      if (!isTileWalkable(tile, unlockedSection)) {
+      if (!isTileWalkable(tile, unlockedZone)) {
         return false;
       }
     }
   }
   return true;
+}
+
+export function isPointBlockedForProjectile(
+  map: GraveyardMapData,
+  worldX: number,
+  worldY: number,
+  unlockedZone: ZoneId,
+): boolean {
+  const tx = Math.floor(worldX / TILE_SIZE);
+  const ty = Math.floor(worldY / TILE_SIZE);
+  const tile = getTileAt(map, tx, ty);
+  return doesTileBlockProjectiles(tile, unlockedZone);
 }
 
 export function moveWithTileCollision(
@@ -39,21 +52,21 @@ export function moveWithTileCollision(
   dy: number,
   halfW: number,
   halfH: number,
-  unlockedSection: SectionId,
+  unlockedZone: ZoneId,
 ): Vec2 {
   let nextX = x;
   let nextY = y;
 
   if (dx !== 0) {
     const tryX = nextX + dx;
-    if (isBoxWalkable(map, tryX, nextY, halfW, halfH, unlockedSection)) {
+    if (isBoxWalkable(map, tryX, nextY, halfW, halfH, unlockedZone)) {
       nextX = tryX;
     } else {
       const tileEdge =
         dx > 0
           ? Math.floor((tryX + halfW) / TILE_SIZE) * TILE_SIZE - halfW - 0.01
           : (Math.floor((tryX - halfW) / TILE_SIZE) + 1) * TILE_SIZE + halfW + 0.01;
-      if (isBoxWalkable(map, tileEdge, nextY, halfW, halfH, unlockedSection)) {
+      if (isBoxWalkable(map, tileEdge, nextY, halfW, halfH, unlockedZone)) {
         nextX = tileEdge;
       }
     }
@@ -61,14 +74,14 @@ export function moveWithTileCollision(
 
   if (dy !== 0) {
     const tryY = nextY + dy;
-    if (isBoxWalkable(map, nextX, tryY, halfW, halfH, unlockedSection)) {
+    if (isBoxWalkable(map, nextX, tryY, halfW, halfH, unlockedZone)) {
       nextY = tryY;
     } else {
       const tileEdge =
         dy > 0
           ? Math.floor((tryY + halfH) / TILE_SIZE) * TILE_SIZE - halfH - 0.01
           : (Math.floor((tryY - halfH) / TILE_SIZE) + 1) * TILE_SIZE + halfH + 0.01;
-      if (isBoxWalkable(map, nextX, tileEdge, halfW, halfH, unlockedSection)) {
+      if (isBoxWalkable(map, nextX, tileEdge, halfW, halfH, unlockedZone)) {
         nextY = tileEdge;
       }
     }

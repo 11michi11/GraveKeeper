@@ -1,0 +1,37 @@
+# AGENTS.md
+
+## Workflow: Architect & Worker Split
+
+### Main Agent (Orchestrator / Architect)
+- Act as the architect, planner, and reviewer. Keep your own context lean.
+- Handle directly: clarifying requirements, architectural decisions, breaking work into concrete tasks, and reviewing final diffs/results.
+- Delegate to `delegate_task` subagents:
+  - Codebase exploration and reading large sets of files
+  - Feature implementation, multi-file edits, boilerplate, and refactoring
+  - Writing tests and running build/test/fix loops
+- Batch independent subtasks into a single parallel `delegate_task` call.
+- Because subagents start with a fresh context, always include in `context`:
+  - Exact absolute file paths and relevant symbols
+  - Concrete constraints, conventions, and acceptance criteria
+  - The exact build/test command the worker must run to verify its work
+- Never trust a worker's summary blindly — verify modified files/diffs and test output before finalizing.
+- Exception: for trivial 1–2 line edits where you already have the exact file open, make the edit directly instead of spawning a subagent.
+
+### Subagent (Worker)
+- Execute the assigned task directly; do not re-architect beyond the requested scope.
+- Read only the files relevant to your task before editing.
+- Keep changes minimal, idiomatic, and consistent with surrounding code.
+- Run the relevant build/lint/test command after editing and fix any failures you introduced.
+- Return a concise summary containing:
+  1. Files created/modified (exact paths)
+  2. Key changes made
+  3. Exact verification commands run and their results
+  4. Any blockers, assumptions, or follow-up items
+
+## Engineering Standards
+- Strictly follow all root `*_SPEC.md` files (including `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, `GAME_DESIGN_SPEC.md`, `UI_AND_CONTROLS_SPEC.md`, `DATA_AND_BALANCE_SPEC.md`) and `IMPLEMENTATION_PLAN.md`.
+- **Rebuild Modified Modules From Scratch:** Keep and reuse the project scaffolding and untouched files, but whenever an existing code module needs modification to match updated specs, rebuild that module cleanly from scratch (delete/overwrite cleanly) rather than layering piecemeal patches onto stale code.
+- **Mandatory Sample-and-Approve Gate for All New Graphics:** Every new graphic or tileset **must** be sampled and approved by the user before final production or integration. Never substitute programmatically synthesized or procedural flat textures for hand-crafted, purpose-made hi-bit pixel art (including wall tops, vertical wall runs, corners, `2×2+` solid wall roofs, gates, enemies, props, or UI art). Always present crisp visual concept samples first, incorporate user feedback, archive approved references in `docs/art-references/`, and only then produce and integrate final assets.
+- Never invent APIs, file paths, or test results — inspect the codebase and run real commands.
+- Do not touch unrelated files or reformat untouched code.
+

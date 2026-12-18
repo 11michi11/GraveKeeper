@@ -3,11 +3,13 @@ import {
   HI_RES_TILE_PX,
   TILE_SIZE,
   type GraveyardMapData,
-  type SectionId,
+  type MapTile,
   type StationPlacement,
+  type ZoneId,
 } from '../../data';
+import { computeWallBlobIndex } from '../core/wallAutoTile';
 
-const CHUNK_TILES = 32; // 32 * 64 = 2048px per chunk (safe on all mobile GPUs)
+const CHUNK_TILES = 32; // 32 * 64 = 2048px per chunk (WebGL-safe on all mobile GPUs)
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5 (2x hi-res texel density)
 
 function hash2D(x: number, y: number): number {
@@ -24,13 +26,13 @@ export class GraveyardRenderer {
   private readonly lanternGlows: Phaser.GameObjects.Arc[] = [];
   private readonly highlightGraphics: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene, map: GraveyardMapData, unlockedSection: SectionId) {
+  constructor(scene: Phaser.Scene, map: GraveyardMapData, unlockedZone: ZoneId) {
     this.scene = scene;
     this.map = map;
 
     this.buildStaticTerrainChunks();
     this.buildLandmarksAndStations();
-    this.buildDynamicGatesAndPlots(unlockedSection);
+    this.buildDynamicGatesAndPlots(unlockedZone);
     this.buildCourtyardLanterns();
     this.buildEnvironmentalProps();
 
@@ -45,14 +47,14 @@ export class GraveyardRenderer {
     }
   }
 
-  updateUnlockedSection(unlockedSection: SectionId): void {
+  updateUnlockedZone(unlockedZone: ZoneId): void {
     for (const tile of this.map.tiles) {
-      if (tile.type !== 'GATE' || tile.sectionId === undefined) {
+      if (tile.type !== 'GATE' || tile.zoneId === undefined) {
         continue;
       }
       const sprite = this.gateSprites.get(`${tile.x},${tile.y}`);
       if (sprite) {
-        sprite.setVisible(tile.sectionId > unlockedSection);
+        sprite.setVisible(tile.zoneId > unlockedZone);
       }
     }
   }
@@ -95,6 +97,16 @@ export class GraveyardRenderer {
     return null;
   }
 
+  private resolveWallUndergroundKey(tile: MapTile, variant: number): string {
+    if (tile.floorKind === 'path') {
+      return `tile_path_${variant}`;
+    }
+    if (tile.floorKind === 'dirt' || tile.zoneId !== undefined) {
+      return `tile_dirt_${variant}`;
+    }
+    return `tile_turf_${variant}`;
+  }
+
   private buildStaticTerrainChunks(): void {
     const chunksX = Math.ceil(this.map.width / CHUNK_TILES);
     const chunksY = Math.ceil(this.map.height / CHUNK_TILES);
@@ -125,27 +137,50 @@ export class GraveyardRenderer {
         for (let y = startY; y < endY; y++) {
           for (let x = startX; x < endX; x++) {
             const tile = this.map.tiles[y * this.map.width + x];
-            if (!tile) continue;
+            if (!tile) {
+              continue;
+            }
+
             const localX = (x - startX) * TILE_SIZE;
             const localY = (y - startY) * TILE_SIZE;
             const variant = hash2D(x, y) & 1;
 
             if (tile.type === 'VOID') {
               stamp.setTexture(`tile_turf_${variant}`);
-            } else if (tile.type === 'WALL') {
-              stamp.setTexture('tile_wall');
+              rt.batchDraw(stamp, localX, localY);
             } else if (
               tile.type === 'CHAPEL_FLOOR' ||
               tile.type === 'CHAPEL_BUILDING' ||
               tile.type === 'STATION'
             ) {
               stamp.setTexture('tile_chapel_floor');
-            } else {
-              // ALLEY, GATE, PLOT sit on rich rounded gothic cobblestones
-              stamp.setTexture(`tile_alley_${variant}`);
-            }
+              rt.batchDraw(stamp, localX, localY);
+            } else if (tile.type === 'WALL') {
+              // Always stamp grounded terrain underneath walls & 1x1 monuments (no frame arg resets to __BASE)
+              const groundKey = this.resolveWallUndergroundKey(tile, variant);
+              stamp.setTexture(groundKey);
+              rt.batchDraw(stamp, localX, localY);
 
-            rt.batchDraw(stamp, localX, localY);
+              if (tile.smallStructure) {
+                stamp.setTexture(`struct_${tile.smallStructure}`);
+                rt.batchDraw(stamp, localX, localY);
+              } else {
+                const frame = computeWallBlobIndex(this.map, x, y);
+                stamp.setTexture(`wall_${tile.wallVariant ?? 'stone_wall'}`, frame);
+                rt.batchDraw(stamp, localX, localY);
+              }
+            } else {
+              // ALLEY, GATE, PLOT: mossy dirt vs worn cobblestone path
+              const floorKey =
+                tile.floorKind === 'dirt' ? `tile_dirt_${variant}` : `tile_path_${variant}`;
+              stamp.setTexture(floorKey);
+              rt.batchDraw(stamp, localX, localY);
+
+              if (tile.type === 'ALLEY' && tile.floorDecal) {
+                stamp.setTexture(`decal_${tile.floorDecal}`);
+                rt.batchDraw(stamp, localX, localY);
+              }
+            }
           }
         }
         rt.endDraw();
@@ -156,20 +191,10 @@ export class GraveyardRenderer {
   }
 
   private buildLandmarksAndStations(): void {
-    // Grand Central Gothic Chapel Building (8x6 footprint; bottom-anchored so bell spire rises cleanly above)
+    // Central Gothic Chapel Building (8x6 footprint; bottom-anchored, Y-depth sorted, zero synthetic ground shadow)
     const ch = this.map.chapelBuilding;
     const chapelCenterX = (ch.x + ch.width / 2) * TILE_SIZE;
     const chapelBottomY = (ch.y + ch.height) * TILE_SIZE + 8;
-
-    const chapelShadow = this.scene.add.ellipse(
-      chapelCenterX,
-      chapelBottomY - 12,
-      ch.width * TILE_SIZE + 20,
-      58,
-      0x000000,
-      0.42,
-    );
-    chapelShadow.setDepth(5);
 
     const chapel = this.scene.add.image(chapelCenterX, chapelBottomY, 'chapel_building');
     chapel.setOrigin(0.5, 1);
@@ -177,22 +202,12 @@ export class GraveyardRenderer {
     chapel.setScale(chapelTargetW / chapel.width);
     chapel.setDepth(chapelBottomY);
 
-    // Multi-Square Daytime Stations (3x2 and 2x2)
+    // Multi-Square Daytime Stations (3x2 and 2x2; bottom-anchored, Y-depth sorted, zero synthetic ground shadow)
     for (const st of this.map.stations) {
       const cx = (st.x + st.width / 2) * TILE_SIZE;
       const bottomY = (st.y + st.height) * TILE_SIZE + 4;
       const footprintW = st.width * TILE_SIZE;
       const footprintH = st.height * TILE_SIZE;
-
-      const shadow = this.scene.add.ellipse(
-        cx,
-        bottomY - 10,
-        footprintW * 0.92,
-        footprintH * 0.34,
-        0x000000,
-        0.38,
-      );
-      shadow.setDepth(5);
 
       const sprite = this.scene.add.image(cx, bottomY, st.textureKey);
       sprite.setOrigin(0.5, 1);
@@ -205,15 +220,15 @@ export class GraveyardRenderer {
     }
   }
 
-  private buildDynamicGatesAndPlots(unlockedSection: SectionId): void {
+  private buildDynamicGatesAndPlots(unlockedZone: ZoneId): void {
     for (const tile of this.map.tiles) {
-      if (tile.type === 'GATE' && tile.sectionId !== undefined) {
+      if (tile.type === 'GATE' && tile.zoneId !== undefined) {
         const px = tile.x * TILE_SIZE + TILE_SIZE / 2;
         const py = tile.y * TILE_SIZE + TILE_SIZE / 2;
         const sprite = this.scene.add.image(px, py, 'tile_gate_locked');
         sprite.setScale(TILE_TEX_SCALE);
         sprite.setDepth(py);
-        sprite.setVisible(tile.sectionId > unlockedSection);
+        sprite.setVisible(tile.zoneId > unlockedZone);
         this.gateSprites.set(`${tile.x},${tile.y}`, sprite);
       } else if (tile.type === 'PLOT' && tile.plotId) {
         const px = tile.x * TILE_SIZE + TILE_SIZE / 2;
@@ -231,14 +246,12 @@ export class GraveyardRenderer {
       const px = pos.x * TILE_SIZE + TILE_SIZE / 2;
       const bottomY = (pos.y + 1) * TILE_SIZE - 4;
 
-      const shadow = this.scene.add.ellipse(px, bottomY - 2, 28, 12, 0x000000, 0.42);
-      shadow.setDepth(6);
-
       const lantern = this.scene.add.image(px, bottomY, 'defense_lantern');
       lantern.setOrigin(0.5, 1);
       lantern.setScale(0.46);
       lantern.setDepth(bottomY);
 
+      // Additive warm light bloom (pulsed in updateLanternPulse)
       const glow = this.scene.add.circle(px - 8, bottomY - 62, 132, 0xf7c95c, 0.16);
       glow.setBlendMode(Phaser.BlendModes.ADD);
       glow.setDepth(bottomY + 1);
@@ -257,10 +270,6 @@ export class GraveyardRenderer {
       const px = prop.x * TILE_SIZE + TILE_SIZE / 2;
       const bottomY = (prop.y + 1) * TILE_SIZE - 2;
       const key = keyByKind[prop.kind];
-
-      const shadowW = prop.kind === 'oak_tree' ? 96 : prop.kind === 'cypress_tree' ? 56 : 58;
-      const shadow = this.scene.add.ellipse(px, bottomY - 6, shadowW, 24, 0x000000, 0.4);
-      shadow.setDepth(4);
 
       const sprite = this.scene.add.image(px, bottomY, key);
       sprite.setOrigin(0.5, 1);

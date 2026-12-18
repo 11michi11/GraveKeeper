@@ -4,11 +4,11 @@ import type {
   PlotTier,
   PotionType,
   ScreenMode,
-  SectionId,
   SettingsV1,
   SkillId,
   StationId,
   TileType,
+  ZoneId,
 } from '../data';
 
 export interface SkillSlotHud {
@@ -28,7 +28,7 @@ export interface HudSnapshot {
   nightsSurvived: number;
   clockHours: number;
   funeralsDoneToday: number;
-  unlockedSection: SectionId;
+  unlockedZone: ZoneId;
   currentAreaName: string;
   hp: number;
   maxHp: number;
@@ -53,7 +53,7 @@ export type ActiveDialog =
       tileX: number;
       tileY: number;
       tileType: TileType;
-      sectionId?: SectionId;
+      zoneId?: ZoneId;
       stationId?: StationId;
       plotId?: string;
       title: string;
@@ -69,7 +69,7 @@ export type ActiveDialog =
       totalFunerals: number;
       gravesConsecrated: number;
       zombiesSlain: number;
-      sectionsUnlocked: SectionId;
+      zonesUnlocked: ZoneId;
     }
   | null;
 

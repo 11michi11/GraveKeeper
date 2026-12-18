@@ -103,7 +103,7 @@ All control schemes map into a single per-frame `InputState` contract:
 
 #### Scene Lifecycle
 - **`BootScene`:** Minimal initialization, DPR/scale setup, and loading-screen handoff.
-- **`PreloadScene`:** Loads sprite atlases, tilemaps, and audio assets; reports loading progress to the UI overlay.
+- **`PreloadScene`:** Loads purpose-made pre-rendered PNG tiles (`public/assets/tiles/` — `128×128 px` ground, 1×1 structure, decal, orientation-aware locked gate, and plot/grave assets plus the 8 `1024×768 px` 47-tile Blob Auto-Tile wall spritesheets loaded via `load.spritesheet('wall_<variant>', '/assets/tiles/wall_<variant>.png', { frameWidth: 128, frameHeight: 128 })`), landmark/station/prop/defense sprites, 4×4 character/enemy spritesheets (`public/assets/sprites/`), and audio assets per [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md); reports loading progress to the UI overlay.
 - **`GameplayScene`:** Runs the active arena/world simulation, player controller, enemy AI, projectile systems, pickups, camera tracking, and Arcade Physics collisions.
 
 *(Menus, HUDs, and dialogs are handled by the HTML/CSS overlay rather than separate heavy Phaser UI scenes.)*
@@ -120,8 +120,8 @@ The DOM UI container sits directly over the full-viewport Phaser canvas:
 - Only interactive UI elements (skill buttons, dialog options, pause button) opt into `pointer-events: auto`.
 
 #### Required UI Regions
-1. **Resources Section:** Compact top-screen HUD displaying active resource counts and subtle change feedback.
-2. **Skill Bar (Bottom):** Centered along the bottom edge with safe clearance from mobile left/right thumb stick zones. Displays cooldown radial/bar overlays, resource costs, touch targets (`>= 44×44px`), and keyboard hotkey hints on desktop.
+1. **Resources Bar (Top):** Compact top-screen HUD displaying Day/Night clock, active resource counts, Nights Survived, Begin Night trigger, and Pause menu.
+2. **Vitals & Skill Bar (Bottom):** Centered along the bottom edge with safe clearance from mobile left/right thumb stick zones. Stacks prominent **HP (left) and Mana (right)** bars matched to the exact width of the full action bar directly above the 4 skill slots and flanking potion buttons (cooldown overlays, Mana costs, touch targets `>= 44×44px`, desktop hotkey hints).
 3. **Action Dialogs:** Contextual overlay cards/modals for narrative prompts, interactable choices, or upgrade actions. Opening an action dialog cleanly suspends combat input (and pauses or slows the simulation as defined by gameplay specs).
 
 #### Bridge Communication Rules
@@ -133,7 +133,19 @@ The DOM UI container sits directly over the full-viewport Phaser canvas:
 - **Viewport Management:** Full-screen layout using `100dvh` / `100vw`, `touch-action: none`, `user-select: none`, and CSS safe-area padding (`env(safe-area-inset-*)`) to respect notches and gesture bars.
 - **Camera & World Scaling:** Use `Phaser.Scale.RESIZE` paired with a dynamic camera zoom factor derived from viewport dimensions so desktop and mobile players see a fair, balanced gameplay area without stretching.
 - **Orientation Strategy:** Mobile play **enforces Landscape orientation** (displaying a pause/rotate overlay in Portrait) for comfortable dual-thumb ergonomics alongside the centered bottom 4-slot skill bar.
-- **Rendering Mode & Budget:** High-Resolution 32-bit Dark Gothic Pixel Art (**`128×128 px` hi-res texel density** per `64×64` logical world square; **`1024×768 px`** central Chapel; **`384×256 px` / `256×256 px`** multi-square stations) loaded as pre-baked PNG assets from `public/assets/sprites/`. Rendered with crisp pixel filtering and DPR capped at `Math.min(window.devicePixelRatio, 2)` across `2048×2048 px` WebGL-safe terrain chunks.
+- **Rendering Mode, Asset Pipeline & Terrain Chunking (see [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md)):**
+  - **Unified Hi-Bit PNG Pipeline (Zero Procedural Production Textures):** High-Resolution 32-bit Dark-Fantasy Victorian Gothic Pixel Art (**`128×128 px`** texel density per `64×64` logical world square; **`1024×768 px`** `8×6` 47-tile Blob Auto-Tile spritesheets for all 8 `WallVariant` structural walls; **`1024×768 px`** central Chapel class; **`384×256 px` / `256×256 px`** multi-square stations; **`4×4` animated spritesheets** at `128×160 px`/cell for moving characters). All production art is preloaded as purpose-made PNG files from **`public/assets/tiles/`** (ground tiles, 47-tile wall auto-tile sheets, 1×1 small structures, walkable floor decals, orientation-aware locked gates, plots/grave tiers) and **`public/assets/sprites/`** (Chapel, stations, environmental props, defenses, character/enemy spritesheets), subject to the mandatory user sample-and-approve gate in [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) (never substituting programmatically synthesized or procedural flat textures for hand-crafted hi-bit art). The temporary Canvas2D texture generator (`src/game/assets/generateTerrainTextures.ts`) is scheduled for complete retirement in the graphics overhaul.
+  - **47-Tile 8-Neighbor Blob Wall Auto-Tiling (`src/game/core/wallAutoTile.ts`):**
+    - Structural wall tiles (`tile.type === 'WALL'` with `!tile.smallStructure`) never render as isolated horizontal-only strips; each of the 8 `WallVariant` sheets (`wall_hedge`, `wall_stone_wall`, `wall_iron_fence`, `wall_garden_wall`, `wall_crypt_wall`, `wall_ossuary_wall`, `wall_iron_grate`, `wall_catacomb_wall`) is a **`1024×768 px`** spritesheet (`8 columns × 6 rows` of `128×128 px` frames; frame indices `0..46` active, frame `47` unused/transparent) loaded via `load.spritesheet('wall_<variant>', '/assets/tiles/wall_<variant>.png', { frameWidth: 128, frameHeight: 128 })`.
+    - **Pure Core Logic Separation:** `src/game/core/wallAutoTile.ts` is a pure, Phaser-free TypeScript module that computes the canonical 47-tile blob frame index (`0..46`) from `GraveyardMapData` and tile coordinates `(x, y)`, unit-tested in `tests/wallAutoTile.test.ts`.
+    - **Connection & Masking Rules:** Structural walls connect to cardinal (`N, E, S, W`) and diagonal (`NE, SE, SW, NW`) neighbors that are structural `WALL` tiles (`!smallStructure`) or `GATE` tiles (seamless abutment to Zone gates). A diagonal neighbor only counts when **both** flanking cardinal neighbors are connected, yielding exactly 47 canonical states (continuous horizontal/vertical runs, mitered `L`/`T`/`+` junctions, and 100% solid `2×2+` multi-tile clusters). Free-standing 1×1 `smallStructure` monuments (`statue`, `obelisk`, `shrine`, `brazier`, `broken_pillar`, `skull_cairn`, `sarcophagus`, `obsidian_obelisk`) do not merge into adjacent wall auto-tiling.
+    - **1-Tile-Thick Barrier Placement Rule (`wall_iron_fence`, `wall_iron_grate`):** Transparent linear barriers (`wall_iron_fence`, `wall_iron_grate`) must **ONLY** be placed on **1-tile-thick** wall runs (horizontal, vertical, or clean corner posts) and **NEVER** as solid `2×2+` filled grid blocks. Thick `2×2+` solid wall masses in Zone 2 (`East Orchard`) and Zone 4 (`West Ossuary`) must always use solid masonry (`wall_garden_wall` / `wall_ossuary_wall`) with crisp, purpose-made hi-bit rooftop/parapet art (never stretched procedural stone rows).
+  - **Orientation-Aware Continuous Locked Gates:**
+    - Locked Zone gates **MUST** adapt to gateway orientation derived from adjacent wall topology: **`horizontal`** for North/South passages bordered by walls on East/West, and **`vertical`** for East/West passages bordered by walls on North/South—never rendering horizontal gate graphics stacked vertically.
+    - Multi-tile gateways (e.g., 2–3 tile openings) must render as **one cohesive continuous barred & chained gateway** anchored by stone end-pillars at the wall boundaries rather than repeating miniature standalone gates on every tile.
+    - Gateway orientation and span-segment resolution (end-pillars vs. continuous center span) must live in pure, unit-tested core logic alongside `wallAutoTile.ts` so rendering stays deterministic and Phaser-independent.
+  - **Static Terrain Chunk Baker (Retained for 60 FPS):** `GraveyardRenderer` continues to composite static ground tiles, auto-tiled structural walls, 1×1 small structures, and flat floor decals into **`32×32`-tile (`2048×2048 px`) WebGL-safe `RenderTexture` chunks** at scene startup, stamping preloaded PNG textures at `0.5` world scale (calling `wallAutoTile.ts` and `stamp.setTexture('wall_<variant>', frameIndex)` for each structural wall) so mobile GPUs sustain 60 FPS with minimal draw calls.
+  - **PNG Hygiene & Shadow Rules:** All non-ground assets must be clean 32-bit RGBA transparent PNGs with zero chroma-key/magenta edge fringe, aligned bottom-center foot anchors across all 16 cells of 4×4 character sheets, and no baked ground shadows. Static structures, props, walls, monuments, and lanterns never render synthetic drop-shadow ellipses (depth comes from painted sprite shading and `setDepth(bottomY)` Y-sorting); only moving characters cast a subtle runtime ground shadow. Rendered with crisp pixel filtering and DPR capped at `Math.min(window.devicePixelRatio, 2)`.
 
 ### 4.5 Persistence & Save Architecture
 
@@ -145,8 +157,13 @@ The DOM UI container sits directly over the full-viewport Phaser canvas:
 
 ```text
 GraveKeeper/
+├── docs/
+│   └── art-references/      # Canonical visual style & spritesheet reference sheets
 ├── public/
-│   └── assets/              # Sprite atlases, tilemaps, audio, PWA icons
+│   └── assets/
+│       ├── tiles/           # 128×128 PNG tiles (ground, 1×1 structures, decals, gates, plots/graves) + 1024×768 47-tile wall auto-tile sheets
+│       ├── sprites/         # Landmarks, stations, props, defenses, 4×4 character & enemy spritesheets
+│       └── audio/           # SFX & ambient audio (Milestone 6) + PWA icons
 ├── src/
 │   ├── main.ts              # Application bootstrap (mounts Phaser + UI overlay)
 │   ├── bridge/              # Typed event bus & UI state store
@@ -155,11 +172,11 @@ GraveKeeper/
 │   │   ├── scenes/          # BootScene, PreloadScene, GameplayScene
 │   │   ├── entities/        # Player, enemies, projectiles, pickups
 │   │   ├── systems/         # Combat, spawning, skill execution, collision setup
-│   │   └── core/            # Pure TypeScript rules (damage math, cooldowns, resources)
+│   │   └── core/            # Pure TypeScript rules (damage math, cooldowns, resources, wallAutoTile.ts)
 │   ├── input/               # InputManager + Desktop, Mobile dual-stick, Gamepad adapters
 │   ├── storage/             # SaveManager, schema types, migrations
 │   └── ui/                  # HUD overlay (SkillBar, ResourceBar, ActionDialog)
-├── tests/                   # Vitest unit tests for pure core logic & storage
+├── tests/                   # Vitest unit tests for pure core logic (incl. wallAutoTile.test.ts) & storage
 ├── TECHNICAL_SPEC.md        # This document
 └── vite.config.ts           # Vite & PWA configuration
 ```
@@ -179,7 +196,7 @@ GraveKeeper/
 
 The open decisions originally deferred in v0.1 have been finalized across [GAME_DESIGN_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/GAME_DESIGN_SPEC.md) and [UI_AND_CONTROLS_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/UI_AND_CONTROLS_SPEC.md):
 1. **UI Overlay Implementation:** **Preact + CSS** (~4 KB declarative components).
-2. **Visual Style & Rendering Mode:** **High-Resolution 32-bit Dark Gothic Pixel Art (`128×128 px` texels per `64×64` world square)** — rich 3/4 top-down RPG pixel detail (curved roof shingles, weathered masonry, dark-outlined organic foliage, mossy grass-to-cobblestone transitions, environmental props) with dark gothic lighting and real PNG assets in `public/assets/sprites/`.
+2. **Visual Style & Rendering Mode:** **Dark-Fantasy Victorian Gothic Hi-Bit Pixel Art (`128×128 px` texels per `64×64` world square)** — unified purpose-made pre-rendered PNG assets in `public/assets/tiles/` (including `1024×768 px` 47-tile Blob Auto-Tile wall spritesheets) and `public/assets/sprites/` (no procedural Canvas2D terrain textures in production; static tiles baked into `32×32` WebGL `RenderTexture` chunks), governed by [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md).
 3. **Mobile Orientation Policy:** **Landscape-enforced** on mobile devices (with a rotate-device pause overlay in Portrait).
 4. **Action Dialog & Targeting Behavior:** All daytime dialogs suspend world movement/input; aimed/AoE combat skills **pause** nighttime gameplay while selecting the target area (Desktop click-to-cast, Mobile tap/drag + explicit Cast button).
 5. **Save Granularity:** **Auto-save at Dawn** plus **Save on Demand** from the Pause menu in `localStorage` (active run save clears on Game Over; High Score and Settings persist independently).

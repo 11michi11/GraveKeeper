@@ -31,7 +31,7 @@ export function createInitialHudSnapshot(): HudSnapshot {
     nightsSurvived: 0,
     clockHours: DAY_START_HOUR,
     funeralsDoneToday: 0,
-    unlockedSection: 1,
+    unlockedZone: 1,
     currentAreaName: 'Chapel Courtyard',
     hp: KEEPER_BASE_STATS.baseHp,
     maxHp: KEEPER_BASE_STATS.baseHp,

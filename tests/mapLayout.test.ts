@@ -1,39 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import {
   createGraveyardMap,
+  doesTileBlockProjectiles,
   getTileAt,
   isTileWalkable,
+  ZONES,
   type GraveyardMapData,
-  type SectionId,
+  type ZoneId,
 } from '../src/data';
+
+const ORTHO_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
+const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
 
 function collectReachableWalkableTiles(
   map: GraveyardMapData,
-  unlockedSection: SectionId,
+  unlockedZone: ZoneId,
 ): Set<string> {
   const visited = new Set<string>();
   const queue: Array<[number, number]> = [[map.spawnTile.x, map.spawnTile.y]];
   visited.add(`${map.spawnTile.x},${map.spawnTile.y}`);
-
-  const dirs = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ] as const;
 
   let head = 0;
   while (head < queue.length) {
     const cur = queue[head++];
     if (!cur) break;
     const [cx, cy] = cur;
-    for (const [dx, dy] of dirs) {
+    for (const [dx, dy] of ORTHO_DIRS) {
       const nx = cx + dx;
       const ny = cy + dy;
       const key = `${nx},${ny}`;
       if (visited.has(key)) continue;
       const tile = getTileAt(map, nx, ny);
-      if (isTileWalkable(tile, unlockedSection)) {
+      if (isTileWalkable(tile, unlockedZone)) {
         visited.add(key);
         queue.push([nx, ny]);
       }
@@ -57,6 +61,13 @@ function isAdjacentToAny(
 
 describe('hand-crafted radial graveyard map (96x96)', () => {
   const map = createGraveyardMap();
+
+  it('builds a deterministic 96x96 map layout', () => {
+    expect(map.width).toBe(96);
+    expect(map.height).toBe(96);
+    expect(map.tiles).toHaveLength(96 * 96);
+    expect(createGraveyardMap()).toEqual(map);
+  });
 
   it('places a large 8x6 central Chapel building and 5 multi-square daytime stations', () => {
     expect(map.chapelBuilding).toEqual({ x: 44, y: 44, width: 8, height: 6 });
@@ -86,22 +97,23 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     const ids = new Set(map.plots.map((p) => p.plotId));
     expect(ids.size).toBe(100);
 
-    const counts = [1, 2, 3, 4, 5].map(
-      (sec) => map.plots.filter((p) => p.sectionId === sec).length,
+    const counts = ALL_ZONE_IDS.map(
+      (zoneId) => map.plots.filter((p) => p.zoneId === zoneId).length,
     );
     expect(counts).toEqual([10, 15, 20, 25, 30]);
 
     for (const plot of map.plots) {
       const tile = getTileAt(map, plot.x, plot.y);
       expect(tile?.type).toBe('PLOT');
-      expect(tile?.sectionId).toBe(plot.sectionId);
+      expect(tile?.zoneId).toBe(plot.zoneId);
+      expect(tile?.plotId).toBe(plot.plotId);
     }
   });
 
-  it('keeps Section 1 spacious enough to exceed a single 1280x720 viewport', () => {
-    const s1Alleys = map.tiles.filter((t) => t.type === 'ALLEY' && t.sectionId === 1);
-    const xs = s1Alleys.map((t) => t.x);
-    const ys = s1Alleys.map((t) => t.y);
+  it('keeps Zone 1 spacious enough to exceed a single 1280x720 viewport', () => {
+    const z1Alleys = map.tiles.filter((t) => t.type === 'ALLEY' && t.zoneId === 1);
+    const xs = z1Alleys.map((t) => t.x);
+    const ys = z1Alleys.map((t) => t.y);
     const spanX = Math.max(...xs) - Math.min(...xs) + 1;
     const spanY = Math.max(...ys) - Math.min(...ys) + 1;
 
@@ -109,31 +121,162 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     expect(spanY).toBeGreaterThan(14);
   });
 
-  it('places environmental trees and boulders only on non-walkable VOID/WALL tiles', () => {
-    expect(map.envProps.length).toBeGreaterThan(20);
-    for (const prop of map.envProps) {
-      const tile = getTileAt(map, prop.x, prop.y);
-      expect(tile?.type === 'VOID' || tile?.type === 'WALL').toBe(true);
-    }
-  });
-
-  it('gates sections 2-5 at start and reaches all 100 plots when all 5 sections unlock', () => {
+  it('enforces progressive BFS reachability for every unlockedZone 1..5', () => {
     const spawn = getTileAt(map, map.spawnTile.x, map.spawnTile.y);
     expect(isTileWalkable(spawn, 1)).toBe(true);
 
-    const reachableS1 = collectReachableWalkableTiles(map, 1);
-    for (const plot of map.plots) {
-      const adjacent = isAdjacentToAny(plot.x, plot.y, reachableS1);
-      if (plot.sectionId === 1) {
-        expect(adjacent).toBe(true);
-      } else {
-        expect(adjacent).toBe(false);
+    for (const unlockedZone of ALL_ZONE_IDS) {
+      const reachable = collectReachableWalkableTiles(map, unlockedZone);
+      let reachableUnlockedPlots = 0;
+      let reachableLockedPlots = 0;
+
+      for (const plot of map.plots) {
+        const adjacent = isAdjacentToAny(plot.x, plot.y, reachable);
+        if (plot.zoneId <= unlockedZone) {
+          expect(adjacent).toBe(true);
+          if (adjacent) reachableUnlockedPlots += 1;
+        } else {
+          expect(adjacent).toBe(false);
+          if (adjacent) reachableLockedPlots += 1;
+        }
+      }
+
+      const expectedUnlockedCount = ZONES[unlockedZone - 1]?.cumulativePlots ?? 0;
+      expect(reachableUnlockedPlots).toBe(expectedUnlockedCount);
+      expect(reachableLockedPlots).toBe(0);
+    }
+  });
+
+  it('maintains ~50% obstacle density (WALL + PLOT) in every zone interior', () => {
+    for (const zoneId of ALL_ZONE_IDS) {
+      const zoneTiles = map.tiles.filter((t) => t.zoneId === zoneId && t.type !== 'GATE');
+      expect(zoneTiles.length).toBeGreaterThan(0);
+
+      const obstacleCount = zoneTiles.filter(
+        (t) => t.type === 'WALL' || t.type === 'PLOT',
+      ).length;
+      const ratio = obstacleCount / zoneTiles.length;
+
+      expect(ratio).toBeGreaterThanOrEqual(0.42);
+      expect(ratio).toBeLessThanOrEqual(0.58);
+    }
+  });
+
+  it('applies each zone theme wall variants and 1x1 smallStructures inside every zone', () => {
+    for (const zoneId of ALL_ZONE_IDS) {
+      const zoneDef = ZONES[zoneId - 1];
+      expect(zoneDef).toBeDefined();
+      const theme = zoneDef!.theme;
+
+      const zoneWalls = map.tiles.filter((t) => t.type === 'WALL' && t.zoneId === zoneId);
+      expect(zoneWalls.length).toBeGreaterThan(0);
+
+      let primaryCount = 0;
+      let secondaryCount = 0;
+      const structureTiles = [];
+
+      for (const wall of zoneWalls) {
+        expect(
+          wall.wallVariant === theme.primaryWall || wall.wallVariant === theme.secondaryWall,
+        ).toBe(true);
+        if (wall.wallVariant === theme.primaryWall) primaryCount += 1;
+        if (wall.wallVariant === theme.secondaryWall) secondaryCount += 1;
+        if (wall.smallStructure !== undefined) {
+          expect(theme.smallStructures).toContain(wall.smallStructure);
+          structureTiles.push(wall);
+        }
+      }
+
+      expect(primaryCount).toBeGreaterThan(0);
+      expect(secondaryCount).toBeGreaterThan(0);
+      expect(structureTiles.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('includes both path and dirt alleys, walkable floorDecals, and dead-end alcoves in every zone', () => {
+    for (const tile of map.tiles) {
+      if (tile.floorDecal !== undefined) {
+        expect(tile.type).toBe('ALLEY');
+        expect(isTileWalkable(tile, 5)).toBe(true);
       }
     }
 
-    const reachableAll = collectReachableWalkableTiles(map, 5);
-    for (const plot of map.plots) {
-      expect(isAdjacentToAny(plot.x, plot.y, reachableAll)).toBe(true);
+    for (const zoneId of ALL_ZONE_IDS) {
+      const zoneAlleys = map.tiles.filter((t) => t.type === 'ALLEY' && t.zoneId === zoneId);
+      const pathAlleys = zoneAlleys.filter((t) => t.floorKind === 'path');
+      const dirtAlleys = zoneAlleys.filter((t) => t.floorKind === 'dirt');
+      const decalAlleys = zoneAlleys.filter((t) => t.floorDecal !== undefined);
+
+      expect(pathAlleys.length).toBeGreaterThan(0);
+      expect(dirtAlleys.length).toBeGreaterThan(0);
+      expect(decalAlleys.length).toBeGreaterThan(0);
+
+      let deadEndAlcoves = 0;
+      for (const alley of zoneAlleys) {
+        let walkableNeighbors = 0;
+        for (const [dx, dy] of ORTHO_DIRS) {
+          const neighbor = getTileAt(map, alley.x + dx, alley.y + dy);
+          if (isTileWalkable(neighbor, 5)) {
+            walkableNeighbors += 1;
+          }
+        }
+        if (walkableNeighbors === 1) {
+          deadEndAlcoves += 1;
+        }
+      }
+
+      expect(deadEndAlcoves).toBeGreaterThan(0);
+    }
+  });
+
+  it('evaluates projectile blocking correctly across tile types and gate states', () => {
+    const plainWall = map.tiles.find(
+      (t) => t.type === 'WALL' && t.smallStructure === undefined,
+    );
+    const structureWall = map.tiles.find(
+      (t) => t.type === 'WALL' && t.smallStructure !== undefined,
+    );
+    const chapelBuilding = getTileAt(map, map.chapelBuilding.x, map.chapelBuilding.y);
+    const stationTile = getTileAt(map, map.stations[0]!.x, map.stations[0]!.y);
+    const gateZ2 = getTileAt(map, 58, 48);
+    const alleyTile = map.tiles.find((t) => t.type === 'ALLEY' && t.zoneId === 1);
+    const chapelFloor = getTileAt(map, map.spawnTile.x, map.spawnTile.y);
+    const plotTile = getTileAt(map, map.plots[0]!.x, map.plots[0]!.y);
+
+    expect(plainWall).toBeDefined();
+    expect(structureWall).toBeDefined();
+    expect(chapelBuilding?.type).toBe('CHAPEL_BUILDING');
+    expect(stationTile?.type).toBe('STATION');
+    expect(gateZ2?.type).toBe('GATE');
+    expect(alleyTile).toBeDefined();
+    expect(chapelFloor?.type).toBe('CHAPEL_FLOOR');
+    expect(plotTile?.type).toBe('PLOT');
+
+    // Blocking tiles
+    expect(doesTileBlockProjectiles(null, 1)).toBe(true);
+    expect(doesTileBlockProjectiles(plainWall ?? null, 1)).toBe(true);
+    expect(doesTileBlockProjectiles(structureWall ?? null, 1)).toBe(true);
+    expect(doesTileBlockProjectiles(chapelBuilding, 1)).toBe(true);
+    expect(doesTileBlockProjectiles(stationTile, 1)).toBe(true);
+    expect(doesTileBlockProjectiles(gateZ2, 1)).toBe(true);
+
+    // Non-blocking tiles
+    expect(doesTileBlockProjectiles(alleyTile ?? null, 1)).toBe(false);
+    expect(doesTileBlockProjectiles(chapelFloor, 1)).toBe(false);
+    expect(doesTileBlockProjectiles(plotTile, 1)).toBe(false);
+    expect(doesTileBlockProjectiles(gateZ2, 2)).toBe(false);
+  });
+
+  it('never places envProps on walkable tiles, plots, gates, or smallStructure tiles', () => {
+    expect(map.envProps.length).toBeGreaterThan(20);
+    for (const prop of map.envProps) {
+      const tile = getTileAt(map, prop.x, prop.y);
+      expect(tile).not.toBeNull();
+      expect(tile?.type === 'VOID' || tile?.type === 'WALL').toBe(true);
+      expect(isTileWalkable(tile, 5)).toBe(false);
+      expect(tile?.type).not.toBe('PLOT');
+      expect(tile?.type).not.toBe('GATE');
+      expect(tile?.smallStructure).toBeUndefined();
     }
   });
 });

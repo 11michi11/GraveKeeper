@@ -3,11 +3,13 @@ export const HI_RES_TILE_PX = 128;
 export const MAP_WIDTH = 96;
 export const MAP_HEIGHT = 96;
 
-export type SectionId = 1 | 2 | 3 | 4 | 5;
+export type ZoneId = 1 | 2 | 3 | 4 | 5;
 
 export type Phase = 'day' | 'night' | 'targeting';
 
 export type ScreenMode = 'title' | 'playing' | 'gameover';
+
+export type FacingDirection = 'down' | 'left' | 'right' | 'up';
 
 export type TileType =
   | 'VOID'
@@ -18,6 +20,38 @@ export type TileType =
   | 'PLOT'
   | 'WALL'
   | 'GATE';
+
+export type FloorKind = 'path' | 'dirt';
+
+export type WallVariant =
+  | 'hedge'
+  | 'stone_wall'
+  | 'iron_fence'
+  | 'garden_wall'
+  | 'crypt_wall'
+  | 'ossuary_wall'
+  | 'iron_grate'
+  | 'catacomb_wall';
+
+export type SmallStructureKind =
+  | 'statue'
+  | 'obelisk'
+  | 'shrine'
+  | 'brazier'
+  | 'broken_pillar'
+  | 'skull_cairn'
+  | 'sarcophagus'
+  | 'obsidian_obelisk';
+
+export type FloorDecalKind =
+  | 'skull'
+  | 'bones'
+  | 'fern'
+  | 'weeds'
+  | 'leaves'
+  | 'crack'
+  | 'pebbles'
+  | 'moss';
 
 export type StationId =
   | 'blacksmith'
@@ -85,7 +119,7 @@ export interface InputState {
 
 export interface GraveRecord {
   plotId: string;
-  sectionId: SectionId;
+  zoneId: ZoneId;
   plotTier: PlotTier;
   consecrated: boolean;
   archetypeId: ZombieArchetypeId;
@@ -107,7 +141,7 @@ export interface RunSaveV1 {
   nightsSurvived: number;
   clockHours: number;
   funeralsDoneToday: number;
-  unlockedSection: SectionId;
+  unlockedZone: ZoneId;
   sacrificialAltarUnlocked: boolean;
   resources: {
     gold: number;

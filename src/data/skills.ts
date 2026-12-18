@@ -1,10 +1,10 @@
-import type { SectionId, SkillBranch, SkillId, SkillTargeting } from './types';
+import type { SkillBranch, SkillId, SkillTargeting, ZoneId } from './types';
 
 export interface SkillDefinition {
   id: SkillId;
   name: string;
   branch: SkillBranch;
-  unlockSection: SectionId;
+  unlockZone: ZoneId;
   targeting: SkillTargeting;
   currency: 'gold' | 'faith';
   learnCost: number;
@@ -23,7 +23,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'shovel_sweep',
     name: 'Shovel Sweep',
     branch: 'martial',
-    unlockSection: 1,
+    unlockZone: 1,
     targeting: 'instant',
     currency: 'gold',
     learnCost: 45,
@@ -40,7 +40,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'evade_roll',
     name: 'Evade Roll',
     branch: 'martial',
-    unlockSection: 2,
+    unlockZone: 2,
     targeting: 'instant',
     currency: 'gold',
     learnCost: 110,
@@ -57,7 +57,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'fan_volley',
     name: 'Fan Volley',
     branch: 'martial',
-    unlockSection: 3,
+    unlockZone: 3,
     targeting: 'instant',
     currency: 'gold',
     learnCost: 210,
@@ -74,7 +74,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'gravebreaker_shot',
     name: 'Gravebreaker Shot',
     branch: 'martial',
-    unlockSection: 4,
+    unlockZone: 4,
     targeting: 'pause_line',
     currency: 'gold',
     learnCost: 340,
@@ -91,7 +91,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'lead_tempest',
     name: 'Lead Tempest',
     branch: 'martial',
-    unlockSection: 5,
+    unlockZone: 5,
     targeting: 'pause_aoe',
     currency: 'gold',
     learnCost: 520,
@@ -102,13 +102,13 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 224,
     basePower: 220,
     durationSec: 3.0,
-    description: 'Endgame barrage: 3s hail of silvered shot in a wide zone with heavy stagger.',
+    description: 'Endgame barrage: 3s hail of silvered shot in a wide area with heavy stagger.',
   },
   sanctuary_ward: {
     id: 'sanctuary_ward',
     name: 'Sanctuary Ward',
     branch: 'spirit',
-    unlockSection: 1,
+    unlockZone: 1,
     targeting: 'instant',
     currency: 'faith',
     learnCost: 25,
@@ -125,7 +125,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'hallowed_chains',
     name: 'Hallowed Chains',
     branch: 'spirit',
-    unlockSection: 2,
+    unlockZone: 2,
     targeting: 'pause_aoe',
     currency: 'faith',
     learnCost: 55,
@@ -142,7 +142,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'consecrated_bolt',
     name: 'Consecrated Bolt',
     branch: 'spirit',
-    unlockSection: 3,
+    unlockZone: 3,
     targeting: 'pause_line',
     currency: 'faith',
     learnCost: 105,
@@ -159,7 +159,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'lantern_flare',
     name: 'Lantern Flare',
     branch: 'spirit',
-    unlockSection: 4,
+    unlockZone: 4,
     targeting: 'pause_aoe',
     currency: 'faith',
     learnCost: 175,
@@ -176,7 +176,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     id: 'divine_judgment',
     name: 'Divine Judgment',
     branch: 'spirit',
-    unlockSection: 5,
+    unlockZone: 5,
     targeting: 'pause_aoe',
     currency: 'faith',
     learnCost: 280,

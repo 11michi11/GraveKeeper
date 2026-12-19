@@ -48,7 +48,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
     }
   });
 
-  it('defines a valid visual theme for every zone with primaryWall, secondaryWall, and smallStructures', () => {
+  it('defines a unique, valid single wallVariant and non-empty smallStructures for every zone', () => {
     const validWalls = new Set([
       'hedge',
       'stone_wall',
@@ -70,14 +70,27 @@ describe('static game data invariants & hi-res asset manifest', () => {
       'obsidian_obelisk',
     ]);
 
+    const expectedZoneWalls = [
+      'hedge',
+      'garden_wall',
+      'crypt_wall',
+      'ossuary_wall',
+      'catacomb_wall',
+    ];
+    const seenWalls = new Set<string>();
+
+    expect(ZONES.map((zone) => zone.theme.wallVariant)).toEqual(expectedZoneWalls);
+
     for (const zone of ZONES) {
-      expect(validWalls.has(zone.theme.primaryWall)).toBe(true);
-      expect(validWalls.has(zone.theme.secondaryWall)).toBe(true);
+      expect(validWalls.has(zone.theme.wallVariant)).toBe(true);
+      seenWalls.add(zone.theme.wallVariant);
       expect(zone.theme.smallStructures.length).toBeGreaterThan(0);
       for (const structure of zone.theme.smallStructures) {
         expect(validStructures.has(structure)).toBe(true);
       }
     }
+
+    expect(seenWalls.size).toBe(ZONES.length);
   });
 
   it('defines day window 08:00 to 22:00 and decreasing funeral hours across tool levels', () => {

@@ -7,7 +7,7 @@ import {
   type StationPlacement,
   type ZoneId,
 } from '../../data';
-import { computeWallBlobIndex } from '../core/wallAutoTile';
+import { computeWallBlobIndex, resolveWallTextureKey } from '../core/wallAutoTile';
 
 const CHUNK_TILES = 32; // 32 * 64 = 2048px per chunk (WebGL-safe on all mobile GPUs)
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5 (2x hi-res texel density)
@@ -165,8 +165,9 @@ export class GraveyardRenderer {
                 stamp.setTexture(`struct_${tile.smallStructure}`);
                 rt.batchDraw(stamp, localX, localY);
               } else {
-                const frame = computeWallBlobIndex(this.map, x, y);
-                stamp.setTexture(`wall_${tile.wallVariant ?? 'stone_wall'}`, frame);
+                const frameIndex = computeWallBlobIndex(this.map, x, y);
+                const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
+                stamp.setTexture(wallKey, frameIndex);
                 rt.batchDraw(stamp, localX, localY);
               }
             } else {

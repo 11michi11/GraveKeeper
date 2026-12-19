@@ -4,11 +4,14 @@ import {
   type GraveyardMapData,
   type MapTile,
   type SmallStructureKind,
+  type WallVariant,
 } from '../src/data';
 import {
   computeWallBlobIndex,
   computeWallBlobMask,
   isWallConnectableTile,
+  resolveWallTextureKey,
+  shouldUseOssuarySkullVariant,
   WALL_BIT_E,
   WALL_BIT_N,
   WALL_BIT_NE,
@@ -24,6 +27,8 @@ import {
 /**
  * Builds a minimal synthetic GraveyardMapData from an ASCII grid:
  * - '#' = structural WALL (stone_wall)
+ * - 'H' = structural WALL (hedge)
+ * - 'C' = structural WALL (crypt_wall)
  * - 'G' = GATE (zone 2)
  * - 'S' = WALL with 1x1 smallStructure ('statue')
  * - 'O' = WALL with 1x1 smallStructure ('obelisk')
@@ -40,6 +45,10 @@ function makeGridMap(rows: readonly string[]): GraveyardMapData {
       const ch = row[x] ?? '.';
       if (ch === '#') {
         tiles.push({ x, y, type: 'WALL', wallVariant: 'stone_wall' });
+      } else if (ch === 'H') {
+        tiles.push({ x, y, type: 'WALL', wallVariant: 'hedge' });
+      } else if (ch === 'C') {
+        tiles.push({ x, y, type: 'WALL', wallVariant: 'crypt_wall' });
       } else if (ch === 'G') {
         tiles.push({ x, y, type: 'GATE', zoneId: 2, floorKind: 'path' });
       } else if (ch === 'S' || ch === 'O') {
@@ -80,12 +89,21 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     }
   });
 
-  it('classifies connectable wall tiles properly', () => {
+  it('classifies connectable wall tiles properly including same-variant matching', () => {
     expect(isWallConnectableTile(null)).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'ALLEY' })).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'PLOT' })).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL', wallVariant: 'hedge' })).toBe(true);
+    expect(
+      isWallConnectableTile({ x: 0, y: 0, type: 'WALL', wallVariant: 'hedge' }, 'hedge'),
+    ).toBe(true);
+    expect(
+      isWallConnectableTile({ x: 0, y: 0, type: 'WALL', wallVariant: 'hedge' }, 'stone_wall'),
+    ).toBe(false);
+    expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL' }, 'stone_wall')).toBe(true);
+    expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL' }, 'hedge')).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'GATE', zoneId: 2 })).toBe(true);
+    expect(isWallConnectableTile({ x: 0, y: 0, type: 'GATE', zoneId: 2 }, 'hedge')).toBe(true);
     expect(
       isWallConnectableTile({
         x: 0,
@@ -94,6 +112,18 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
         wallVariant: 'stone_wall',
         smallStructure: 'statue',
       }),
+    ).toBe(false);
+    expect(
+      isWallConnectableTile(
+        {
+          x: 0,
+          y: 0,
+          type: 'WALL',
+          wallVariant: 'stone_wall',
+          smallStructure: 'statue',
+        },
+        'stone_wall',
+      ),
     ).toBe(false);
   });
 
@@ -209,6 +239,63 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     expect(computeWallBlobIndex(map, 1, 1)).toBe(0);
   });
 
+  it('connects only same-variant structural walls and GATE tiles, never splicing mismatched variants', () => {
+    // Mismatched neighbors ('hedge' surrounded by 'stone_wall' and 'crypt_wall') -> mask 0
+    const mismatched = makeGridMap([
+      '.#.',
+      '#H#',
+      '.C.',
+    ]);
+    expect(computeWallBlobMask(mismatched, 1, 1)).toBe(0);
+    expect(computeWallBlobIndex(mismatched, 1, 1)).toBe(0);
+    // Adjacent stone_wall on west also does not connect east to hedge
+    expect(computeWallBlobMask(mismatched, 0, 1)).toBe(0);
+
+    // Same-variant walls ('hedge' next to 'hedge') and 'hedge' next to GATE connect seamlessly
+    const sameAndGate = makeGridMap([
+      '....',
+      'HHG#',
+      '....',
+    ]);
+    expect(computeWallBlobMask(sameAndGate, 0, 1)).toBe(WALL_BIT_E);
+    expect(computeWallBlobMask(sameAndGate, 1, 1)).toBe(WALL_BIT_W | WALL_BIT_E);
+    expect(computeWallBlobMask(sameAndGate, 3, 1)).toBe(WALL_BIT_W);
+
+    // Diagonal neighbor with a different variant is excluded from solid 2x2 fill
+    const mixedCorner = makeGridMap([
+      '....',
+      '.HH.',
+      '.H#.',
+      '....',
+    ]);
+    expect(computeWallBlobMask(mixedCorner, 1, 1)).toBe(WALL_BIT_E | WALL_BIT_S);
+    expect(computeWallBlobMask(mixedCorner, 2, 2)).toBe(0);
+  });
+
+  it('keeps Zone 1 hedges cleanly separated from the Chapel Courtyard stone_wall perimeter', () => {
+    const map = createGraveyardMap();
+    let checkedBoundaryPairs = 0;
+
+    for (let x = 37; x <= 58; x++) {
+      const northHedge = map.tiles[38 * map.width + x];
+      const southStone = map.tiles[39 * map.width + x];
+      if (
+        northHedge?.type === 'WALL' &&
+        !northHedge.smallStructure &&
+        northHedge.wallVariant === 'hedge' &&
+        southStone?.type === 'WALL' &&
+        !southStone.smallStructure &&
+        southStone.wallVariant === 'stone_wall'
+      ) {
+        checkedBoundaryPairs += 1;
+        expect(computeWallBlobMask(map, x, 38) & WALL_BIT_S).toBe(0);
+        expect(computeWallBlobMask(map, x, 39) & WALL_BIT_N).toBe(0);
+      }
+    }
+
+    expect(checkedBoundaryPairs).toBeGreaterThan(0);
+  });
+
   it('produces valid 0..46 indices for every structural wall in createGraveyardMap(), including vertical runs and 2x2 clusters', () => {
     const map = createGraveyardMap();
     let structuralWallCount = 0;
@@ -241,5 +328,65 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     expect(structuralWallCount).toBeGreaterThan(0);
     expect(verticalRunCount).toBeGreaterThan(0);
     expect(solid2x2CornerCount).toBeGreaterThan(0);
+  });
+
+  it('spaces ossuary skull bays irregularly with strictly 1 or 2 plain tiles between consecutive skulls', () => {
+    for (let y = 0; y < 96; y++) {
+      let prevSkullX = -1;
+      let sawOnePlainGap = false;
+      let sawTwoPlainGap = false;
+
+      for (let x = 0; x < 96; x++) {
+        const isSkull = shouldUseOssuarySkullVariant(x, y);
+        if (x > 0) {
+          expect(isSkull && shouldUseOssuarySkullVariant(x - 1, y)).toBe(false);
+        }
+        if (isSkull) {
+          if (prevSkullX !== -1) {
+            const plainGap = x - prevSkullX - 1;
+            expect(plainGap === 1 || plainGap === 2).toBe(true);
+            if (plainGap === 1) sawOnePlainGap = true;
+            if (plainGap === 2) sawTwoPlainGap = true;
+          }
+          prevSkullX = x;
+        }
+      }
+
+      expect(sawOnePlainGap).toBe(true);
+      expect(sawTwoPlainGap).toBe(true);
+    }
+  });
+
+  it('resolves ossuary_wall to skull and plain sheets while mapping all other wall variants directly', () => {
+    let skullCount = 0;
+    let plainCount = 0;
+
+    for (let x = 0; x < 26; x++) {
+      const expected = shouldUseOssuarySkullVariant(x, 12)
+        ? 'wall_ossuary_wall'
+        : 'wall_ossuary_wall_plain';
+      const resolved = resolveWallTextureKey('ossuary_wall', x, 12);
+      expect(resolved).toBe(expected);
+      if (resolved === 'wall_ossuary_wall') skullCount += 1;
+      if (resolved === 'wall_ossuary_wall_plain') plainCount += 1;
+    }
+
+    expect(skullCount).toBeGreaterThan(0);
+    expect(plainCount).toBeGreaterThan(0);
+
+    const directVariants: readonly WallVariant[] = [
+      'hedge',
+      'stone_wall',
+      'iron_fence',
+      'garden_wall',
+      'crypt_wall',
+      'iron_grate',
+      'catacomb_wall',
+    ];
+    for (const variant of directVariants) {
+      for (let x = 0; x < 10; x++) {
+        expect(resolveWallTextureKey(variant, x, 7)).toBe(`wall_${variant}`);
+      }
+    }
   });
 });

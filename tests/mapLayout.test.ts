@@ -162,35 +162,44 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     }
   });
 
-  it('applies each zone theme wall variants and 1x1 smallStructures inside every zone', () => {
+  it('uses one single consistent wallVariant per Zone with themed 1x1 smallStructures and stone_wall Courtyard perimeter', () => {
     for (const zoneId of ALL_ZONE_IDS) {
       const zoneDef = ZONES[zoneId - 1];
       expect(zoneDef).toBeDefined();
       const theme = zoneDef!.theme;
 
-      const zoneWalls = map.tiles.filter((t) => t.type === 'WALL' && t.zoneId === zoneId);
-      expect(zoneWalls.length).toBeGreaterThan(0);
+      const structuralZoneWalls = map.tiles.filter(
+        (t) => t.zoneId === zoneId && t.type === 'WALL' && !t.smallStructure,
+      );
+      expect(structuralZoneWalls.length).toBeGreaterThan(0);
 
-      let primaryCount = 0;
-      let secondaryCount = 0;
-      const structureTiles = [];
-
-      for (const wall of zoneWalls) {
-        expect(
-          wall.wallVariant === theme.primaryWall || wall.wallVariant === theme.secondaryWall,
-        ).toBe(true);
-        if (wall.wallVariant === theme.primaryWall) primaryCount += 1;
-        if (wall.wallVariant === theme.secondaryWall) secondaryCount += 1;
-        if (wall.smallStructure !== undefined) {
-          expect(theme.smallStructures).toContain(wall.smallStructure);
-          structureTiles.push(wall);
-        }
+      for (const wall of structuralZoneWalls) {
+        expect(wall.wallVariant).toBe(theme.wallVariant);
       }
 
-      expect(primaryCount).toBeGreaterThan(0);
-      expect(secondaryCount).toBeGreaterThan(0);
+      const structureTiles = map.tiles.filter(
+        (t) => t.zoneId === zoneId && t.type === 'WALL' && t.smallStructure !== undefined,
+      );
       expect(structureTiles.length).toBeGreaterThan(0);
+      for (const monument of structureTiles) {
+        expect(theme.smallStructures).toContain(monument.smallStructure);
+      }
     }
+
+    // Chapel Courtyard perimeter walls (x 37..58, y 39..56) must consistently be stone_wall
+    let courtyardPerimeterWallCount = 0;
+    for (let y = 39; y <= 56; y++) {
+      for (let x = 37; x <= 58; x++) {
+        const onPerimeter = x === 37 || x === 58 || y === 39 || y === 56;
+        if (!onPerimeter) continue;
+        const tile = getTileAt(map, x, y);
+        if (tile?.type === 'WALL') {
+          expect(tile.wallVariant).toBe('stone_wall');
+          courtyardPerimeterWallCount += 1;
+        }
+      }
+    }
+    expect(courtyardPerimeterWallCount).toBeGreaterThan(0);
   });
 
   it('includes both path and dirt alleys, walkable floorDecals, and dead-end alcoves in every zone', () => {

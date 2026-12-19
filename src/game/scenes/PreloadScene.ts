@@ -49,7 +49,8 @@ const SINGLE_TILE_KEYS: readonly string[] = [
 
 /**
  * 1024x768 px (8x6 grid of 128x128 px frames) 47-tile 8-neighbor Blob Auto-Tile
- * structural wall spritesheets under public/assets/tiles/ (8 WallVariant keys).
+ * structural wall spritesheets under public/assets/tiles/ (9 sheets, including
+ * paired skull-niche and plain ossuary bays).
  */
 const WALL_AUTOTILE_KEYS: readonly string[] = [
   'wall_hedge',
@@ -58,6 +59,7 @@ const WALL_AUTOTILE_KEYS: readonly string[] = [
   'wall_garden_wall',
   'wall_crypt_wall',
   'wall_ossuary_wall',
+  'wall_ossuary_wall_plain',
   'wall_iron_grate',
   'wall_catacomb_wall',
 ];

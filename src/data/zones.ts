@@ -1,8 +1,7 @@
 import type { SmallStructureKind, WallVariant, ZombieArchetypeId, ZoneId } from './types';
 
 export interface ZoneThemeConfig {
-  primaryWall: WallVariant;
-  secondaryWall: WallVariant;
+  wallVariant: WallVariant;
   smallStructures: readonly SmallStructureKind[];
 }
 
@@ -42,8 +41,7 @@ export const ZONES: readonly ZoneDefinition[] = [
       dread_brute: 0,
     },
     theme: {
-      primaryWall: 'hedge',
-      secondaryWall: 'stone_wall',
+      wallVariant: 'hedge',
       smallStructures: ['statue', 'obelisk'],
     },
   },
@@ -64,8 +62,7 @@ export const ZONES: readonly ZoneDefinition[] = [
       dread_brute: 7,
     },
     theme: {
-      primaryWall: 'garden_wall',
-      secondaryWall: 'iron_fence',
+      wallVariant: 'garden_wall',
       smallStructures: ['shrine', 'statue'],
     },
   },
@@ -86,8 +83,7 @@ export const ZONES: readonly ZoneDefinition[] = [
       dread_brute: 17,
     },
     theme: {
-      primaryWall: 'crypt_wall',
-      secondaryWall: 'stone_wall',
+      wallVariant: 'crypt_wall',
       smallStructures: ['sarcophagus', 'broken_pillar', 'brazier'],
     },
   },
@@ -108,8 +104,7 @@ export const ZONES: readonly ZoneDefinition[] = [
       dread_brute: 25,
     },
     theme: {
-      primaryWall: 'ossuary_wall',
-      secondaryWall: 'iron_grate',
+      wallVariant: 'ossuary_wall',
       smallStructures: ['skull_cairn', 'broken_pillar', 'brazier'],
     },
   },
@@ -130,8 +125,7 @@ export const ZONES: readonly ZoneDefinition[] = [
       dread_brute: 32,
     },
     theme: {
-      primaryWall: 'catacomb_wall',
-      secondaryWall: 'crypt_wall',
+      wallVariant: 'catacomb_wall',
       smallStructures: ['obsidian_obelisk', 'brazier', 'statue'],
     },
   },

@@ -86,6 +86,9 @@ const ORTHO_DIRS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
+const COURTYARD_RECT: Rect = { x0: 38, y0: 40, x1: 57, y1: 55 };
+const COURTYARD_PERIMETER_WALL: WallVariant = 'stone_wall';
+
 const DECAL_POOLS_DIRT: Record<ZoneId, readonly FloorDecalKind[]> = {
   1: ['fern', 'weeds', 'leaves', 'moss', 'pebbles', 'bones'],
   2: ['leaves', 'fern', 'weeds', 'moss', 'pebbles'],
@@ -199,7 +202,13 @@ export function createGraveyardMap(): GraveyardMapData {
     extra?: Partial<
       Pick<
         MapTile,
-        'zoneId' | 'stationId' | 'plotId' | 'floorKind' | 'wallVariant' | 'smallStructure' | 'floorDecal'
+        | 'zoneId'
+        | 'stationId'
+        | 'plotId'
+        | 'floorKind'
+        | 'wallVariant'
+        | 'smallStructure'
+        | 'floorDecal'
       >
     >,
   ): void => {
@@ -218,7 +227,13 @@ export function createGraveyardMap(): GraveyardMapData {
     extra?: Partial<
       Pick<
         MapTile,
-        'zoneId' | 'stationId' | 'plotId' | 'floorKind' | 'wallVariant' | 'smallStructure' | 'floorDecal'
+        | 'zoneId'
+        | 'stationId'
+        | 'plotId'
+        | 'floorKind'
+        | 'wallVariant'
+        | 'smallStructure'
+        | 'floorDecal'
       >
     >,
   ): void => {
@@ -229,11 +244,7 @@ export function createGraveyardMap(): GraveyardMapData {
     }
   };
 
-  const addPerimeterBorder = (
-    rect: Rect,
-    primaryWall: WallVariant,
-    secondaryWall: WallVariant,
-  ): void => {
+  const addPerimeterBorder = (rect: Rect, wallVariant: WallVariant): void => {
     for (let y = rect.y0 - 1; y <= rect.y1 + 1; y++) {
       for (let x = rect.x0 - 1; x <= rect.x1 + 1; x++) {
         const onEdge =
@@ -243,8 +254,6 @@ export function createGraveyardMap(): GraveyardMapData {
         }
         const existing = getRawTile(x, y);
         if (!existing || existing.type === 'VOID' || existing.type === 'WALL') {
-          const runBucket = Math.floor((x + y) / 4);
-          const wallVariant = runBucket % 3 === 0 ? secondaryWall : primaryWall;
           setTile(x, y, 'WALL', { wallVariant });
         }
       }
@@ -252,8 +261,14 @@ export function createGraveyardMap(): GraveyardMapData {
   };
 
   // 1. Central Chapel Courtyard (20x16: x 38..57, y 40..55)
-  addPerimeterBorder({ x0: 38, y0: 40, x1: 57, y1: 55 }, 'stone_wall', 'stone_wall');
-  fillRect(38, 40, 57, 55, 'CHAPEL_FLOOR');
+  addPerimeterBorder(COURTYARD_RECT, COURTYARD_PERIMETER_WALL);
+  fillRect(
+    COURTYARD_RECT.x0,
+    COURTYARD_RECT.y0,
+    COURTYARD_RECT.x1,
+    COURTYARD_RECT.y1,
+    'CHAPEL_FLOOR',
+  );
 
   const chapelBuilding: MultiTileFootprint = {
     x: 44,
@@ -408,16 +423,16 @@ export function createGraveyardMap(): GraveyardMapData {
     },
   ];
 
-  // First lay down outer perimeter walls for every zone using each zone's theme
+  // Lay down outer perimeter walls for every zone using each zone's single wallVariant
   for (const bp of zoneBlueprints) {
-    const theme = getZoneById(bp.id).theme;
+    const { wallVariant } = getZoneById(bp.id).theme;
     for (const rect of bp.interiorRects) {
-      addPerimeterBorder(rect, theme.primaryWall, theme.secondaryWall);
+      addPerimeterBorder(rect, wallVariant);
     }
   }
 
-  // Re-assert Courtyard stone perimeter walls so Courtyard masonry stays consistent
-  addPerimeterBorder({ x0: 38, y0: 40, x1: 57, y1: 55 }, 'stone_wall', 'stone_wall');
+  // Re-assert Courtyard stone perimeter walls so the Sanctuary border stays consistently stone_wall
+  addPerimeterBorder(COURTYARD_RECT, COURTYARD_PERIMETER_WALL);
 
   // Record gate & archway coordinates before interior generation so plots stay clear of gateways
   const gatewayTiles = new Set<string>();
@@ -477,11 +492,11 @@ export function createGraveyardMap(): GraveyardMapData {
       }
     }
 
-    // Initialize entire zone interior as WALL with zoneId
+    // Initialize entire zone interior as WALL with the zone's single wallVariant
     for (const { x, y } of interiorCoords) {
       setTile(x, y, 'WALL', {
         zoneId: bp.id,
-        wallVariant: theme.primaryWall,
+        wallVariant: theme.wallVariant,
         floorKind: 'dirt',
       });
     }
@@ -739,7 +754,7 @@ export function createGraveyardMap(): GraveyardMapData {
       });
     }
 
-    // 3e. Style interior WALL tiles with Zone theme wallVariants & 1x1 smallStructures
+    // 3e. Style interior WALL tiles with the Zone's single wallVariant & 1x1 smallStructures
     const structureKeys = new Set<string>();
     const interiorWalls: TileCoord[] = [];
     for (const c of interiorCoords) {
@@ -749,13 +764,8 @@ export function createGraveyardMap(): GraveyardMapData {
       }
     }
 
-    // Assign coherent wallVariant runs and matching underlying floorKind
+    // Assign single Zone wallVariant and matching underlying floorKind
     for (const c of interiorWalls) {
-      const blockBucket =
-        Math.floor(c.x / 3) * 7 + Math.floor(c.y / 3) * 13 + bp.id;
-      const useSecondary = Math.abs(blockBucket) % 3 === 0;
-      const wallVariant = useSecondary ? theme.secondaryWall : theme.primaryWall;
-
       let adjacentFloor: FloorKind = 'dirt';
       let touchesPath = false;
       let touchesDirt = false;
@@ -775,7 +785,7 @@ export function createGraveyardMap(): GraveyardMapData {
 
       setTile(c.x, c.y, 'WALL', {
         zoneId: bp.id,
-        wallVariant,
+        wallVariant: theme.wallVariant,
         floorKind: adjacentFloor,
       });
     }

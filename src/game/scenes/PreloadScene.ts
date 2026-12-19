@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import type { GameBridge } from '../../bridge';
 import { HI_RES_TILE_PX, type FacingDirection } from '../../data';
+import { resolveAssetUrl } from '../assetUrl';
 
 /**
  * Single-frame 128x128 px tile PNGs under public/assets/tiles/ (29 total).
- * Every key maps 1:1 to /assets/tiles/<key>.png (ART_DIRECTION_SPEC.md Section 6.2).
+ * Every key resolves via resolveAssetUrl('assets/tiles/<key>.png') (ART_DIRECTION_SPEC.md Section 6.2).
  */
 const SINGLE_TILE_KEYS: readonly string[] = [
   // Ground Tiles (7)
@@ -50,7 +51,7 @@ const SINGLE_TILE_KEYS: readonly string[] = [
 /**
  * 1024x768 px (8x6 grid of 128x128 px frames) 47-tile 8-neighbor Blob Auto-Tile
  * structural wall spritesheets under public/assets/tiles/ (9 sheets, including
- * paired skull-niche and plain ossuary bays).
+ * paired skull-niche and plain ossuary bays), resolved via resolveAssetUrl.
  */
 const WALL_AUTOTILE_KEYS: readonly string[] = [
   'wall_hedge',
@@ -65,20 +66,21 @@ const WALL_AUTOTILE_KEYS: readonly string[] = [
 ];
 
 /**
- * Static landmarks, daytime stations, environmental props, and defenses under public/assets/sprites/ (11 total).
+ * Static landmarks, daytime stations, environmental props, and defenses under
+ * public/assets/sprites/ (11 total), resolved against Vite's configured base path via resolveAssetUrl.
  */
 const SPRITE_MANIFEST: ReadonlyArray<readonly [key: string, url: string]> = [
-  ['chapel_building', '/assets/sprites/chapel_building.png'],
-  ['station_blacksmith', '/assets/sprites/station_blacksmith.png'],
-  ['station_weapons_master', '/assets/sprites/station_weapons_master.png'],
-  ['station_chapel_altar', '/assets/sprites/station_chapel_altar.png'],
-  ['station_sacrificial_altar', '/assets/sprites/station_sacrificial_altar.png'],
-  ['station_chapel_bell', '/assets/sprites/station_chapel_bell.png'],
-  ['prop_oak_tree', '/assets/sprites/prop_oak_tree.png'],
-  ['prop_cypress_tree', '/assets/sprites/prop_cypress_tree.png'],
-  ['prop_boulder', '/assets/sprites/prop_boulder.png'],
-  ['defense_lantern', '/assets/sprites/defense_lantern.png'],
-  ['defense_spikes', '/assets/sprites/defense_spikes.png'],
+  ['chapel_building', 'assets/sprites/chapel_building.png'],
+  ['station_blacksmith', 'assets/sprites/station_blacksmith.png'],
+  ['station_weapons_master', 'assets/sprites/station_weapons_master.png'],
+  ['station_chapel_altar', 'assets/sprites/station_chapel_altar.png'],
+  ['station_sacrificial_altar', 'assets/sprites/station_sacrificial_altar.png'],
+  ['station_chapel_bell', 'assets/sprites/station_chapel_bell.png'],
+  ['prop_oak_tree', 'assets/sprites/prop_oak_tree.png'],
+  ['prop_cypress_tree', 'assets/sprites/prop_cypress_tree.png'],
+  ['prop_boulder', 'assets/sprites/prop_boulder.png'],
+  ['defense_lantern', 'assets/sprites/defense_lantern.png'],
+  ['defense_spikes', 'assets/sprites/defense_spikes.png'],
 ];
 
 interface CharacterSheetSpec {
@@ -91,13 +93,14 @@ interface CharacterSheetSpec {
 }
 
 /**
- * 4x4 animated character & enemy spritesheets (512x640 -> 128x160 per cell).
+ * 4x4 animated character & enemy spritesheets (512x640 -> 128x160 per cell),
+ * resolved against Vite's configured base path via resolveAssetUrl.
  * Row order: 0 = down, 1 = left, 2 = right, 3 = up.
  */
 const CHARACTER_SHEET_MANIFEST: readonly CharacterSheetSpec[] = [
   {
     textureKey: 'keeper_sheet',
-    url: '/assets/sprites/keeper_spritesheet.png',
+    url: 'assets/sprites/keeper_spritesheet.png',
     animPrefix: 'keeper',
     frameWidth: 128,
     frameHeight: 160,
@@ -105,7 +108,7 @@ const CHARACTER_SHEET_MANIFEST: readonly CharacterSheetSpec[] = [
   },
   {
     textureKey: 'zombie_shambler_sheet',
-    url: '/assets/sprites/zombie_shambler_spritesheet.png',
+    url: 'assets/sprites/zombie_shambler_spritesheet.png',
     animPrefix: 'zombie_shambler',
     frameWidth: 128,
     frameHeight: 160,
@@ -133,22 +136,22 @@ export class PreloadScene extends Phaser.Scene {
     });
 
     for (const key of SINGLE_TILE_KEYS) {
-      this.load.image(key, `/assets/tiles/${key}.png`);
+      this.load.image(key, resolveAssetUrl(`assets/tiles/${key}.png`));
     }
 
     for (const key of WALL_AUTOTILE_KEYS) {
-      this.load.spritesheet(key, `/assets/tiles/${key}.png`, {
+      this.load.spritesheet(key, resolveAssetUrl(`assets/tiles/${key}.png`), {
         frameWidth: HI_RES_TILE_PX,
         frameHeight: HI_RES_TILE_PX,
       });
     }
 
     for (const [key, url] of SPRITE_MANIFEST) {
-      this.load.image(key, url);
+      this.load.image(key, resolveAssetUrl(url));
     }
 
     for (const sheet of CHARACTER_SHEET_MANIFEST) {
-      this.load.spritesheet(sheet.textureKey, sheet.url, {
+      this.load.spritesheet(sheet.textureKey, resolveAssetUrl(sheet.url), {
         frameWidth: sheet.frameWidth,
         frameHeight: sheet.frameHeight,
       });

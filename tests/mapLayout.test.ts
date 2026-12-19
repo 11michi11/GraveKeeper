@@ -70,7 +70,8 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
   });
 
   it('places a large 8x6 central Chapel building and 5 multi-square daytime stations', () => {
-    expect(map.chapelBuilding).toEqual({ x: 44, y: 44, width: 8, height: 6 });
+    expect(map.chapelBuilding).toEqual({ x: 44, y: 42, width: 8, height: 6 });
+    expect(map.spawnTile).toEqual({ x: 48, y: 51 });
 
     for (let dy = 0; dy < map.chapelBuilding.height; dy++) {
       for (let dx = 0; dx < map.chapelBuilding.width; dx++) {
@@ -80,6 +81,11 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     }
 
     expect(map.stations).toHaveLength(5);
+    const chapelAltar = map.stations.find((s) => s.id === 'chapel_altar');
+    expect(chapelAltar).toMatchObject({ x: 43, y: 52, width: 2, height: 2 });
+    // Chapel doors are along y=47 (chapelBuilding.y + chapelBuilding.height - 1); at least 4 clear rows before altar
+    expect(chapelAltar!.y - (map.chapelBuilding.y + map.chapelBuilding.height)).toBeGreaterThanOrEqual(4);
+
     for (const st of map.stations) {
       expect(st.width * st.height).toBeGreaterThanOrEqual(4);
       for (let dy = 0; dy < st.height; dy++) {
@@ -89,6 +95,11 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
           expect(tile?.stationId).toBe(st.id);
         }
       }
+    }
+
+    expect(map.courtyardLanterns).toHaveLength(6);
+    for (const lantern of map.courtyardLanterns) {
+      expect(getTileAt(map, lantern.x, lantern.y)?.type).toBe('CHAPEL_FLOOR');
     }
   });
 

@@ -4,7 +4,8 @@ import { HI_RES_TILE_PX, type FacingDirection } from '../../data';
 import { resolveAssetUrl } from '../assetUrl';
 
 /**
- * Single-frame 128x128 px tile PNGs under public/assets/tiles/ (29 total).
+ * Single-frame tile, courtyard ornament/cosmetic, 1x1 monument, walkable decal,
+ * multi-tile locked gate, and plot/grave PNGs under public/assets/tiles/ (34 total).
  * Every key resolves via resolveAssetUrl('assets/tiles/<key>.png') (ART_DIRECTION_SPEC.md Section 6.2).
  */
 const SINGLE_TILE_KEYS: readonly string[] = [
@@ -16,6 +17,11 @@ const SINGLE_TILE_KEYS: readonly string[] = [
   'tile_dirt_0',
   'tile_dirt_1',
   'tile_chapel_floor',
+
+  // Chapel Courtyard Ornaments & Cosmetics (3)
+  'chapel_medallion',
+  'decal_courtyard_drain',
+  'decal_courtyard_leaves',
 
   // 1x1 Small Structures (8)
   'struct_statue',
@@ -37,8 +43,10 @@ const SINGLE_TILE_KEYS: readonly string[] = [
   'decal_pebbles',
   'decal_moss',
 
-  // Locked Zone Gate (1)
-  'tile_gate_locked',
+  // Multi-Tile Orientation-Aware Locked Gates (3)
+  'gate_locked_h2',
+  'gate_locked_h3',
+  'gate_locked_v3',
 
   // Plots & Grave Tiers (5)
   'tile_plot_empty',
@@ -49,11 +57,14 @@ const SINGLE_TILE_KEYS: readonly string[] = [
 ];
 
 /**
- * 1024x768 px (8x6 grid of 128x128 px frames) 47-tile 8-neighbor Blob Auto-Tile
- * structural wall spritesheets under public/assets/tiles/ (9 sheets, including
- * paired skull-niche and plain ossuary bays), resolved via resolveAssetUrl.
+ * 128x128 px per-frame tile spritesheets under public/assets/tiles/ (13 total):
+ * - 9x 47-tile 8-neighbor Blob Auto-Tile structural wall sheets (1024x768 px, 8x6 grid)
+ * - 1x 16-frame cardinal Chapel Courtyard sandstone walkway sheet (512x512 px, 4x4 grid)
+ * - 1x 47-tile 8-neighbor organic cobblestone path-to-dirt transition sheet (1024x768 px, 8x6 grid)
+ * - 2x 4-frame cardinal Courtyard <-> Zone gateway threshold & edge curb sheets (512x128 px, 4x1 strip)
  */
-const WALL_AUTOTILE_KEYS: readonly string[] = [
+const TILE_SPRITESHEET_KEYS: readonly string[] = [
+  // 47-Tile Wall Auto-Tile Sheets (9)
   'wall_hedge',
   'wall_stone_wall',
   'wall_iron_fence',
@@ -63,6 +74,16 @@ const WALL_AUTOTILE_KEYS: readonly string[] = [
   'wall_ossuary_wall_plain',
   'wall_iron_grate',
   'wall_catacomb_wall',
+
+  // 16-Frame Courtyard Walkway Sheet (1)
+  'tile_chapel_walkway',
+
+  // 47-Frame Organic Path-to-Dirt Transition Sheet (1)
+  'tile_path_blob',
+
+  // 4-Frame Courtyard <-> Zone Gateway Threshold & Edge Curb Sheets (2)
+  'tile_courtyard_threshold',
+  'tile_courtyard_edge',
 ];
 
 /**
@@ -139,7 +160,7 @@ export class PreloadScene extends Phaser.Scene {
       this.load.image(key, resolveAssetUrl(`assets/tiles/${key}.png`));
     }
 
-    for (const key of WALL_AUTOTILE_KEYS) {
+    for (const key of TILE_SPRITESHEET_KEYS) {
       this.load.spritesheet(key, resolveAssetUrl(`assets/tiles/${key}.png`), {
         frameWidth: HI_RES_TILE_PX,
         frameHeight: HI_RES_TILE_PX,

@@ -38,12 +38,16 @@ describe('tile-grid movement and projectile collision', () => {
   });
 
   it('slides cleanly along walls when moving diagonally', () => {
-    const x = 47 * TILE_SIZE + TILE_SIZE / 2;
-    const y = 52 * TILE_SIZE + 20;
+    const altar = map.stations.find((s) => s.id === 'chapel_altar');
+    expect(altar).toBeDefined();
+
+    const bottomEdgeY = (altar!.y + altar!.height) * TILE_SIZE;
+    const x = altar!.x * TILE_SIZE + TILE_SIZE / 2;
+    const y = bottomEdgeY + 20;
     const moved = moveWithTileCollision(map, x, y, 24, -40, 18, 16, 1);
 
     expect(moved.x).toBeGreaterThan(x);
-    expect(moved.y).toBeGreaterThanOrEqual(52 * TILE_SIZE + 16);
+    expect(moved.y).toBeGreaterThanOrEqual(bottomEdgeY + 16);
   });
 
   it('blocks projectiles on tall obstacles and locked gates while allowing passage over alleys, courtyard floor, plots, and unlocked gates', () => {

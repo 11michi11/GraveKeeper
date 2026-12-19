@@ -30,6 +30,7 @@ export function createInitialHudSnapshot(): HudSnapshot {
     dayNumber: 1,
     nightsSurvived: 0,
     clockHours: DAY_START_HOUR,
+    isDusk: false,
     funeralsDoneToday: 0,
     unlockedZone: 1,
     currentAreaName: 'Chapel Courtyard',
@@ -106,11 +107,11 @@ export class GameBridge {
 
   dispatchIntent(intent: GameIntent): void {
     if (intent.type === 'OPEN_DIALOG') {
-      this.setDialog(intent.dialog);
+      this.openDialog(intent.dialog);
       return;
     }
     if (intent.type === 'CLOSE_DIALOG') {
-      this.setDialog(null);
+      this.closeDialog();
       return;
     }
     if (intent.type === 'UPDATE_SETTINGS') {
@@ -144,6 +145,14 @@ export class GameBridge {
 
   setDialog(activeDialog: ActiveDialog): void {
     this.patchState({ activeDialog });
+  }
+
+  openDialog(dialog: Exclude<ActiveDialog, null>): void {
+    this.setDialog(dialog);
+  }
+
+  closeDialog(): void {
+    this.setDialog(null);
   }
 
   setRecords(bestNightsSurvived: number, hasSavedRun: boolean): void {
@@ -191,4 +200,8 @@ export class GameBridge {
       listener(this.state);
     }
   }
+}
+
+export function createGameBridge(): GameBridge {
+  return new GameBridge();
 }

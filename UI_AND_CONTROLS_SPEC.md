@@ -45,7 +45,7 @@
 - **UI Overlay Root (`z-index: 10`):** `pointer-events: none` by default; only interactive HUD elements and open dialogs enable `pointer-events: auto`.
 - **HUD Elements:**
   - **Top-Left:** Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`) and current area/Zone badge.
-  - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; hidden at night), and **Pause / Save (`=`)** button.
+  - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; visually highlights/pulses once Dusk is reached and no further funerals fit before `22:00`; hidden at night), and **Pause / Save (`=`)** button.
   - **Bottom-Center Vitals & Action Bar Stack:**
     - **HP & Mana Bar Row (directly above the action bar):** Centered horizontally and **matched to the exact total width of the entire bottom action bar** (`[HP Pot] [S1–S4] [MP Pot]`) — never stretched across the full screen. **HP Bar on the left**, **Mana Bar on the right** (equal 50/50 split with a small center gap), standard left-to-right fill with crisp centered numeric labels (`HP 100/100`, `MP 60/60`). Sized prominently for combat readability (**`26 px` baseline**, scaling smoothly with desktop `--u` up to ~`35 px` at 1080p and ~`44 px` at 1440p; compact **`19 px`** tall on mobile landscape so they don't crowd the vertical playfield).
     - **4 customizable Skill Slots (`S1–S4`)** displaying icon, cooldown radial/fill overlay, Mana cost badge (dimmed if insufficient Mana), and keyboard hotkey label (`1–4`, shown on desktop only).
@@ -85,27 +85,33 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 
 ## 4. Unified Daytime Square Interaction & Action Picker
 
-The entire graveyard map is partitioned into discrete **square tiles (64×64 px)**. During the **Day Phase**, clicking (desktop) or tapping (mobile) any valid square opens a contextual **Tile Action Picker Dialog**.
+The entire graveyard map is partitioned into discrete **square tiles (64×64 px)**. During the **Day Phase**, interacting with a plot, occupied grave, alley, station, or locked gate requires the Gravekeeper to be within **`2.5` tiles** (measured from the Gravekeeper's position to the closest edge/square of the target tile or multi-square station footprint):
+- **Out-of-Range Click/Tap (`> 2.5` tiles):** Displays a non-blocking **`"Move closer to interact"`** toast instead of opening a dialog.
+- **In-Range Empty Grave Plot (`<= 2.5` tiles):** Opens the **Funeral Dialog directly (1-step)** rather than an intermediate 1-button picker.
+- **Other In-Range Interactive Squares (`<= 2.5` tiles):** Opens the contextual **Tile Action Picker Dialog** (or the dedicated station dialog for multi-square Chapel Courtyard stations).
 
 ### 4.1 Visual Selection Feedback (Day Phase)
-- **Desktop:** Hovering over tiles renders a crisp pixel selection border (highlighting the full multi-square footprint when hovering a **Chapel Courtyard Station**, or a single `64×64` square for plots and alley tiles):
-  - **Soft Gold/White outline:** Interactive square or multi-square station (plot, station, valid alley placement tile).
-  - **Muted / No highlight:** Non-interactive obstacle (walls, fences, Chapel structure body, locked zone).
-- **Mobile:** Tapping a square briefly highlights that square (or full station footprint) and anchors/opens the **Tile Action Picker Dialog** (showing the selected tile's or station's name/type so the player always knows exactly what they tapped).
+- **Desktop:** Hovering over tiles renders a crisp pixel selection border (highlighting the full multi-square footprint when hovering a **Chapel Courtyard Station**, or a single `64×64` square for plots, alleys, and gates) that visually differentiates in-range vs. out-of-range targets:
+  - **Soft Gold/White outline (In Range, `<= 2.5` tiles):** Interactive square or multi-square station within reach (empty plot, occupied grave, station, valid alley placement tile, locked gate).
+  - **Dimmed / Muted outline (Out of Range, `> 2.5` tiles):** Interactive target beyond `2.5` tiles; clicking it displays the non-blocking `"Move closer to interact"` toast.
+  - **No highlight:** Non-interactive obstacle (walls, fences, Chapel structure body).
+- **Mobile:** Tapping an in-range square briefly highlights that square (or full station footprint) and opens the direct **Funeral Dialog** (for empty plots), dedicated station dialog, or contextual **Tile Action Picker Dialog** (showing the selected tile's or station's name/type so the player always knows exactly what they tapped). Tapping an out-of-range interactive target shows the `"Move closer to interact"` toast.
 
 ### 4.2 Contextual Tile Action Matrix
 
-| Square Type | Available Actions in Tile Action Picker |
+| Square Type | Available Actions (Within `2.5` Tiles) |
 | :--- | :--- |
-| **Empty Grave Plot** *(Unlocked Zone)* | **Perform Funeral** → opens Funeral options (choose Plot Tier: Standard / Stone / Reinforced Crypt; toggle **Consecrate with Relic** if player has ≥ 1 Relic; displays Gold/Faith reward & time cost). Disabled if insufficient daylight remains before `22:00`. |
-| **Occupied Grave (Unconsecrated)** | Shows grave status (Plot Tier, spawned archetype). Actions: **Consecrate with Faith** (shows cost), **Consecrate with Relic** (if ≥ 1 Relic). |
+| **Empty Grave Plot** *(Unlocked Zone)* | **1-Step Direct Funeral Dialog** — opens the Funeral Dialog immediately (no intermediate 1-button picker): select Plot Tier (`1–3`: Standard `0 Gold`, Stone `25 Gold`, Reinforced Crypt `60 Gold` — upgraded tiers must be paid **upfront** with `gold >= tier.goldCost` before burial rewards are credited), toggle **Consecrate with Relic** (if player has `≥ 1` Relic), and preview clock advance (`08:00 → 12:00`) plus Gold/Faith payout. Disabled if insufficient daylight remains (`clockHours + duration > 22`). |
+| **Occupied Grave (Unconsecrated)** | Shows grave status (Plot Tier, spawned archetype). Actions: **Consecrate with Faith** (shows cost), **Consecrate with Relic** (if `≥ 1` Relic). |
 | **Occupied Grave (Consecrated)** | Shows status (*"Consecrated — Peaceful"*). No combat threat. |
 | **Walkable Alley / Path Square** *(Empty)* | **Place Iron Spikes** (shows count in inventory; disabled with *"Buy at Blacksmith"* hint if `0`), **Place Lantern Post** (shows count in inventory). |
 | **Walkable Alley / Path Square** *(Has Defense)* | Inspect defense (*Iron Spikes* / *Lantern Post*) and remaining durability (defenses are **not pickable/relocatable** once placed; square frees automatically when durability expires). |
-| **Chapel Courtyard Station** *(Multi-Square `2×2` or `3×2`)* | Clicking/tapping **any square** of the station opens its dedicated dialog (**Blacksmith**, **Weapons Master**, **Chapel Altar**, **Sacrificial Altar**, or **Chapel Bell**). |
+| **Chapel Courtyard Station** *(Multi-Square `2×2` or `3×2`)* | Clicking/tapping **any square** of the station within `2.5` tiles of its footprint opens its dedicated dialog (**Blacksmith**, **Weapons Master**, **Chapel Altar**, **Sacrificial Altar**, or **Chapel Bell**). |
 | **Locked Zone Gate / Plot** | Shows requirement tooltip (*"Fill all plots in Zone N to unlock"*). |
 
-> **Design Note:** Using the square Action Picker for both **funerals/consecration** and **free defense placement** eliminates separate "build modes", keeps controls identical across desktop and mobile, and ensures traps/lanterns snap cleanly inside alley chokepoints.
+- **Dusk Signposting (`clockHours + duration > 22`):** Once remaining daylight is less than the current funeral duration, no further funerals can be started that day, a subtle **Dusk toast** notifies the player (*"Dusk reached — ring the Chapel Bell or press Begin Night when ready"*), and the HUD **Begin Night** button visually highlights/pulses.
+
+> **Design Note:** Using direct 1-step burial on empty plots alongside the contextual square Action Picker for consecration and free defense placement eliminates separate "build modes", keeps controls identical across desktop and mobile, and ensures traps/lanterns snap cleanly inside alley chokepoints.
 
 ---
 
@@ -146,9 +152,9 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen (
    - **Continue Run** *(shown only when a valid saved run exists in `localStorage`)*
    - **Best Record:** Displays personal High Score (`Nights Survived`).
    - **Settings** (Master/SFX/Music volume, Screen Shake toggle).
-2. **Tile Action Picker & Funeral Dialog:**
-   - Compact contextual sheet for the tapped/clicked square (see Section 4.2).
-   - Funeral view clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), **Plot Tier Cost & Zombie Weakening Bonus**, **Optional Relic Consecration**, and **Gold / Faith Earned**.
+2. **Tile Action Picker & 1-Step Direct Funeral Dialog:**
+   - Clicking/tapping an in-range (`<= 2.5` tiles) **Empty Grave Plot** opens the **Funeral Dialog directly (1-step)**; other interactive squares open the compact contextual Tile Action Picker (see Section 4.2).
+   - Funeral Dialog clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), **Plot Tier (`1–3`) Upfront Gold Cost (`0 / 25 / 60 Gold`, requiring `gold >= tier.goldCost` upfront before burial rewards are credited) & Zombie Weakening Bonus**, **Optional Relic Consecration toggle**, and **Gold / Faith Earned**.
 3. **Blacksmith Dialog (Gold):**
    - Tabs/sections: **Firearms** (buy, upgrade, equip Revolver / Blunderbuss / Crossbow + equip any rare zombie-dropped weapon/tool variants), **Funeral Tools** (upgrade funeral speed), **Supplies & Defenses** (HP Potions, Mana Potions, Iron Spikes, Lantern Posts).
 4. **Weapons Master Dialog (Gold):**
@@ -187,7 +193,7 @@ To keep UI responsive without coupling Preact renders to the 60 FPS Phaser loop:
 - **Phaser → Preact (Read-Only Snapshots):**
   - `hudSnapshot`: HP/MaxHP, Mana/MaxMana, Gold, Faith, Relics, Potions (`hp`, `mp`), Phase (`day` | `night` | `targeting`), Clock (`08:00–22:00`), Day/Night number, Zombies Remaining, `canStartNight` flag, 4-slot skill states (id, icon, cooldown progress, Mana cost, ready flag).
   - `activeDialog`: `null` or typed payload (`tilePicker`, `blacksmith`, `weaponsMaster`, `chapelAltar`, `sacrificialAltar`, `pause`, `gameOver`, `rotateWarning`).
-  - `toastEvents`: Short non-blocking notifications (e.g., *"Zone 2 Unlocked!"*, *"Rare Drop: Blessed Spade!"*, *"Game Saved"*).
+  - `toastEvents`: Short non-blocking notifications (e.g., *"Move closer to interact"*, *"Dusk reached — ring the Chapel Bell or press Begin Night when ready"*, *"Zone 2 Unlocked!"*, *"Rare Drop: Blessed Spade!"*, *"Game Saved"*).
 - **Preact → Phaser (Command Intents):**
   - `USE_SKILL(slotIndex)`, `CONFIRM_SKILL_TARGET`, `CANCEL_SKILL_TARGET`
   - `USE_POTION(type)`

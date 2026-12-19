@@ -3,14 +3,36 @@ import {
   HI_RES_TILE_PX,
   TILE_SIZE,
   type GraveyardMapData,
-  type MapTile,
+  type PlotTier,
   type StationPlacement,
   type ZoneId,
 } from '../../data';
+import { extractGateSpans, type GateSpan } from '../core/gateLayout';
+import {
+  COURTYARD_MEDALLION,
+  computePathBlobIndex,
+  getCourtyardCosmetic,
+  getCourtyardEdgeDirections,
+  getCourtyardThresholdDirection,
+  getCourtyardWalkwayMask,
+  resolveWallSplitUnderlay,
+  type WallUnderlayKind,
+} from '../core/groundTransitions';
 import { computeWallBlobIndex, resolveWallTextureKey } from '../core/wallAutoTile';
 
 const CHUNK_TILES = 32; // 32 * 64 = 2048px per chunk (WebGL-safe on all mobile GPUs)
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5 (2x hi-res texel density)
+const HALF_TILE_SIZE = TILE_SIZE / 2; // 32 world units per sub-quadrant
+
+const UNDERLAY_BASE_TEXTURE_KEYS: readonly string[] = [
+  'tile_chapel_floor',
+  'tile_path_0',
+  'tile_path_1',
+  'tile_dirt_0',
+  'tile_dirt_1',
+  'tile_turf_0',
+  'tile_turf_1',
+];
 
 function hash2D(x: number, y: number): number {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -18,10 +40,36 @@ function hash2D(x: number, y: number): number {
   return (n ^ (n >> 16)) >>> 0;
 }
 
+function resolveUnderlayTextureKey(kind: WallUnderlayKind, variant: number): string {
+  switch (kind) {
+    case 'chapel':
+      return 'tile_chapel_floor';
+    case 'path':
+      return `tile_path_${variant}`;
+    case 'dirt':
+      return `tile_dirt_${variant}`;
+    case 'turf':
+      return `tile_turf_${variant}`;
+  }
+}
+
+function resolveGraveTextureKey(plotTier: PlotTier, consecrated: boolean): string {
+  if (consecrated) {
+    return 'tile_grave_consecrated';
+  }
+  if (plotTier === 3) {
+    return 'tile_grave_t3';
+  }
+  if (plotTier === 2) {
+    return 'tile_grave_t2';
+  }
+  return 'tile_grave_t1';
+}
+
 export class GraveyardRenderer {
   private readonly scene: Phaser.Scene;
   private readonly map: GraveyardMapData;
-  private readonly gateSprites = new Map<string, Phaser.GameObjects.Image>();
+  private readonly gateSpans: ReadonlyArray<{ span: GateSpan; sprite: Phaser.GameObjects.Image }>;
   private readonly plotSprites = new Map<string, Phaser.GameObjects.Image>();
   private readonly lanternGlows: Phaser.GameObjects.Arc[] = [];
   private readonly highlightGraphics: Phaser.GameObjects.Graphics;
@@ -30,9 +78,11 @@ export class GraveyardRenderer {
     this.scene = scene;
     this.map = map;
 
+    this.registerFloorQuadrantFrames();
     this.buildStaticTerrainChunks();
+    this.buildCourtyardMedallion();
     this.buildLandmarksAndStations();
-    this.buildDynamicGatesAndPlots(unlockedZone);
+    this.gateSpans = this.buildDynamicGatesAndPlots(unlockedZone);
     this.buildCourtyardLanterns();
     this.buildEnvironmentalProps();
 
@@ -48,14 +98,22 @@ export class GraveyardRenderer {
   }
 
   updateUnlockedZone(unlockedZone: ZoneId): void {
-    for (const tile of this.map.tiles) {
-      if (tile.type !== 'GATE' || tile.zoneId === undefined) {
-        continue;
-      }
-      const sprite = this.gateSprites.get(`${tile.x},${tile.y}`);
-      if (sprite) {
-        sprite.setVisible(tile.zoneId > unlockedZone);
-      }
+    for (const { span, sprite } of this.gateSpans) {
+      sprite.setVisible(span.zoneId > unlockedZone);
+    }
+  }
+
+  updatePlotVisual(plotId: string, plotTier: PlotTier, consecrated: boolean): void {
+    const sprite = this.plotSprites.get(plotId);
+    if (!sprite) {
+      return;
+    }
+    sprite.setTexture(resolveGraveTextureKey(plotTier, consecrated));
+  }
+
+  resetAllPlots(): void {
+    for (const sprite of this.plotSprites.values()) {
+      sprite.setTexture('tile_plot_empty');
     }
   }
 
@@ -97,21 +155,32 @@ export class GraveyardRenderer {
     return null;
   }
 
-  private resolveWallUndergroundKey(tile: MapTile, variant: number): string {
-    if (tile.floorKind === 'path') {
-      return `tile_path_${variant}`;
+  private registerFloorQuadrantFrames(): void {
+    const half = HI_RES_TILE_PX / 2; // 64
+    for (const key of UNDERLAY_BASE_TEXTURE_KEYS) {
+      const tex = this.scene.textures.get(key);
+      // Register full 128x128 frame FIRST so Phaser's tex.firstFrame never collapses to a 64x64 quadrant.
+      if (!tex.has('full')) {
+        tex.add('full', 0, 0, 0, HI_RES_TILE_PX, HI_RES_TILE_PX);
+        tex.add('qTL', 0, 0, 0, half, half);
+        tex.add('qTR', 0, half, 0, half, half);
+        tex.add('qBL', 0, 0, half, half, half);
+        tex.add('qBR', 0, half, half, half, half);
+      }
     }
-    if (tile.floorKind === 'dirt' || tile.zoneId !== undefined) {
-      return `tile_dirt_${variant}`;
-    }
-    return `tile_turf_${variant}`;
   }
 
   private buildStaticTerrainChunks(): void {
     const chunksX = Math.ceil(this.map.width / CHUNK_TILES);
     const chunksY = Math.ceil(this.map.height / CHUNK_TILES);
 
-    const stamp = this.scene.make.image({ x: 0, y: 0, key: 'tile_turf_0', add: false });
+    const stamp = this.scene.make.image({
+      x: 0,
+      y: 0,
+      key: 'tile_turf_0',
+      frame: '__BASE',
+      add: false,
+    });
     stamp.setOrigin(0, 0);
     stamp.setScale(TILE_TEX_SCALE);
 
@@ -146,36 +215,86 @@ export class GraveyardRenderer {
             const variant = hash2D(x, y) & 1;
 
             if (tile.type === 'VOID') {
-              stamp.setTexture(`tile_turf_${variant}`);
+              stamp.setTexture(`tile_turf_${variant}`, '__BASE');
               rt.batchDraw(stamp, localX, localY);
             } else if (
               tile.type === 'CHAPEL_FLOOR' ||
               tile.type === 'CHAPEL_BUILDING' ||
               tile.type === 'STATION'
             ) {
-              stamp.setTexture('tile_chapel_floor');
+              stamp.setTexture('tile_chapel_floor', '__BASE');
               rt.batchDraw(stamp, localX, localY);
+
+              if (tile.type === 'CHAPEL_FLOOR') {
+                const walkwayMask = getCourtyardWalkwayMask(x, y);
+                if (walkwayMask !== null) {
+                  stamp.setTexture('tile_chapel_walkway', walkwayMask);
+                  rt.batchDraw(stamp, localX, localY);
+                } else {
+                  const cosmetic = getCourtyardCosmetic(x, y);
+                  if (cosmetic === 'drain') {
+                    stamp.setTexture('decal_courtyard_drain');
+                    rt.batchDraw(stamp, localX, localY);
+                  } else if (cosmetic === 'leaves') {
+                    stamp.setTexture('decal_courtyard_leaves');
+                    rt.batchDraw(stamp, localX, localY);
+                  }
+                }
+
+                for (const edgeDir of getCourtyardEdgeDirections(this.map, x, y)) {
+                  stamp.setTexture('tile_courtyard_edge', edgeDir);
+                  rt.batchDraw(stamp, localX, localY);
+                }
+              }
             } else if (tile.type === 'WALL') {
-              // Always stamp grounded terrain underneath walls & 1x1 monuments (no frame arg resets to __BASE)
-              const groundKey = this.resolveWallUndergroundKey(tile, variant);
-              stamp.setTexture(groundKey);
-              rt.batchDraw(stamp, localX, localY);
+              // Split neighbor-floor underlay beneath transparent walls & 1x1 monuments
+              const underlay = resolveWallSplitUnderlay(this.map, x, y);
+              if (
+                underlay.topLeft === underlay.topRight &&
+                underlay.topLeft === underlay.bottomLeft &&
+                underlay.topLeft === underlay.bottomRight
+              ) {
+                stamp.setTexture(resolveUnderlayTextureKey(underlay.topLeft, variant), '__BASE');
+                rt.batchDraw(stamp, localX, localY);
+              } else {
+                stamp.setTexture(resolveUnderlayTextureKey(underlay.topLeft, variant), 'qTL');
+                rt.batchDraw(stamp, localX, localY);
+
+                stamp.setTexture(resolveUnderlayTextureKey(underlay.topRight, variant), 'qTR');
+                rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY);
+
+                stamp.setTexture(resolveUnderlayTextureKey(underlay.bottomLeft, variant), 'qBL');
+                rt.batchDraw(stamp, localX, localY + HALF_TILE_SIZE);
+
+                stamp.setTexture(resolveUnderlayTextureKey(underlay.bottomRight, variant), 'qBR');
+                rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY + HALF_TILE_SIZE);
+              }
 
               if (tile.smallStructure) {
                 stamp.setTexture(`struct_${tile.smallStructure}`);
                 rt.batchDraw(stamp, localX, localY);
               } else {
-                const frameIndex = computeWallBlobIndex(this.map, x, y);
                 const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
-                stamp.setTexture(wallKey, frameIndex);
+                const wallFrame = computeWallBlobIndex(this.map, x, y);
+                stamp.setTexture(wallKey, wallFrame);
                 rt.batchDraw(stamp, localX, localY);
               }
             } else {
-              // ALLEY, GATE, PLOT: mossy dirt vs worn cobblestone path
-              const floorKey =
-                tile.floorKind === 'dirt' ? `tile_dirt_${variant}` : `tile_path_${variant}`;
-              stamp.setTexture(floorKey);
+              // ALLEY, GATE, PLOT: continuous mossy dirt base with organic 47-tile cobblestone path overlay
+              stamp.setTexture(`tile_dirt_${variant}`, '__BASE');
               rt.batchDraw(stamp, localX, localY);
+
+              if (tile.floorKind === 'path') {
+                const pathFrame = computePathBlobIndex(this.map, x, y);
+                stamp.setTexture('tile_path_blob', pathFrame);
+                rt.batchDraw(stamp, localX, localY);
+              }
+
+              const threshDir = getCourtyardThresholdDirection(this.map, x, y);
+              if (threshDir !== null) {
+                stamp.setTexture('tile_courtyard_threshold', threshDir);
+                rt.batchDraw(stamp, localX, localY);
+              }
 
               if (tile.type === 'ALLEY' && tile.floorDecal) {
                 stamp.setTexture(`decal_${tile.floorDecal}`);
@@ -189,6 +308,18 @@ export class GraveyardRenderer {
     }
 
     stamp.destroy();
+  }
+
+  private buildCourtyardMedallion(): void {
+    // Flush 3x3 carved gothic cross/sunburst plaza medallion (384x384 px at 0.5 scale = 192x192 world units)
+    const medallion = this.scene.add.image(
+      COURTYARD_MEDALLION.x * TILE_SIZE,
+      COURTYARD_MEDALLION.y * TILE_SIZE,
+      'chapel_medallion',
+    );
+    medallion.setOrigin(0, 0);
+    medallion.setScale(TILE_TEX_SCALE);
+    medallion.setDepth(1);
   }
 
   private buildLandmarksAndStations(): void {
@@ -221,17 +352,24 @@ export class GraveyardRenderer {
     }
   }
 
-  private buildDynamicGatesAndPlots(unlockedZone: ZoneId): void {
+  private buildDynamicGatesAndPlots(
+    unlockedZone: ZoneId,
+  ): ReadonlyArray<{ span: GateSpan; sprite: Phaser.GameObjects.Image }> {
+    const gateEntries: Array<{ span: GateSpan; sprite: Phaser.GameObjects.Image }> = [];
+
+    for (const span of extractGateSpans(this.map)) {
+      const cx = (span.x + span.widthTiles / 2) * TILE_SIZE;
+      const cy = (span.y + span.heightTiles / 2) * TILE_SIZE;
+      const sprite = this.scene.add.image(cx, cy, span.textureKey);
+      sprite.setOrigin(0.5, 0.5);
+      sprite.setScale(TILE_TEX_SCALE);
+      sprite.setDepth((span.y + span.heightTiles) * TILE_SIZE - 4);
+      sprite.setVisible(span.zoneId > unlockedZone);
+      gateEntries.push({ span, sprite });
+    }
+
     for (const tile of this.map.tiles) {
-      if (tile.type === 'GATE' && tile.zoneId !== undefined) {
-        const px = tile.x * TILE_SIZE + TILE_SIZE / 2;
-        const py = tile.y * TILE_SIZE + TILE_SIZE / 2;
-        const sprite = this.scene.add.image(px, py, 'tile_gate_locked');
-        sprite.setScale(TILE_TEX_SCALE);
-        sprite.setDepth(py);
-        sprite.setVisible(tile.zoneId > unlockedZone);
-        this.gateSprites.set(`${tile.x},${tile.y}`, sprite);
-      } else if (tile.type === 'PLOT' && tile.plotId) {
+      if (tile.type === 'PLOT' && tile.plotId) {
         const px = tile.x * TILE_SIZE + TILE_SIZE / 2;
         const py = tile.y * TILE_SIZE + TILE_SIZE / 2;
         const sprite = this.scene.add.image(px, py, 'tile_plot_empty');
@@ -240,6 +378,8 @@ export class GraveyardRenderer {
         this.plotSprites.set(tile.plotId, sprite);
       }
     }
+
+    return gateEntries;
   }
 
   private buildCourtyardLanterns(): void {

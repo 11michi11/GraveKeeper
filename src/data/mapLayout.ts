@@ -260,7 +260,7 @@ export function createGraveyardMap(): GraveyardMapData {
     }
   };
 
-  // 1. Central Chapel Courtyard (20x16: x 38..57, y 40..55)
+  // 1. Central Spacious Chapel Courtyard (20x16: x 38..57, y 40..55)
   addPerimeterBorder(COURTYARD_RECT, COURTYARD_PERIMETER_WALL);
   fillRect(
     COURTYARD_RECT.x0,
@@ -270,9 +270,10 @@ export function createGraveyardMap(): GraveyardMapData {
     'CHAPEL_FLOOR',
   );
 
+  // Chapel shifted North (44..51, 42..47) leaving 2 north rows (y=40..41) & 8 front plaza rows (y=48..55)
   const chapelBuilding: MultiTileFootprint = {
     x: 44,
-    y: 44,
+    y: 42,
     width: 8,
     height: 6,
   };
@@ -284,7 +285,7 @@ export function createGraveyardMap(): GraveyardMapData {
     'CHAPEL_BUILDING',
   );
 
-  // 5 Multi-Square Daytime Stations around the Chapel
+  // 5 Multi-Square Daytime Stations with generous spacing around the Chapel & Medallion Plaza
   const stations: StationPlacement[] = [
     {
       id: 'blacksmith',
@@ -305,15 +306,6 @@ export function createGraveyardMap(): GraveyardMapData {
       textureKey: 'station_weapons_master',
     },
     {
-      id: 'chapel_altar',
-      name: 'Chapel Altar',
-      x: 47,
-      y: 50,
-      width: 2,
-      height: 2,
-      textureKey: 'station_chapel_altar',
-    },
-    {
       id: 'sacrificial_altar',
       name: 'Sacrificial Altar',
       x: 39,
@@ -321,6 +313,15 @@ export function createGraveyardMap(): GraveyardMapData {
       width: 2,
       height: 2,
       textureKey: 'station_sacrificial_altar',
+    },
+    {
+      id: 'chapel_altar',
+      name: 'Chapel Altar',
+      x: 43,
+      y: 52,
+      width: 2,
+      height: 2,
+      textureKey: 'station_chapel_altar',
     },
     {
       id: 'chapel_bell',
@@ -860,14 +861,14 @@ export function createGraveyardMap(): GraveyardMapData {
     }
   }
 
-  // 4. Courtyard Lantern Posts
+  // 4. Courtyard Lantern Posts (6 well-balanced lanterns on open CHAPEL_FLOOR, clear of walkways/stations/medallion)
   const courtyardLanterns: TileCoord[] = [
-    { x: 43, y: 44 },
-    { x: 52, y: 44 },
-    { x: 43, y: 50 },
-    { x: 52, y: 50 },
-    { x: 45, y: 39 },
-    { x: 50, y: 39 },
+    { x: 45, y: 48 },
+    { x: 50, y: 48 },
+    { x: 45, y: 40 },
+    { x: 50, y: 40 },
+    { x: 45, y: 55 },
+    { x: 51, y: 55 },
   ];
 
   // 5. Environmental Trees & Boulders on VOID forest rim and select outer perimeter WALL posts
@@ -934,7 +935,7 @@ export function createGraveyardMap(): GraveyardMapData {
     chapelBuilding,
     stations,
     plots,
-    spawnTile: { x: 48, y: 53 },
+    spawnTile: { x: 48, y: 51 },
     courtyardLanterns,
     envProps,
   };

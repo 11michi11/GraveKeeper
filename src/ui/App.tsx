@@ -54,10 +54,19 @@ export function App({ bridge }: AppProps) {
         }
         return;
       }
-      if (current.activeDialog?.kind === 'tilePicker') {
+
+      const kind = current.activeDialog?.kind;
+      if (
+        kind === 'funeral' ||
+        kind === 'occupiedGrave' ||
+        kind === 'tilePicker' ||
+        kind === 'station'
+      ) {
         bridge.dispatchIntent({ type: 'CLOSE_DIALOG' });
-      } else if (current.activeDialog?.kind === 'settings') {
+      } else if (kind === 'settings') {
         bridge.dispatchIntent({ type: 'OPEN_DIALOG', dialog: { kind: 'pause' } });
+      } else if (kind === 'gameOver') {
+        return;
       } else {
         bridge.dispatchIntent({ type: 'SET_PAUSED', paused: !current.paused });
       }

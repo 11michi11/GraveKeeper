@@ -6,10 +6,9 @@ interface HudOverlayProps {
 }
 
 function formatClock(hours: number): string {
-  const whole = Math.floor(hours);
-  const mins = Math.round((hours - whole) * 60);
-  const hh = String(whole).padStart(2, '0');
-  const mm = String(mins).padStart(2, '0');
+  const totalMinutes = Math.round(hours * 60);
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+  const mm = String(totalMinutes % 60).padStart(2, '0');
   return `${hh}:${mm}`;
 }
 
@@ -17,6 +16,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
   const manaPct = Math.max(0, Math.min(100, (hud.mana / Math.max(1, hud.maxMana)) * 100));
   const isDesktop = hud.inputMode === 'desktop';
+  const isDuskReady = hud.phase === 'day' && hud.canStartNight && hud.isDusk;
 
   return (
     <div class="hud-layer">
@@ -55,12 +55,14 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
           {hud.phase === 'day' && (
             <button
               type="button"
-              class="btn btn-accent hud-action-btn"
+              class={`btn btn-accent hud-action-btn${isDuskReady ? ' is-dusk-ready' : ''}`}
               disabled={!hud.canStartNight}
               title={
-                hud.canStartNight
-                  ? 'Begin Night'
-                  : 'Complete at least 1 funeral before nightfall'
+                isDuskReady
+                  ? 'Dusk reached — ring the Chapel Bell or Begin Night when ready'
+                  : hud.canStartNight
+                    ? 'Begin Night'
+                    : 'Complete at least 1 funeral before nightfall'
               }
               onClick={() => bridge.dispatchIntent({ type: 'BEGIN_NIGHT' })}
             >

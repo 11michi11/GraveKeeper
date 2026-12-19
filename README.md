@@ -33,6 +33,7 @@ This project is developed strictly through **Spec-Driven Development (SDD)**. Th
 | **[DATA_AND_BALANCE_SPEC.md](DATA_AND_BALANCE_SPEC.md)** | Hand-crafted `96×96` radial map topology, BFS pathfinding, zone scaling, full rosters (firearms, 10 skills, 4 zombies, rare drops, defenses), and versioned save schemas. |
 | **[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)** | 7 vertical, playable milestones with deliverables and exit criteria. |
 | **[IDEAS_TO_EXPLORE.md](IDEAS_TO_EXPLORE.md)** | Explicitly deferred post-MVP ideas (Chapel Defense, Roguelite Meta-Progression, Salvage Crafting). |
+| **[DEV_LOG.md](DEV_LOG.md)** | Chronological development log tracking completed milestones, art/architecture decisions, and build verification history. |
 | **[DEV_SETUP.md](DEV_SETUP.md)** | Local development environment setup, commands, and troubleshooting. |
 
 ---

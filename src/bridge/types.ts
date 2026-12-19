@@ -8,6 +8,7 @@ import type {
   SkillId,
   StationId,
   TileType,
+  ZombieArchetypeId,
   ZoneId,
 } from '../data';
 
@@ -27,6 +28,7 @@ export interface HudSnapshot {
   dayNumber: number;
   nightsSurvived: number;
   clockHours: number;
+  isDusk: boolean;
   funeralsDoneToday: number;
   unlockedZone: ZoneId;
   currentAreaName: string;
@@ -47,7 +49,53 @@ export interface HudSnapshot {
   skillSlots: [SkillSlotHud, SkillSlotHud, SkillSlotHud, SkillSlotHud];
 }
 
+export interface FuneralTierOption {
+  tier: PlotTier;
+  name: string;
+  goldCost: number;
+  unlockZone: ZoneId;
+  hpWeakeningPct: number;
+  dmgWeakeningPct: number;
+  isUnlocked: boolean;
+  canAfford: boolean;
+}
+
 export type ActiveDialog =
+  | {
+      kind: 'funeral';
+      plotId: string;
+      tileX: number;
+      tileY: number;
+      zoneId: ZoneId;
+      zoneName: string;
+      clockHours: number;
+      durationHours: number;
+      nextClockHours: number;
+      canFitDaylight: boolean;
+      gold: number;
+      faith: number;
+      relics: number;
+      unlockedZone: ZoneId;
+      goldReward: number;
+      faithReward: number;
+      tiers: readonly FuneralTierOption[];
+    }
+  | {
+      kind: 'occupiedGrave';
+      plotId: string;
+      tileX: number;
+      tileY: number;
+      zoneId: ZoneId;
+      zoneName: string;
+      plotTier: PlotTier;
+      plotTierName: string;
+      zombieArchetype: ZombieArchetypeId;
+      zombieName: string;
+      consecrated: boolean;
+      faithCost: number;
+      faith: number;
+      relics: number;
+    }
   | {
       kind: 'tilePicker';
       tileX: number;
@@ -58,6 +106,11 @@ export type ActiveDialog =
       plotId?: string;
       title: string;
       subtitle: string;
+      detailLines?: readonly string[];
+      actionMode?: 'chapel_bell' | 'station_preview' | 'alley_defenses' | 'locked_gate';
+      canStartNight?: boolean;
+      spikesOwned?: number;
+      lanternsOwned?: number;
     }
   | { kind: 'station'; stationId: StationId; title: string }
   | { kind: 'pause' }

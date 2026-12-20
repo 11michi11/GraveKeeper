@@ -13,16 +13,80 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M1 — Scaffold, Data & Bridge** | Done | Vite + TypeScript + Phaser 3 + Preact + Vitest + PWA scaffold, static data, typed bridge. |
 | **M2 — Radial Map, Camera & Unified Input** | Done | `96×96` radial graveyard, `8×6` Chapel, 5 multi-square stations, 100 plots across 5 Zones, camera & desktop/mobile input. |
 | **M2.5 — Hi-Bit PNG Overhaul & Visual Cohesion** | Done (code complete; 5 remaining Nano Banana sheets queued for Dec 25 reset) | Option B unified walls + 7-frame `gate_pillars.png`, centered Courtyard (`x = 48.0`), locked-zone & permanent outer `VOID` Cold-Slate mist with protruding trees/boulders/monuments, and animated Day → Dusk → Night lighting & glowing light pools complete. *(Tiers 4–5 grave art & 3 M4 zombie sheets queued for Dec 25 Nano Banana quota reset.)* |
-| **M3 — Day Phase Loop, Funerals, Building Bar & Zone Unlocks** | Done (Pass 2 verified, awaiting playtest) | 5 Grave Tiers (1/Zone, unlocked-only simplified `Perform Funeral` dialog, qualitative weakening copy), global upfront resource rule + 3-way Faith/Relic/None consecration during funerals, Dusk at `20:00` with manual Chapel Bell night trigger, coordinate footers removed from all dialogs, and Daytime Building Bar (replacing combat skill bar/potions during Day, reach-gated ghost preview, single-placement auto-exit). |
-| **M4 — Night Combat, BFS, Firearms & Enemies** | Next Up | BFS flow-field, staggered grave cluster spawner, firearms combat, loot drops, Dawn loop, Game Over; 3 zombie sheets queued for Dec 25 reset. |
-| **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | Planned | — |
+| **M3 — Day Phase Loop, Funerals, Building Bar & Zone Unlocks** | Done | 5 Grave Tiers (1/Zone, unlocked-only simplified `Perform Funeral` dialog, qualitative weakening copy), global upfront resource rule + 3-way Faith/Relic/None consecration during funerals, Dusk at `20:00` with manual Chapel Bell night trigger, coordinate footers removed from all dialogs, and Daytime Building Bar (replacing combat skill bar/potions during Day, reach-gated ghost preview, single-placement auto-exit). |
+| **M4 — Night Combat, BFS, Firearms & Enemies** | Done (verified, awaiting playtest) | BFS flow-field, staggered grave cluster spawner, 4 zombie archetypes (Option A tinted/scaled Shambler placeholders until Dec 25), starter Revolver twin-stick combat (no auto-aim), `0.6 s` i-frames, always-visible HP bars, `1.0 s` floating damage numbers, last-zombie edge indicator, loot + Dawn magnet, Dawn loop, Game Over + `localStorage` best record, Chapel Bell Night start fix, and `0 Gold` Tier 1 label. |
+| **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | Next Up | Blacksmith (Blunderbuss, Crossbow, tools, potions, defenses), Weapons Master, Chapel Altar, Sacrificial Altar, 10 progressive skills, 4-slot loadout & Pause-to-Aim targeting. |
 | **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
-| **M7 — Saves, PWA & Polish** | Planned | — |
+| **M7 — Saves, PWA & Polish** | Planned | Run save/continue (`localStorage`), final polish *(PWA installability & fullscreen completed early in Entry 18)*. |
 
-**Latest Verified Build (Entry 18 — Mobile PWA Installability, Fullscreen Button & Mobile Debug Drawer):**
+**Latest Verified Build (Entry 20 — M4 Combat Polish: Hitboxes, Speeds & Plot Slow, Chapel Back-Walkability, FPS Counter & Perf):**
 - `npm run typecheck` (`tsc --noEmit`): **0 errors**
-- `npm test` (`vitest run`): **14 test files, 120/120 tests passing**
-- `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest` with `192×192`, `512×512`, `maskable` icons & `display: "fullscreen"`)
+- `npm test` (`vitest run`): **18 test files, 152/152 tests passing**
+- `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 20 — 2026-12-20 · M4 Combat Polish: Hitboxes, Speeds & Plot Slow, Chapel Back-Walkability, FPS Counter & Lighting Perf (DONE)
+
+Addressed all Milestone 4 playtest feedback cleanly across specs, data, pure combat core, renderers, HUD, and unit tests.
+
+### What Changed
+- **Specs Synchronized (0 Temporary/Debug Mentions Verified):**
+  - Updated `DATA_AND_BALANCE_SPEC.md`, `GAME_DESIGN_SPEC.md`, `UI_AND_CONTROLS_SPEC.md`, `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, and `IMPLEMENTATION_PLAN.md`:
+    - Queued bespoke 4-way **Keeper shooting animation (`public/assets/sprites/keeper_shoot_spritesheet.png`)** for the Dec 25 Nano Banana quota reset alongside `tile_grave_t4.png`, `tile_grave_t5.png`, the 3 remaining zombie sheets, and the bespoke PWA app icon.
+    - Rebalanced zombie base speeds to `<= 50%` of Keeper speed (`288 px/s`) and added **Plot Tier `speedWeakeningPct`** (`0% / -8% / -16% / -24% / -32%`) + modifiable zombie speed stat (Plot Tiers, Lantern light `-20%` M6, Iron Spikes `-35%` M6, AoE slow skills M5).
+    - Documented full-silhouette zombie bullet hitboxes (`isPointInZombieHitbox`), Chapel `8×4` solid foundation (`x = 44..51, y = 44..47`) opening walkable back-floor rows `y = 42..43` with translucent roof fade (`alpha ~0.46`), and compact top-left **FPS counter**.
+- **Data, Combat Core & Map Rebuilt:**
+  - `src/data/enemies.ts`: rebalanced speeds (`shambler: 115`, `ghoul: 144`, `blight_spitter: 100`, `dread_brute: 82 px/s`).
+  - `src/data/defenses.ts`: added `speedWeakeningPct` (`0 / 0.08 / 0.16 / 0.24 / 0.32`) across Plot Tiers 1–5.
+  - `src/data/mapLayout.ts`: adjusted `chapelBuilding` solid collision footprint to `{ x: 44, y: 44, width: 8, height: 4 }`, leaving `y = 42..43` behind the Chapel as walkable `CHAPEL_FLOOR` while keeping visual placement and all 100 plots untouched.
+  - `src/game/core/combat.ts`: integrated `speedWeakeningPct` (clamped at `0.35×` floor) into `computeEffectiveZombieStats`, added `applySpeedModifiers`, and added `getZombieHitboxBounds` / `isPointInZombieHitbox` covering each archetype's full head-to-feet visual silhouette.
+- **Renderers, Combat, Bridge & HUD Rebuilt:**
+  - `src/game/systems/NightCombatManager.ts`: replaced foot-circle bullet collision with `isPointInZombieHitbox` (`14 px` sub-steps, bullets fired from Keeper torso height `y - 14`, bile targeting torso height) so bullets aimed at head/torso/legs never fly through zombies.
+  - `src/game/map/GraveyardRenderer.ts`: kept Chapel visual placement identical and added `updateChapelRoofOcclusion(playerX, playerY, dtSec)` smoothly fading Chapel sprite alpha to `0.46` whenever the Keeper walks behind the roofline/spire so they stay clearly visible.
+  - `src/game/map/DayNightLightingRenderer.ts`: optimized `BUFFER_SCALE` to `0.25` (capped `960×540`) + `30 Hz` idle flicker throttling (cutting GPU texture upload bandwidth by `4×` with identical soft radial lighting).
+  - `src/game/map/ZoneMistRenderer.ts`: tuned cadence to `24 Hz` with `12`-cell world-locked overscan margin to eliminate synchronous 60 Hz pan redraw spikes.
+  - `src/bridge/types.ts`, `src/bridge/gameBridge.ts`, `src/ui/components/HudOverlay.tsx`, `src/ui/styles.css`, and `src/game/scenes/GameplayScene.ts`: added compact monospace top-left **FPS counter** (`.fps-badge`, sampled every `0.25 s` from `game.loop.actualFps`) and wired `updateChapelRoofOcclusion`.
+- **Tests Updated:** `tests/data.test.ts`, `tests/economy.test.ts`, `tests/combat.test.ts` (+3 hitbox/speed tests), `tests/mapLayout.test.ts`, and `tests/bridge.test.ts`.
+
+### Verification
+- `npm.cmd run typecheck`: **0 errors**
+- `npm.cmd test`: **18 test files, 152/152 tests passing**
+- `npm.cmd run build`: **Clean production & PWA build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Audited all 6 specs via `Select-String`: **0 forbidden Debug/QA mentions**.
+
+### Next Steps
+- Playtest the polished M4 build (bullet hitboxes, slower kiteable zombies + Plot Tier slow, walking behind the Chapel with translucent roof fade, top-left FPS counter & smoother performance).
+- Commit & push straight to `main` when ready, then begin **Milestone 5** (Daytime Stations, Blunderbuss & Crossbow, 10 Progressive Skills, 4-slot Loadout & Pause-to-Aim Targeting).
+
+---
+
+## Entry 19 — 2026-12-20 · Milestone 4: Night Combat, BFS Pathfinding, Firearms, Enemies, Loot & Dawn Loop (DONE)
+
+Marked Milestone 3 **Done** and built the full playable **Milestone 4** Night Combat & Day ↔ Night survival loop cleanly from scratch across specs, pure core engines, unit tests, `NightCombatManager`, `GameplayScene`, and `Dialogs`.
+
+### What Changed
+- **Specs Synchronized (0 Temporary/Debug Mentions Verified):**
+  - Updated `DATA_AND_BALANCE_SPEC.md`, `GAME_DESIGN_SPEC.md`, `UI_AND_CONTROLS_SPEC.md`, `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, and `IMPLEMENTATION_PLAN.md` (marked M3 Done, changed Tier 1 Earth Grave price display from `Free` → `0 Gold`, locked M4 twin-stick no auto-aim, `0.6 s` i-frames, always-visible zombie HP bars, `1.0 s` floating damage numbers, off-screen last-zombie directional indicator, Option A enemy visuals pending Dec 25 Nano Banana reset, and M4 module architecture).
+- **Pure Core Systems & Unit Tests Created (`+29` new tests):**
+  - `src/game/core/flowField.ts` + `tests/flowField.test.ts` (7 tests): zero-allocation `Int16Array`/`Int32Array` BFS flow-field (`<= 5 Hz` recompute) respecting locked gates & solid `gatePillar` tiles, corner-safe `sampleFlowDirection`, `findSpawnStandTile`, and `computeSeparationVector`.
+  - `src/game/core/spawner.ts` + `tests/spawner.test.ts` (4 tests): spatial cluster builder (`3–6` graves/cluster), `4.5 s` burst pacing / early `< 3` alive trigger, `1.5 s` grave telegraph delay, and 0-grave immediate Dawn completion.
+  - `src/game/core/combat.ts` + `tests/combat.test.ts` (13 tests): `computeEffectiveZombieStats` (`Base × Zone × Plot × Tool`, `0.35×` floor clamp), `computeWeaponShotSpecs` (data-driven across Revolver/Blunderbuss/Crossbow + rare modifiers), `computeDamageAgainstZombie`, `computeKnockbackImpulse`, `hasProjectileLineOfSight` (via `isPointBlockedForProjectile`), `computeScreenEdgeIndicator`, and `KEEPER_HIT_IFRAMES_SEC = 0.6`.
+  - `src/game/core/loot.ts` + `tests/loot.test.ts` (5 tests): `rollZombieLootDrops` (Relics, Healing Souls `+15 HP`, deduplicated Rare Gear → Relic fallback, zero Gold drops) and safe `localStorage` `RecordsV1` persistence (`loadRecords`, `recordRunOutcome`).
+- **Night Combat Manager, `GameplayScene` & `Dialogs` Rebuilt:**
+  - Created `src/game/systems/NightCombatManager.ts`: BFS chasing + separation + tile collision for all 4 zombie archetypes (**Shambler** baseline + Option A scaled/tinted placeholders for **Ghoul**, **Blight Spitter** with `0.38 s` telegraphed bile orbs blocked by walls/structures, and **Dread Brute** with `50%` knockback resistance), always-visible crisp pixel HP bars on every living zombie, starter **Revolver** continuous twin-stick firing (desktop hold-LMB / mobile right-stick, no auto-aim) with sub-stepped wall collision + muzzle flash + sparks, `1.0 s` rising/fading floating damage numbers, `0.6 s` Keeper i-frames + subtle screen shake, glowing world loot drops with proximity auto-pickup & Dawn auto-magnetization, and camera-pinned off-screen **last-zombie** directional chevron (`depth 26000`).
+  - Rebuilt `src/game/scenes/GameplayScene.ts` cleanly from scratch: **fixed Chapel Bell / `BEGIN_NIGHT` bug** (genuinely launches Night Combat, resolves 0-grave nights peacefully to Dawn, transitions lighting & HUD to Night, runs live combat loop, handles Dawn HP/Mana restore + `dayNumber`/`nightsSurvived` increment + `08:00` reset, and triggers Game Over dialog + persisted `bestNightsSurvived` on `0 HP`).
+  - Rebuilt `src/ui/components/Dialogs.tsx` cleanly from scratch: changed Tier 1 Earth Grave price display from `Free` → **`0 Gold`** and verified `New Best!` Game Over badge & Chapel Bell `BEGIN_NIGHT` button.
+
+### Verification
+- `npm.cmd run typecheck` (`tsc --noEmit`): **0 errors**
+- `npm.cmd test` (`vitest run`): **18 test files, 149/149 tests passing** (+29 new M4 tests across `flowField`, `spawner`, `combat`, `loot`)
+- `npm.cmd run build` (`vite build` + PWA): **Clean production & PWA build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Audited all 6 specs via `Select-String`: **0 forbidden Debug/QA mentions**.
+
+### Next Steps
+- Playtest **Milestone 4** on desktop & mobile (Chapel Bell Night start, Revolver twin-stick combat, staggered grave eruptions, all 4 zombie archetypes, HP bars, floating damage numbers, `0.6 s` i-frames, last-zombie edge arrow, loot + Dawn magnetization, Dawn recovery, Game Over & Best Record).
+- Once approved, commit & push to `main` and move on to **Milestone 5** (Daytime Stations, Blunderbuss & Crossbow, 10 Progressive Skills, 4-slot Loadout & Pause-to-Aim Targeting).
 
 ---
 
@@ -135,7 +199,7 @@ Playtest screenshot revealed a `+0.5`-tile parity mismatch between the even-cent
 
 ---
 
-## Entry 14 — 2026-12-20 · Option B Unified Walls + Pillars Visual Cohesion Pass (DONE, Uncommitted)
+## Entry 14 — 2026-12-20 · Option B Unified Walls + Pillars Visual Cohesion Pass (DONE)
 
 Playtest feedback on Entry 13 screenshots showed clear visual inconsistency between the older stitched `wall_*.png` sheets (rougher coping/T-joints, darker/cooler mismatched palettes) and the newer `ref_gateway_pillars.jpg`-style `gate_pillars.png`. User established **Highest Visual Cohesion** as a binding rule and approved **Option B** (unifying all 6 live single-tile wall families + their matching gateway pillars together in one cohesive Nano Banana style matching the approved wrought-iron `gate_locked_*` doors and live floor tiles).
 
@@ -162,7 +226,7 @@ Playtest feedback on Entry 13 screenshots showed clear visual inconsistency betw
 
 ---
 
-## Entry 13 — 2026-12-20 · Final Wall-Matched Gateway Pillars — M2.5 Complete (DONE, Uncommitted)
+## Entry 13 — 2026-12-20 · Final Wall-Matched Gateway Pillars — M2.5 Complete (DONE)
 
 User approved the Nano Banana concept sample for all 7 wall-matched gateway pillars ([`docs/art-references/ref_gateway_pillars.jpg`](docs/art-references/ref_gateway_pillars.jpg)), replacing the temporary `wall_*` end-piece placeholders and closing out M2.5.
 
@@ -192,7 +256,7 @@ User approved the Nano Banana concept sample for all 7 wall-matched gateway pill
 
 ---
 
-## Entry 12 — 2026-12-19 · Free-Standing Graves & Monuments (DONE, Uncommitted)
+## Entry 12 — 2026-12-19 · Free-Standing Graves & Monuments (DONE)
 
 User feedback after testing the build: some graves and obelisks fill gaps in a wall line and read as part of the wall. New rule in the specs: graves and monuments have walkable ground on all 4 sides. 
 
@@ -210,7 +274,7 @@ User feedback after testing the build: some graves and obelisks fill gaps in a w
 
 ---
 
-## Entry 11 — 2026-12-19 · Graves Only Inside Quarters (DONE, Uncommitted)
+## Entry 11 — 2026-12-19 · Graves Only Inside Quarters (DONE)
 
 User feedback after running the game: most graves stood on the edge of a quarter (beside an avenue) or on the edge of the Zone. New rule added to the specs: every grave is at least 3 tiles from any main avenue and from the Zone edge. 
 
@@ -227,7 +291,7 @@ User feedback after running the game: most graves stood on the edge of a quarter
 
 ---
 
-## Entry 10 — 2026-12-19 · Map Polish (DONE, Uncommitted)
+## Entry 10 — 2026-12-19 · Map Polish (DONE)
 
 ### Status
 | Work item | Status |

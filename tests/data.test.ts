@@ -127,6 +127,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
       goldCost: 0,
       hpWeakeningPct: 0,
       dmgWeakeningPct: 0,
+      speedWeakeningPct: 0,
       weakeningLabel: 'Standard burial',
     });
     expect(PLOT_TIERS[2]).toEqual({
@@ -136,6 +137,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
       goldCost: 25,
       hpWeakeningPct: 0.15,
       dmgWeakeningPct: 0.1,
+      speedWeakeningPct: 0.08,
       weakeningLabel: 'Slightly weakens the risen dead',
     });
     expect(PLOT_TIERS[3]).toEqual({
@@ -145,6 +147,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
       goldCost: 55,
       hpWeakeningPct: 0.3,
       dmgWeakeningPct: 0.2,
+      speedWeakeningPct: 0.16,
       weakeningLabel: 'Considerably weakens the risen dead',
     });
     expect(PLOT_TIERS[4]).toEqual({
@@ -154,6 +157,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
       goldCost: 95,
       hpWeakeningPct: 0.45,
       dmgWeakeningPct: 0.3,
+      speedWeakeningPct: 0.24,
       weakeningLabel: 'Significantly weakens the risen dead',
     });
     expect(PLOT_TIERS[5]).toEqual({
@@ -163,6 +167,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
       goldCost: 150,
       hpWeakeningPct: 0.6,
       dmgWeakeningPct: 0.4,
+      speedWeakeningPct: 0.32,
       weakeningLabel: 'Massively weakens the risen dead',
     });
   });
@@ -173,6 +178,13 @@ describe('static game data invariants & hi-res asset manifest', () => {
     expect(FIREARMS.revolver.rangePx).toBe(640);
     expect(Object.keys(RARE_ITEMS)).toHaveLength(5);
     expect(Object.keys(ZOMBIE_ARCHETYPES)).toHaveLength(4);
+    expect(ZOMBIE_ARCHETYPES.shambler.speedPx).toBe(115);
+    expect(ZOMBIE_ARCHETYPES.ghoul.speedPx).toBe(144);
+    expect(ZOMBIE_ARCHETYPES.blight_spitter.speedPx).toBe(100);
+    expect(ZOMBIE_ARCHETYPES.dread_brute.speedPx).toBe(82);
+    for (const z of Object.values(ZOMBIE_ARCHETYPES)) {
+      expect(z.speedPx).toBeLessThanOrEqual(KEEPER_BASE_STATS.moveSpeedPx * 0.5);
+    }
     expect(DEFENSES.iron_spikes.durabilityUnit).toBe('hits');
     expect(DEFENSES.lantern_post.durabilityUnit).toBe('nights');
     expect(DEFENSES.lantern_post.basePower).toBe(192);

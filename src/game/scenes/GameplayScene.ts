@@ -8,14 +8,17 @@ import {
   getZoneById,
   KEEPER_BASE_STATS,
   PLOT_TIERS,
+  RARE_ITEMS,
   TILE_SIZE,
   ZOMBIE_ARCHETYPES,
   type DefenseType,
   type FacingDirection,
   type GraveyardMapData,
   type LightingMood,
+  type Phase,
   type PlotPlacement,
   type PlotTier,
+  type RareItemId,
   type StationId,
   type StationPlacement,
   type ZoneId,
@@ -28,6 +31,7 @@ import {
   getFuneralDurationHours,
   isDuskReached,
   isWithinInteractionRange,
+  startNextDay,
 } from '../core/dayLoop';
 import { calculateFuneralPayout, canAffordPlotTier } from '../core/economy';
 import {
@@ -52,10 +56,12 @@ import {
   type LightingState,
   type WorldLightSource,
 } from '../core/lighting';
+import { loadRecords, recordRunOutcome } from '../core/loot';
 import { isZoneUnlocked } from '../core/zoneMist';
 import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
 import { GraveyardRenderer } from '../map/GraveyardRenderer';
 import { ZoneMistRenderer } from '../map/ZoneMistRenderer';
+import { NightCombatManager } from '../systems/NightCombatManager';
 
 const KEEPER_HALF_W = 18;
 const KEEPER_HALF_H = 16;
@@ -73,6 +79,8 @@ const HIGHLIGHT_OCCUPIED = 0xe08a4a;
 const HIGHLIGHT_LOCKED_GATE = 0x9e2f38;
 const HIGHLIGHT_ALLEY = 0x85c7eb;
 const HIGHLIGHT_OUT_OF_RANGE = 0x6b7382;
+
+const FPS_SAMPLE_INTERVAL_SEC = 0.25;
 
 const PLOT_TIER_ORDER: readonly PlotTier[] = [1, 2, 3, 4, 5];
 const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
@@ -115,6 +123,12 @@ const STATION_PREVIEW_COPY: Record<
   },
 };
 
+interface RunStats {
+  totalFunerals: number;
+  gravesConsecrated: number;
+  zombiesSlain: number;
+}
+
 function resolveFacingDirection(
   x: number,
   y: number,
@@ -135,6 +149,7 @@ export class GameplayScene extends Phaser.Scene {
   private mapRenderer!: GraveyardRenderer;
   private mistRenderer!: ZoneMistRenderer;
   private lightingRenderer!: DayNightLightingRenderer;
+  private nightCombat!: NightCombatManager;
   private inputManager!: InputManager;
 
   private keeperSprite!: Phaser.GameObjects.Sprite;
@@ -142,14 +157,28 @@ export class GameplayScene extends Phaser.Scene {
   private aimIndicator!: Phaser.GameObjects.Graphics;
   private stickOverlay!: Phaser.GameObjects.Graphics;
 
+  private phase: Phase = 'day';
   private dayState: DaySimulationState = createInitialDayState();
   private lightingState: LightingState = createLightingState('day');
   private activeBuildDefense: DefenseType | null = null;
   private readonly plotsById = new Map<string, PlotPlacement>();
+  private readonly ownedRareItems = new Set<RareItemId>();
+
+  private keeperHp: number = KEEPER_BASE_STATS.baseHp;
+  private keeperMana: number = KEEPER_BASE_STATS.baseMaxMana;
+  private zombiesRemaining = 0;
+  private runStats: RunStats = {
+    totalFunerals: 0,
+    gravesConsecrated: 0,
+    zombiesSlain: 0,
+  };
 
   // TEMPORARY QA: independent Zone unlock & lighting mood toggles for inspection
   private readonly devUnlockedZones = new Set<ZoneId>();
   private devLightingOverride: LightingMood | null = null;
+
+  private displayedFps = 60;
+  private fpsUpdateAccumSec = 0;
 
   private playerX = 0;
   private playerY = 0;
@@ -167,11 +196,22 @@ export class GameplayScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#161e19');
     this.input.mouse?.disableContextMenu();
 
+    const records = loadRecords();
+    this.bridge.setRecords(records.bestNightsSurvived, this.bridge.getState().hasSavedRun);
+
+    this.phase = 'day';
     this.dayState = this.createRunDayState();
     this.lightingState = createLightingState('day');
     this.activeBuildDefense = null;
+    this.ownedRareItems.clear();
+    this.keeperHp = KEEPER_BASE_STATS.baseHp;
+    this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
+    this.zombiesRemaining = 0;
+    this.runStats = { totalFunerals: 0, gravesConsecrated: 0, zombiesSlain: 0 };
     this.devUnlockedZones.clear();
     this.devLightingOverride = null;
+    this.displayedFps = 60;
+    this.fpsUpdateAccumSec = 0;
 
     this.map = createGraveyardMap();
     this.plotsById.clear();
@@ -184,6 +224,7 @@ export class GameplayScene extends Phaser.Scene {
     this.mapRenderer.updateUnlockedZones(initialUnlockedZones);
     this.mistRenderer = new ZoneMistRenderer(this, this.map, initialUnlockedZones);
     this.lightingRenderer = new DayNightLightingRenderer(this);
+    this.nightCombat = new NightCombatManager(this, this.map);
     this.refreshStaticLightSources();
     this.refreshDynamicLightSources();
 
@@ -231,13 +272,14 @@ export class GameplayScene extends Phaser.Scene {
       this.lightingState,
       createKeeperLanternSource(this.playerX, this.playerY),
     );
+    this.mapRenderer.updateChapelRoofOcclusion(this.playerX, this.playerY, 1);
 
     this.inputManager = new InputManager(this, {
       onSquareClickOrTap: (wx, wy) => this.handleSquareInteract(wx, wy),
       onInputModeChange: (mode) => this.bridge.updateHud({ inputMode: mode }),
     });
 
-    this.syncHudFromDayState();
+    this.syncHudFromState();
 
     this.scale.on('resize', this.handleResize, this);
     this.input.keyboard?.on('keydown-ESC', this.handleEscapeKey, this);
@@ -250,6 +292,7 @@ export class GameplayScene extends Phaser.Scene {
       this.input.off('pointerdown', this.handleRightClickCancel, this);
       this.unsubscribeIntent?.();
       this.unsubscribeIntent = null;
+      this.nightCombat.destroy();
       this.inputManager.destroy();
       this.mistRenderer.destroy();
       this.lightingRenderer.destroy();
@@ -264,13 +307,24 @@ export class GameplayScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     const effectiveUnlockedZones = this.getEffectiveUnlockedZones();
 
+    // Sample live FPS at 4 Hz with lightweight partial HUD updates.
+    this.fpsUpdateAccumSec += dt;
+    if (this.fpsUpdateAccumSec >= FPS_SAMPLE_INTERVAL_SEC) {
+      this.fpsUpdateAccumSec %= FPS_SAMPLE_INTERVAL_SEC;
+      const rawFps = Math.round(this.game.loop.actualFps || 60);
+      if (rawFps !== this.displayedFps) {
+        this.displayedFps = rawFps;
+        this.bridge.updateHud({ fps: this.displayedFps });
+      }
+    }
+
     if (state.screen === 'playing' && !this.simPaused) {
       this.mistRenderer.update(dt, this.cameras.main, effectiveUnlockedZones);
     }
 
     if (state.screen === 'playing') {
       const targetMood = resolveTargetLightingMood(
-        state.hud.phase,
+        this.phase,
         this.dayState.clockHours,
         this.devLightingOverride,
       );
@@ -281,6 +335,8 @@ export class GameplayScene extends Phaser.Scene {
         createKeeperLanternSource(this.playerX, this.playerY),
       );
     }
+
+    this.mapRenderer.updateChapelRoofOcclusion(this.playerX, this.playerY, dt);
 
     if (this.simPaused || state.screen !== 'playing' || state.activeDialog !== null) {
       this.aimIndicator.clear();
@@ -293,7 +349,7 @@ export class GameplayScene extends Phaser.Scene {
     const input = this.inputManager.sample(this.playerX, this.playerY);
 
     // Daytime Build Mode desktop hotkeys: 1 = Iron Spikes, 2 = Lantern Post.
-    if (state.hud.phase === 'day') {
+    if (this.phase === 'day') {
       if (input.skillTriggers[0]) {
         this.selectBuildDefense('iron_spikes');
       } else if (input.skillTriggers[1]) {
@@ -322,7 +378,101 @@ export class GameplayScene extends Phaser.Scene {
       this.updateCurrentAreaHud();
     }
 
-    if (isMoving) {
+    let aimAngleOverride: number | null = null;
+    if (this.phase === 'night') {
+      const combatResult = this.nightCombat.update({
+        dtSec: dt,
+        playerX: this.playerX,
+        playerY: this.playerY,
+        input,
+        unlockedZone: this.dayState.unlockedZone,
+        unlockedZones: effectiveUnlockedZones,
+        ownedRareItems: this.ownedRareItems,
+        equippedFirearmId: 'revolver',
+        equippedRareFirearm: null,
+        firearmLevel: 1,
+        camera: this.cameras.main,
+        screenShakeEnabled: state.settings.screenShakeEnabled,
+      });
+
+      if (combatResult.isFiring && combatResult.aimAngleRad !== null) {
+        aimAngleOverride = combatResult.aimAngleRad;
+      }
+
+      if (combatResult.keeperIframeSec > 0) {
+        this.keeperSprite.setAlpha(Math.sin(time * 0.045) >= 0 ? 1.0 : 0.45);
+      } else {
+        this.keeperSprite.setAlpha(1.0);
+      }
+
+      let hudDirty = false;
+      if (combatResult.keeperDamageTaken > 0) {
+        this.keeperHp = Math.max(0, this.keeperHp - combatResult.keeperDamageTaken);
+        hudDirty = true;
+      }
+      if (combatResult.keeperHealedHp > 0 && this.keeperHp > 0) {
+        this.keeperHp = Math.min(
+          KEEPER_BASE_STATS.baseHp,
+          this.keeperHp + combatResult.keeperHealedHp,
+        );
+        hudDirty = true;
+      }
+      if (combatResult.relicsCollected > 0) {
+        this.dayState = {
+          ...this.dayState,
+          wallet: {
+            ...this.dayState.wallet,
+            relics: this.dayState.wallet.relics + combatResult.relicsCollected,
+          },
+        };
+        this.bridge.pushToast(
+          `+${combatResult.relicsCollected} Relic${combatResult.relicsCollected === 1 ? '' : 's'}`,
+          'gold',
+        );
+        hudDirty = true;
+      }
+      for (const rareId of combatResult.rareItemsCollected) {
+        this.ownedRareItems.add(rareId);
+        this.bridge.pushToast(`Rare Drop: ${RARE_ITEMS[rareId].name}!`, 'gold');
+      }
+      if (combatResult.zombiesSlainThisTick > 0) {
+        this.runStats.zombiesSlain += combatResult.zombiesSlainThisTick;
+      }
+      if (combatResult.zombiesRemaining !== this.zombiesRemaining) {
+        this.zombiesRemaining = combatResult.zombiesRemaining;
+        hudDirty = true;
+      }
+
+      if (this.keeperHp <= 0) {
+        this.syncKeeperTransform();
+        this.playKeeperAnim(false);
+        this.aimIndicator.clear();
+        this.stickOverlay.clear();
+        this.syncHudFromState();
+        this.triggerGameOver();
+        return;
+      }
+
+      if (combatResult.dawnReady) {
+        this.syncKeeperTransform();
+        this.completeDawn(false);
+        return;
+      }
+
+      if (hudDirty) {
+        this.syncHudFromState();
+      }
+    } else {
+      this.keeperSprite.setAlpha(1.0);
+    }
+
+    if (aimAngleOverride !== null) {
+      this.facing = resolveFacingDirection(
+        Math.cos(aimAngleOverride),
+        Math.sin(aimAngleOverride),
+        this.facing,
+      );
+    } else if (isMoving) {
       this.facing = resolveFacingDirection(input.move.x, input.move.y, this.facing);
     } else if (input.hasAimInput) {
       this.facing = resolveFacingDirection(input.aim.x, input.aim.y, this.facing);
@@ -334,8 +484,9 @@ export class GameplayScene extends Phaser.Scene {
     this.drawAimDirection(
       input.hasAimInput ? input.aim.x : 0,
       input.hasAimInput ? input.aim.y : 0,
+      this.phase === 'night',
     );
-    this.updateHoverOrBuildPreview(state.hud.phase === 'day' && input.inputMode === 'desktop');
+    this.updateHoverOrBuildPreview(this.phase === 'day' && input.inputMode === 'desktop');
     this.drawVirtualSticks();
   }
 
@@ -395,28 +546,33 @@ export class GameplayScene extends Phaser.Scene {
     this.lightingRenderer.setDynamicLightSources(sources);
   }
 
-  private syncHudFromDayState(): void {
+  private syncHudFromState(): void {
     const durationHours = getFuneralDurationHours(
       this.dayState.funeralToolLevel,
       this.dayState.equippedRareTool,
     );
-    const phase = this.bridge.getState().hud.phase;
     const lightingMood = resolveTargetLightingMood(
-      phase,
+      this.phase,
       this.dayState.clockHours,
       this.devLightingOverride,
     );
 
     this.bridge.updateHud({
+      phase: this.phase,
       dayNumber: this.dayState.dayNumber,
       nightsSurvived: this.dayState.nightsSurvived,
       clockHours: this.dayState.clockHours,
       funeralsDoneToday: this.dayState.funeralsDoneToday,
       unlockedZone: this.dayState.unlockedZone,
       unlockedZones: Array.from(this.getEffectiveUnlockedZones()),
+      hp: this.keeperHp,
+      maxHp: KEEPER_BASE_STATS.baseHp,
+      mana: this.keeperMana,
+      maxMana: KEEPER_BASE_STATS.baseMaxMana,
       gold: this.dayState.wallet.gold,
       faith: this.dayState.wallet.faith,
       relics: this.dayState.wallet.relics,
+      zombiesRemaining: this.zombiesRemaining,
       canStartNight: canStartNight(this.dayState.funeralsDoneToday, this.dayState.graves.size),
       isDusk: isDuskReached(this.dayState.clockHours, durationHours),
       lightingMood,
@@ -426,6 +582,7 @@ export class GameplayScene extends Phaser.Scene {
         iron_spikes: this.dayState.defenseInventory.iron_spikes,
         lantern_post: this.dayState.defenseInventory.lantern_post,
       },
+      fps: this.displayedFps,
     });
   }
 
@@ -457,23 +614,23 @@ export class GameplayScene extends Phaser.Scene {
     }
   }
 
-  private drawAimDirection(aimX: number, aimY: number): void {
+  private drawAimDirection(aimX: number, aimY: number, isCombat: boolean): void {
     this.aimIndicator.clear();
     if (aimX === 0 && aimY === 0) {
       return;
     }
     const startX = this.playerX + aimX * 28;
     const startY = this.playerY - 14 + aimY * 28;
-    const endX = this.playerX + aimX * 46;
-    const endY = this.playerY - 14 + aimY * 46;
+    const endX = this.playerX + aimX * (isCombat ? 54 : 46);
+    const endY = this.playerY - 14 + aimY * (isCombat ? 54 : 46);
 
-    this.aimIndicator.lineStyle(2, 0xd9ae54, 0.78);
+    this.aimIndicator.lineStyle(isCombat ? 2.5 : 2, isCombat ? 0xf7dc92 : 0xd9ae54, 0.85);
     this.aimIndicator.beginPath();
     this.aimIndicator.moveTo(startX, startY);
     this.aimIndicator.lineTo(endX, endY);
     this.aimIndicator.strokePath();
-    this.aimIndicator.fillStyle(0xf7dc92, 0.92);
-    this.aimIndicator.fillCircle(endX, endY, 3);
+    this.aimIndicator.fillStyle(isCombat ? 0xfff2bd : 0xf7dc92, 0.95);
+    this.aimIndicator.fillCircle(endX, endY, isCombat ? 3.5 : 3);
   }
 
   private exitBuildMode(): void {
@@ -483,12 +640,11 @@ export class GameplayScene extends Phaser.Scene {
     }
     this.activeBuildDefense = null;
     this.mapRenderer.clearBuildPreview();
-    this.syncHudFromDayState();
+    this.syncHudFromState();
   }
 
   private selectBuildDefense(defenseType: DefenseType | null): void {
-    const state = this.bridge.getState();
-    if (state.hud.phase !== 'day') {
+    if (this.phase !== 'day') {
       return;
     }
 
@@ -505,10 +661,10 @@ export class GameplayScene extends Phaser.Scene {
 
     this.activeBuildDefense = defenseType;
     this.mapRenderer.clearHighlight();
-    if (state.activeDialog !== null) {
+    if (this.bridge.getState().activeDialog !== null) {
       this.bridge.setDialog(null);
     }
-    this.syncHudFromDayState();
+    this.syncHudFromState();
   }
 
   private handleEscapeKey(): void {
@@ -649,7 +805,7 @@ export class GameplayScene extends Phaser.Scene {
     if (
       this.simPaused ||
       state.screen !== 'playing' ||
-      state.hud.phase !== 'day' ||
+      this.phase !== 'day' ||
       state.activeDialog !== null
     ) {
       return;
@@ -751,7 +907,10 @@ export class GameplayScene extends Phaser.Scene {
       }
 
       if (!unlockedZones.has(tile.zoneId)) {
-        const remaining = countRemainingPlotsInZone(this.dayState.graves, this.dayState.unlockedZone);
+        const remaining = countRemainingPlotsInZone(
+          this.dayState.graves,
+          this.dayState.unlockedZone,
+        );
         const currentZone = getZoneById(this.dayState.unlockedZone);
         const targetZone = getZoneById(tile.zoneId);
         this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_LOCKED_GATE);
@@ -859,7 +1018,10 @@ export class GameplayScene extends Phaser.Scene {
         return;
       }
 
-      const remaining = countRemainingPlotsInZone(this.dayState.graves, this.dayState.unlockedZone);
+      const remaining = countRemainingPlotsInZone(
+        this.dayState.graves,
+        this.dayState.unlockedZone,
+      );
       const currentZone = getZoneById(this.dayState.unlockedZone);
       const gateZone = getZoneById(tile.zoneId);
 
@@ -938,6 +1100,101 @@ export class GameplayScene extends Phaser.Scene {
     });
   }
 
+  private handleBeginNight(): void {
+    if (this.phase !== 'day') {
+      return;
+    }
+    if (!canStartNight(this.dayState.funeralsDoneToday, this.dayState.graves.size)) {
+      this.bridge.pushToast(
+        'Perform at least 1 funeral before beginning the night.',
+        'danger',
+      );
+      return;
+    }
+
+    this.exitBuildMode();
+    this.mapRenderer.clearHighlight();
+    this.bridge.setDialog(null);
+
+    const activeGraves = [...this.dayState.graves.values()].filter((g) => !g.consecrated);
+    if (activeGraves.length === 0) {
+      this.completeDawn(true);
+      return;
+    }
+
+    this.devLightingOverride = null;
+    this.phase = 'night';
+    this.keeperHp = KEEPER_BASE_STATS.baseHp;
+    this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
+    this.zombiesRemaining = activeGraves.length;
+    this.keeperSprite.setAlpha(1.0);
+    this.inputManager.setPhase('night');
+    this.nightCombat.beginNight(
+      activeGraves,
+      this.dayState.unlockedZone,
+      this.getEffectiveUnlockedZones(),
+    );
+
+    this.bridge.pushToast(
+      `Night ${this.dayState.dayNumber} begins — ${activeGraves.length} risen dead approach!`,
+      'danger',
+    );
+    this.syncHudFromState();
+  }
+
+  private completeDawn(peaceful: boolean): void {
+    this.nightCombat.reset();
+    const nextDay = startNextDay(
+      this.dayState.dayNumber,
+      this.dayState.nightsSurvived,
+      this.dayState.graves.size,
+    );
+    this.dayState = {
+      ...this.dayState,
+      dayNumber: nextDay.dayNumber,
+      nightsSurvived: nextDay.nightsSurvived,
+      clockHours: nextDay.clockHours,
+      funeralsDoneToday: nextDay.funeralsDoneToday,
+    };
+    this.phase = 'day';
+    this.keeperHp = KEEPER_BASE_STATS.baseHp;
+    this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
+    this.zombiesRemaining = 0;
+    this.keeperSprite.setAlpha(1.0);
+    this.inputManager.setPhase('day');
+
+    this.bridge.pushToast(
+      peaceful
+        ? 'All graves are consecrated — Night passes peacefully!'
+        : `Dawn breaks — Night ${nextDay.nightsSurvived} survived!`,
+      'gold',
+    );
+    this.syncHudFromState();
+  }
+
+  private triggerGameOver(): void {
+    this.nightCombat.reset();
+    this.keeperSprite.setAlpha(1.0);
+    this.zombiesRemaining = 0;
+    this.inputManager.setEnabled(false);
+
+    const outcome = recordRunOutcome(this.dayState.nightsSurvived);
+    this.bridge.setRecords(
+      outcome.records.bestNightsSurvived,
+      this.bridge.getState().hasSavedRun,
+    );
+    this.bridge.setScreen('gameover');
+    this.bridge.setDialog({
+      kind: 'gameOver',
+      nightsSurvived: this.dayState.nightsSurvived,
+      isNewBest: outcome.isNewBest,
+      totalFunerals: this.runStats.totalFunerals,
+      gravesConsecrated: this.runStats.gravesConsecrated,
+      zombiesSlain: this.runStats.zombiesSlain,
+      zonesUnlocked: this.getEffectiveMaxUnlockedZone(),
+    });
+  }
+
   private drawVirtualSticks(): void {
     this.stickOverlay.clear();
     const { left, right } = this.inputManager.getStickVisuals();
@@ -974,18 +1231,27 @@ export class GameplayScene extends Phaser.Scene {
     const active =
       state.screen === 'playing' && !this.simPaused && state.activeDialog === null;
     this.inputManager.setEnabled(active);
-    this.inputManager.setPhase(state.hud.phase);
+    this.inputManager.setPhase(this.phase);
   }
 
   private handleIntent(intent: GameIntent): void {
     switch (intent.type) {
       case 'START_NEW_RUN': {
+        this.nightCombat.reset();
+        this.phase = 'day';
         this.dayState = this.createRunDayState();
         this.lightingState = createLightingState('day');
         this.activeBuildDefense = null;
+        this.ownedRareItems.clear();
+        this.keeperHp = KEEPER_BASE_STATS.baseHp;
+        this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
+        this.zombiesRemaining = 0;
+        this.runStats = { totalFunerals: 0, gravesConsecrated: 0, zombiesSlain: 0 };
         this.devUnlockedZones.clear();
         this.devLightingOverride = null;
         this.facing = 'down';
+        this.keeperSprite.setAlpha(1.0);
+        this.inputManager.setPhase('day');
 
         const unlockedZones = this.getEffectiveUnlockedZones();
         this.mapRenderer.resetAllPlots();
@@ -1001,9 +1267,10 @@ export class GameplayScene extends Phaser.Scene {
         this.playerY = this.map.spawnTile.y * TILE_SIZE + TILE_SIZE / 2;
         this.syncKeeperTransform();
         this.playKeeperAnim(false);
+        this.mapRenderer.updateChapelRoofOcclusion(this.playerX, this.playerY, 1);
         this.lastAreaName = 'Chapel Courtyard';
         this.bridge.updateHud(createInitialHudSnapshot());
-        this.syncHudFromDayState();
+        this.syncHudFromState();
         this.bridge.setDialog(null);
         this.bridge.setPaused(false);
         this.bridge.setScreen('playing');
@@ -1016,6 +1283,9 @@ export class GameplayScene extends Phaser.Scene {
       }
 
       case 'PERFORM_FUNERAL': {
+        if (this.phase !== 'day') {
+          break;
+        }
         const tile = getTileAt(this.map, intent.tileX, intent.tileY);
         const plot = tile?.plotId ? this.plotsById.get(tile.plotId) : undefined;
         if (!plot) {
@@ -1034,6 +1304,10 @@ export class GameplayScene extends Phaser.Scene {
         }
 
         this.dayState = res.state;
+        this.runStats.totalFunerals += 1;
+        if (res.grave.consecrated) {
+          this.runStats.gravesConsecrated += 1;
+        }
         this.mapRenderer.updatePlotVisual(
           res.grave.plotId,
           res.grave.plotTier,
@@ -1042,7 +1316,7 @@ export class GameplayScene extends Phaser.Scene {
         this.refreshDynamicLightSources();
         this.mapRenderer.clearHighlight();
         this.bridge.closeDialog();
-        this.syncHudFromDayState();
+        this.syncHudFromState();
 
         let consecrationNote = '';
         if (res.faithSpent > 0) {
@@ -1074,6 +1348,9 @@ export class GameplayScene extends Phaser.Scene {
       }
 
       case 'CONSECRATE_GRAVE': {
+        if (this.phase !== 'day') {
+          break;
+        }
         const tile = getTileAt(this.map, intent.tileX, intent.tileY);
         const plot = tile?.plotId ? this.plotsById.get(tile.plotId) : undefined;
         if (!plot) {
@@ -1088,11 +1365,12 @@ export class GameplayScene extends Phaser.Scene {
         }
 
         this.dayState = res.state;
+        this.runStats.gravesConsecrated += 1;
         this.mapRenderer.updatePlotVisual(res.grave.plotId, res.grave.plotTier, true);
         this.refreshDynamicLightSources();
         this.mapRenderer.clearHighlight();
         this.bridge.closeDialog();
-        this.syncHudFromDayState();
+        this.syncHudFromState();
         this.bridge.pushToast(
           'Grave consecrated! 0 zombies will rise from this plot.',
           'faith',
@@ -1129,33 +1407,19 @@ export class GameplayScene extends Phaser.Scene {
         }
         this.mapRenderer.updateUnlockedZones(this.getEffectiveUnlockedZones());
         this.refreshStaticLightSources();
-        this.syncHudFromDayState();
+        this.syncHudFromState();
         break;
       }
 
       // TEMPORARY QA: override lighting mood for Day/Dusk/Night visual review
       case 'DEV_SET_LIGHTING_MOOD': {
         this.devLightingOverride = intent.mood;
-        this.syncHudFromDayState();
+        this.syncHudFromState();
         break;
       }
 
       case 'BEGIN_NIGHT': {
-        if (!canStartNight(this.dayState.funeralsDoneToday, this.dayState.graves.size)) {
-          this.bridge.pushToast(
-            'Complete at least 1 funeral before beginning the night.',
-            'danger',
-          );
-          break;
-        }
-
-        this.exitBuildMode();
-        this.bridge.closeDialog();
-        const active = countActiveUnconsecratedGraves(this.dayState.graves);
-        this.bridge.pushToast(
-          `Night Combat arrives in Milestone 4 — ${active} unconsecrated grave${active === 1 ? '' : 's'} would rise tonight.`,
-          'info',
-        );
+        this.handleBeginNight();
         break;
       }
 
@@ -1169,6 +1433,10 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'RETURN_TO_TITLE':
+        this.nightCombat.reset();
+        this.phase = 'day';
+        this.keeperSprite.setAlpha(1.0);
+        this.inputManager.setPhase('day');
         this.exitBuildMode();
         this.mapRenderer.clearHighlight();
         this.bridge.setDialog(null);
@@ -1193,7 +1461,7 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'USE_POTION':
-        this.bridge.pushToast('Potions unlock with Night Combat in Milestone 4.', 'info');
+        this.bridge.pushToast('Potions shop unlocks in Milestone 5.', 'info');
         break;
 
       case 'USE_SKILL':

@@ -45,7 +45,7 @@
 - **Canvas Layer (`z-index: 0`):** Occupies `100vw × 100dvh` with `touch-action: none` and `user-select: none`.
 - **UI Overlay Root (`z-index: 10`):** `pointer-events: none` by default; only interactive HUD elements and open dialogs enable `pointer-events: auto`.
 - **HUD Elements:**
-  - **Top-Left:** Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`) and current area/Zone badge.
+  - **Top-Left:** Small, unobtrusive **FPS readout** (throttled ~4 Hz from `game.loop.actualFps` for performance visibility across desktop and mobile), followed by the Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`) and current area/Zone badge.
   - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; visually highlights/pulses once Dusk is reached and no further funerals fit before `22:00`; hidden at night), **Fullscreen toggle icon button**, and **Pause / Save (`☰`)** button.
     - **Fullscreen Toggle Button (immediately next to Pause `☰`):** Uses the standard Fullscreen API (`requestFullscreen()` / `exitFullscreen()`) with a best-effort landscape orientation lock on mobile, updates its icon and active state on `fullscreenchange`, and is hidden automatically when unsupported (e.g., iPhone Safari browser tabs). Safe-area insets (`env(safe-area-inset-*)`) and dynamic viewport height (`100dvh`) keep the HUD and playfield properly framed in landscape fullscreen on mobile devices.
   - **Bottom-Center Vitals & Action Bar Stack:**
@@ -70,7 +70,7 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 | :--- | :--- | :--- | :--- |
 | **Move** | `W A S D` (or Arrow keys) | Left Virtual Analog Stick (left screen zone) | Left Stick |
 | **Aim** | Mouse cursor (world space) | Right Virtual Analog Stick (right screen zone) | Right Stick |
-| **Primary Fire (Night)** | Hold Left Mouse Button | Push Right Stick past outer fire threshold (`> 0.65`) | Right Trigger (`RT`) |
+| **Primary Fire (Night)** | Hold Left Mouse Button (fires continuously toward cursor; no auto-aim) | Drag Right Stick past outer fire threshold (`> 0.65`, auto-fires continuously in stick direction; no auto-aim) | Right Trigger (`RT`) |
 | **Use Skill (`1–4`)** | Keys `1`, `2`, `3`, `4` (or click slot) | Tap Skill Slot `S1–S4` | `LB`, `RB`, `X`, `Y` |
 | **Use HP / Mana Potion** | `Q` (HP) / `E` (Mana) or click button | Tap HP / MP Potion button | D-Pad Left / Right |
 | **Daytime Square Action** | Hover square + Left-click square | Tap square directly on the map | Focus cursor / `A` |
@@ -81,9 +81,14 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 - **Right Aim & Fire Stick:** Touching the lower-right zone spawns the **Aim Stick**.
   - Inner deadzone (`0.0 – 0.15`): no rotation change.
   - Mid ring (`0.15 – 0.65`): aims weapon without firing (optional precision positioning).
-  - Outer ring (`> 0.65`): aims **and** fires continuously.
+  - Outer ring (`> 0.65`): aims **and** auto-fires continuously in the stick's aim direction (**no auto-aim**).
 - **Multi-Touch Isolation:** Each stick locks to its own `pointerId`; tapping a skill or potion button uses a separate pointer and never drops active stick movement.
 - **Daytime Simplification:** During Day, the Right Aim/Fire stick is disabled so tapping anywhere on the map cleanly selects squares without accidental firing. The Left Move stick remains available for walking around the graveyard (or players can tap squares directly).
+- **Combat Readability Overlays (Night):**
+  - **Always-visible crisp pixel HP bars** rendered above all living zombies.
+  - **Floating damage numbers** rising smoothly upward and fading out over **`1.0 s`**.
+  - **Off-Screen Last-Zombie Directional Indicator:** When all scheduled spawn bursts have erupted and only **1 living zombie** remains outside the visible camera view, a crisp screen-edge directional arrow/pip points toward that zombie.
+  - **Keeper Hit Feedback:** Brief hit flash, subtle screen shake, and **`0.6 s` post-hit invulnerability frames**.
 
 ---
 
@@ -105,7 +110,7 @@ The entire graveyard map is partitioned into discrete **square tiles (64×64 px)
 
 | Square Type | Available Actions (Within `2.5` Tiles) |
 | :--- | :--- |
-| **Empty Grave Plot** *(Unlocked Zone)* | **1-Step Direct `Perform Funeral` Dialog** — shows **only currently unlocked Plot Tiers (`1–5`, 1 unlocked per Zone)** with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. Displays clean tier prices (`Free`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold`) without redundant `"Need X gold upfront"` text, **hides raw weakening percentages**, and shows only qualitative strength wording (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively`). Includes a **3-way consecration choice (None / Faith / Relic)** paid upfront (Global Upfront Resource Rule: player must already possess all required Gold, Faith, and/or Relics before performing any action), plus clock advance (`08:00 → 12:00`) and Gold/Faith payout preview. Disabled if insufficient daylight remains (`clockHours + duration > 22`). |
+| **Empty Grave Plot** *(Unlocked Zone)* | **1-Step Direct `Perform Funeral` Dialog** — shows **only currently unlocked Plot Tiers (`1–5`, 1 unlocked per Zone)** with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. Displays clean tier prices (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold`) without redundant `"Need X gold upfront"` text, **hides raw weakening percentages**, and shows only qualitative strength wording (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively`). Includes a **3-way consecration choice (None / Faith / Relic)** paid upfront (Global Upfront Resource Rule: player must already possess all required Gold, Faith, and/or Relics before performing any action), plus clock advance (`08:00 → 12:00`) and Gold/Faith payout preview. Disabled if insufficient daylight remains (`clockHours + duration > 22`). |
 | **Occupied Grave (Unconsecrated)** | Shows grave status (Plot Tier, spawned archetype). Actions: **Consecrate with Faith** (shows cost, upfront), **Consecrate with Relic** (if `≥ 1` Relic, upfront). |
 | **Occupied Grave (Consecrated)** | Shows status (*"Consecrated — Peaceful"*). No combat threat. |
 | **Walkable Alley / Path Square** *(Empty)* | **Outside Build Mode:** Clicking/tapping does **not** open a dialog. **Inside Daytime Building Bar Build Mode:** Shows a translucent ghost preview within reach (`<= 2.5` tiles); clicking/tapping places **one** structure and immediately **exits Build Mode**. |
@@ -159,7 +164,7 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen (
    - **Settings** (Master/SFX/Music volume, Screen Shake toggle).
 2. **Tile Action Picker & 1-Step Direct `Perform Funeral` Dialog:**
    - Clicking/tapping an in-range (`<= 2.5` tiles) **Empty Grave Plot** opens the **`Perform Funeral` Dialog directly (1-step)**; other interactive squares (occupied graves, placed defenses, locked gates) open a compact contextual dialog with **zero debug coordinate footers** or internal tile type labels (never e.g. `"Square (55, 52) · STATION"`).
-   - `Perform Funeral` shows **only currently unlocked Plot Tiers (`1–5`)**, with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. It clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), clean **Plot Tier price** (`Free`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold` — no redundant `"Need X gold upfront"` text), **qualitative weakening wording** (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively` — raw percentages hidden), **3-way Consecration choice (None / Faith / Relic, paid upfront)**, and **Gold / Faith Earned**. Global Upfront Resource Rule applies across all actions.
+   - `Perform Funeral` shows **only currently unlocked Plot Tiers (`1–5`)**, with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. It clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), clean **Plot Tier price** (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold` — no redundant `"Need X gold upfront"` text), **qualitative weakening wording** (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively` — raw percentages hidden), **3-way Consecration choice (None / Faith / Relic, paid upfront)**, and **Gold / Faith Earned**. Global Upfront Resource Rule applies across all actions.
 3. **Blacksmith Dialog (Gold):**
    - Tabs/sections: **Firearms** (buy, upgrade, equip Revolver / Blunderbuss / Crossbow + equip any rare zombie-dropped weapon/tool variants), **Funeral Tools** (upgrade funeral speed), **Supplies & Defenses** (HP Potions, Mana Potions, Iron Spikes, Lantern Posts).
 4. **Weapons Master Dialog (Gold):**

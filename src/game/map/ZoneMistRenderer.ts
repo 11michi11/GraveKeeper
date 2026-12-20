@@ -43,7 +43,9 @@ const PROTRUDE_CHUNK_TILES = 16; // 16 * 128 = 2048px max WebGL-safe canvas chun
 const COARSE_BLOCK_CELLS = 8;
 const ZONE_BOUNDS_PAD_WORLD = 84;
 const MIST_VISIBLE_EPSILON = 0.004;
-const TARGET_STEP_SEC = 1 / 30;
+// 24 Hz mist refresh + small world-locked overscan margin eliminates 60 Hz CPU redraw spikes during smooth panning.
+const TARGET_STEP_SEC = 1 / 24;
+const BUFFER_PAN_MARGIN_CELLS = 12;
 const DISSOLVE_SOFTNESS = 0.35;
 const UPPER_VEIL_MAX_ALPHA = 0.66;
 const VOID_MOTE_COUNT = 48;
@@ -234,6 +236,9 @@ interface ProtrudingBucket {
  * - Locked Zones 2–5 (dissolving organically in ~1.6s upon unlock)
  * - Permanent outer `VOID` perimeter (never dissolves, merges seamlessly with locked Zones,
  *   and displays soft base-faded protruding outer tree crowns and boulders above the fog sea).
+ *
+ * Updates at 24 Hz with world-locked overscan margins so camera panning stays silky and
+ * zero-jitter without triggering synchronous 60 Hz full-frame CPU redraw spikes.
  */
 export class ZoneMistRenderer {
   private readonly scene: Phaser.Scene;
@@ -316,6 +321,8 @@ export class ZoneMistRenderer {
     this.mistLevels = createZoneMistLevels(unlockedZones);
     this.elapsedSec = 0;
     this.renderAccumSec = 0;
+    this.lastOriginX = Number.NaN;
+    this.lastOriginY = Number.NaN;
     this.needsRedraw = true;
     this.syncProtrudingVisibility();
   }
@@ -364,6 +371,7 @@ export class ZoneMistRenderer {
       this.upperImage.setVisible(false);
       this.moteGraphics.clear();
       this.renderAccumSec = 0;
+      this.needsRedraw = true;
       return;
     }
 
@@ -371,50 +379,69 @@ export class ZoneMistRenderer {
       ZONE_MIST_CONFIG.pixelSize,
       Math.ceil(Math.max(viewW / 900, viewH / 520)),
     );
-    const originX = Math.floor(viewX / ps) * ps - ps * 2;
-    const originY = Math.floor(viewY / ps) * ps - ps * 2;
-    const bufW = Math.ceil(viewW / ps) + 5;
-    const bufH = Math.ceil(viewH / ps) + 5;
+    const padWorld = BUFFER_PAN_MARGIN_CELLS * ps;
+    const desiredOriginX = Math.floor((viewX - padWorld) / ps) * ps;
+    const desiredOriginY = Math.floor((viewY - padWorld) / ps) * ps;
+    const desiredBufW = Math.ceil((viewW + padWorld * 2) / ps) + 2;
+    const desiredBufH = Math.ceil((viewH + padWorld * 2) / ps) + 2;
 
-    const originChanged =
-      originX !== this.lastOriginX ||
-      originY !== this.lastOriginY ||
-      ps !== this.lastPixelWorldSize;
-    const sizeChanged = bufW !== this.bufW || bufH !== this.bufH;
+    const viewOutsideBuffer =
+      !Number.isFinite(this.lastOriginX) ||
+      !Number.isFinite(this.lastOriginY) ||
+      ps !== this.lastPixelWorldSize ||
+      viewX < this.lastOriginX ||
+      viewY < this.lastOriginY ||
+      viewX + viewW > this.lastOriginX + this.bufW * ps ||
+      viewY + viewH > this.lastOriginY + this.bufH * ps;
 
-    if (sizeChanged) {
-      this.ensureViewBuffers(bufW, bufH);
-    }
-
-    this.lowerImage.setPosition(originX, originY);
-    this.lowerImage.setScale(ps);
-    this.upperImage.setPosition(originX, originY);
-    this.upperImage.setScale(ps);
+    const sizeMismatch =
+      Math.abs(desiredBufW - this.bufW) > 16 || Math.abs(desiredBufH - this.bufH) > 16;
 
     this.drawSpectralMotes(viewX, viewY, viewW, viewH, ps, voidVisibleInView);
 
     this.renderAccumSec += safeDt;
     const shouldRedraw =
       this.needsRedraw ||
-      originChanged ||
-      sizeChanged ||
+      viewOutsideBuffer ||
+      sizeMismatch ||
       isTransitioning ||
       this.renderAccumSec >= TARGET_STEP_SEC;
 
     if (!shouldRedraw) {
+      // Keep the baked world-aligned mist sheet locked to its original world origin between ticks.
+      this.lowerImage.setPosition(this.lastOriginX, this.lastOriginY);
+      this.lowerImage.setScale(this.lastPixelWorldSize);
+      this.upperImage.setPosition(this.lastOriginX, this.lastOriginY);
+      this.upperImage.setScale(this.lastPixelWorldSize);
       return;
     }
 
+    if (desiredBufW !== this.bufW || desiredBufH !== this.bufH) {
+      this.ensureViewBuffers(desiredBufW, desiredBufH);
+    }
+
     this.needsRedraw = false;
-    this.lastOriginX = originX;
-    this.lastOriginY = originY;
+    this.lastOriginX = desiredOriginX;
+    this.lastOriginY = desiredOriginY;
     this.lastPixelWorldSize = ps;
     this.renderAccumSec =
       this.renderAccumSec >= TARGET_STEP_SEC
         ? this.renderAccumSec % TARGET_STEP_SEC
         : 0;
 
-    this.renderViewMistBuffers(originX, originY, bufW, bufH, ps, voidVisibleInView);
+    this.lowerImage.setPosition(desiredOriginX, desiredOriginY);
+    this.lowerImage.setScale(ps);
+    this.upperImage.setPosition(desiredOriginX, desiredOriginY);
+    this.upperImage.setScale(ps);
+
+    this.renderViewMistBuffers(
+      desiredOriginX,
+      desiredOriginY,
+      this.bufW,
+      this.bufH,
+      ps,
+      voidVisibleInView,
+    );
   }
 
   destroy(): void {

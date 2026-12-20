@@ -7,7 +7,7 @@ This document defines the hand-crafted graveyard topology, pathfinding rules, co
 ## 1. Hand-Crafted Graveyard Map & Pathfinding
 
 ### 1.1 Radial Hub-and-Wings Topology
-The graveyard is a single hand-crafted **square tilemap** (**`64×64` logical world units per square**, rendered with **`128×128 px` hi-res pixel-art textures** for rich 32-bit detail; suggested bounds **`96 × 96` squares** = `6144 × 6144` world units) anchored by a **large central Chapel building (`8×6` squares)** inside a spacious **Chapel Courtyard (`20×16` squares)**, with **5 gated Graveyard Zones** radiating outward around it.
+The graveyard is a single hand-crafted **square tilemap** (**`64×64` logical world units per square**, rendered with **`128×128 px` hi-res pixel-art textures** for rich 32-bit detail; suggested bounds **`96 × 96` squares** = `6144 × 6144` world units) anchored by a **large central Chapel building (visual `8×6` roof/spire, solid stone foundation `8×4`)** inside a spacious **Chapel Courtyard (`20×16` squares)**, with **5 gated Graveyard Zones** radiating outward around it.
 
 - **Organic Environmental Framing:** Non-walkable `WALL` and perimeter areas are richly dressed with dark gothic cypress/orchard trees, mossy boulders, weathered stumps, overgrown mossy turf, and each Zone's cohesive perimeter walls & locked wrought-iron gates. **No static structure or prop renders a synthetic shadow underneath it** (only moving characters render a subtle ground shadow).
 - **Viewport-to-Zone Scale:** At native `1.0×` camera zoom on a `1280×720` screen (~`20×11` visible squares), even **Zone 1** (`~28×19` squares spanning north of the Courtyard) extends comfortably beyond a single screen, encouraging active exploration and camera follow from Day 1.
@@ -25,7 +25,7 @@ The graveyard is a single hand-crafted **square tilemap** (**`64×64` logical wo
      +---------+----------+       ||      +----------+---------+
                |          +-------+-------+          |
                +==========|   CHAPEL      |==========+
-                          |  [8x6 Bldg]   |
+                          |  [8x4 Base]   |
                           |  + Courtyard  |
                           | (2x2/3x2 Stn) |
                           +-------+-------+
@@ -40,7 +40,7 @@ The graveyard is a single hand-crafted **square tilemap** (**`64×64` logical wo
 ### 1.2 Tile Types, Multi-Square Landmarks & Layout Rules
 Every **`64×64 px`** square has one primary `TileType`:
 - `CHAPEL_FLOOR`: Walkable courtyard flooring inside the spacious **`20×16` Chapel Courtyard (`x = 38..57, y = 40..55`, North–South true centerline `x = 48.0`, even parity)**, locked to the **Rustic Cloister Yard (Option B — [`docs/art-references/ref_courtyard_option_b.jpg`](docs/art-references/ref_courtyard_option_b.jpg))** design: darker, rustically worn warm-brown cloister brickwork (`tile_chapel_floor`) base bays paired with prominent brighter warm sandstone bordered walkways (`tile_chapel_walkway`, chiseled cut-stone curb edging) spanning the `4×2` **Chapel Entrance Apron** (`x = 46..49, y = 48..49`, center `48.0`, framed symmetrically by front lanterns at `(45, 48)` and `(50, 48)`), the central `3×3` carved circular cross/sunburst **Medallion Plaza** (`chapel_medallion.png`) centered on exact world centerline **`(48.0, 51.5)`** (`x = 46.5..49.5, y = 50.0..53.0`, top-left `(46.5, 50.0)`, sitting dead-center beneath the Chapel doors and cross spire), and the `2×3` **South Grand Boulevard** (`x = 47..48, y = 53..55`, center `48.0`, framed symmetrically by south lanterns at `(45, 55)` and `(50, 55)`) leading straight into the `2×1` **South Zone 3 Gate** (`x = 47..48, y = 56`, `gate_locked_h2.png`, center `48.0`, aligned 1:1 with Zone 3's `47..48` central cobblestone spine), plus direct walkways to all 5 daytime stations (zero cramping, zero dead-end walkway stubs) and all 4 Courtyard Zone exits (`N/E/S/W`, aligned cleanly with each gateway width — including the `4×1` **North Archway** at `x = 46..49, y = 39`, center `48.0` — and blended into outer Zone cobblestones/dirt via weathered stone gateway thresholds), accented by subtle flat non-blocking sanctuary cosmetics (fallen autumn oak leaves and flush iron rainwater drain grates).
-- `CHAPEL_BUILDING`: Impassable footprint (`8×6` squares = `512×384 px`) of the grand central gothic Chapel landmark (slate roof, stained-glass rose window, buttresses, bell tower), placed at **`x = 44..51, y = 42..47`** (center `48.0`, shifted `2` tiles North to preserve a clean `2`-tile northern promenade `y = 40..41` while opening `8` full front plaza rows `y = 48..55`). Blocks movement and projectiles.
+- `CHAPEL_BUILDING`: Impassable stone foundation footprint (`8×4` squares = `512×256 px`) of the grand central gothic Chapel landmark (slate roof, stained-glass rose window, buttresses, bell tower), placed at **`x = 44..51, y = 44..47`** (center `48.0`). Its visual sprite remains anchored identically (`chapelBottomY` at `y = 48`, rising across `8×6` tiles up through the upper roofline/spire), opening the visible courtyard flooring behind the Chapel (`y = 42..43`, total `4` north rows `y = 40..43`) for walking with smooth **translucent roof occlusion** (`alpha ~0.48`) whenever the Keeper walks behind the upper roofline/spire. Blocks movement and projectiles across the `8×4` foundation.
 - `STATION`: Impassable **multi-square** interactive station footprints well-spaced around the `20×16` Chapel Courtyard (`x = 38..57, y = 40..55`) with zero cramping and zero dead-end walkway stubs (clicking/tapping *any* square of a station opens its Action Dialog; blocks movement and projectiles):
   - **Blacksmith Forge (`blacksmith`, `3×2` — `(39..41, 42..43)`):** `192×128 px` — furnace, anvil, bellows, canopy.
   - **Weapons Master Pavilion (`weapons_master`, `3×2` — `(54..56, 42..43)`):** `192×128 px` — weapon racks, archery target, training post.
@@ -116,13 +116,13 @@ Filling all plots in Zone `N` immediately opens Zone `N+1`, increments `unlocked
 ### 3.2 Funeral Payouts & Plot Tiers (5 Tiers, 1 per Zone)
 Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 Gold / +5 Faith` per higher zone). One new Plot Tier unlocks with each Zone (`1..5`). Player-facing dialogs hide raw percentages and display only the qualitative strength wording below.
 
-| Plot Tier | Unlock Zone | Extra Gold Cost | Player Description | Internal Zombie Weakening | Asset Notes |
+| Plot Tier | Unlock Zone | Extra Gold Cost | Player Description | Internal Zombie Weakening (`HP / DMG / SPD`) | Asset Notes |
 | :--- | :---: | :---: | :--- | :---: | :--- |
-| **Tier 1: Earth Grave** | 1 | `0 Gold` *(Free)* | *"Standard burial"* | `0% HP, 0% DMG` | `tile_grave_t1.png` |
-| **Tier 2: Stone Headstone** | 2 | `25 Gold` | *"Slightly weakens the risen dead"* | **-15% HP, -10% DMG** | `tile_grave_t2.png` |
-| **Tier 3: Stone Tomb** | 3 | `55 Gold` | *"Considerably weakens the risen dead"* | **-30% HP, -20% DMG** | `tile_grave_t3.png` |
-| **Tier 4: Reinforced Crypt** | 4 | `95 Gold` | *"Significantly weakens the risen dead"* | **-45% HP, -30% DMG** | Pending bespoke `tile_grave_t4.png` via Sample-and-Approve *(temporarily reuses `tile_grave_t3.png`)* |
-| **Tier 5: Hallowed Vault** | 5 | `150 Gold` | *"Massively weakens the risen dead"* | **-60% HP, -40% DMG** | Pending bespoke `tile_grave_t5.png` via Sample-and-Approve *(temporarily reuses `tile_grave_t3.png`)* |
+| **Tier 1: Earth Grave** | 1 | `0 Gold` | *"Standard burial"* | `0% HP, 0% DMG, 0% SPD` | `tile_grave_t1.png` |
+| **Tier 2: Stone Headstone** | 2 | `25 Gold` | *"Slightly weakens the risen dead"* | **-15% HP, -10% DMG, -8% SPD** | `tile_grave_t2.png` |
+| **Tier 3: Stone Tomb** | 3 | `55 Gold` | *"Considerably weakens the risen dead"* | **-30% HP, -20% DMG, -16% SPD** | `tile_grave_t3.png` |
+| **Tier 4: Reinforced Crypt** | 4 | `95 Gold` | *"Significantly weakens the risen dead"* | **-45% HP, -30% DMG, -24% SPD** | Pending bespoke `tile_grave_t4.png` via Sample-and-Approve *(temporarily reuses `tile_grave_t3.png`)* |
+| **Tier 5: Hallowed Vault** | 5 | `150 Gold` | *"Massively weakens the risen dead"* | **-60% HP, -40% DMG, -32% SPD** | Pending bespoke `tile_grave_t5.png` via Sample-and-Approve *(temporarily reuses `tile_grave_t3.png`)* |
 
 ### 3.3 Global Upfront Resource Rule, Grave Consecration & Sacrificial Altar
 - **Global Upfront Resource Rule:** The player **must already possess all required Gold, Faith, and/or Relics before performing any action**, even when that action generates resources (e.g., funeral rewards are never credited toward paying the same funeral's plot tier Gold cost or Faith consecration cost).
@@ -137,13 +137,13 @@ Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 
 ## 4. Keeper Stats, Firearms & Rare Drops
 
 ### 4.1 Gravekeeper Base Stats & Mana Progression
-- **Base HP:** `100` (restored to 100% at Dawn).
+- **Base HP:** `100` (restored to 100% at Dawn); **`0.6 s` post-hit invulnerability frames** on enemy/projectile hit (brief hit flash + subtle screen shake) so alley packs cannot instant-kill in one frame.
 - **Move Speed:** `288 px/s` (`4.5 squares/s` on the `64×64 px` grid).
 - **Base Max Mana:** `60` (restored to 100% at Dawn).
 - **Max Mana Upgrades (Chapel Altar — Faith):** 5 levels (`+25 Max Mana` per level → up to `185 Max Mana`; costs `25 / 50 / 85 / 130 / 190 Faith`).
 
 ### 4.2 Gothic Firearms (Blacksmith — Gold)
-All firearms feature **infinite continuous firing** (no reload lock). Each firearm can be upgraded across **5 levels** (`+15% damage` per level, max upgrade level capped by `unlockedZone`).
+All firearms feature **infinite continuous firing** (no reload lock, **no auto-aim** — desktop holds Left Mouse Button toward the mouse cursor; mobile drags the right thumb stick past its outer threshold to fire continuously in the stick's aim direction). The starter **Revolver** is active in Milestone 4; **Blunderbuss** & **Crossbow** unlock via the Blacksmith in Milestone 5. Each firearm can be upgraded across **5 levels** (`+15% damage` per level, max upgrade level capped by `unlockedZone`).
 
 | Firearm | Unlock Zone | Buy Cost | Base DMG | Fire Rate | Projectiles / Behavior | Range |
 | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -210,16 +210,21 @@ Once placed on an `ALLEY` square via the Tile Action Picker, defenses **cannot b
 
 ### 7.1 Zombie Archetype Base Stats (Zone 1, Un-upgraded Plot)
 
+All zombie base movement speeds are tuned to stay at **`<= 50%`** of the Gravekeeper's **`288 px/s`** speed so packs are clearly kiteable through narrow alleys:
+
 | Archetype | Base HP | Speed | Contact / Attack DMG | Behavior |
 | :--- | :---: | :---: | :---: | :--- |
-| **Shambler** | `36` | `145 px/s` | `10` (melee) | Standard pursuer; pressures in numbers. |
-| **Ghoul** | `24` | `240 px/s` | `8` (fast melee) | Rapid alley flanker; punishes standing still. |
-| **Blight Spitter** | `32` | `135 px/s` | `12` (ranged bile, `320 px/s` proj) | Stops at `~384 px` (`6 squares`) line-of-sight to fire telegraphed bile (`2.2 s` cooldown). |
-| **Dread Brute** | `115` | `105 px/s` | `22` (heavy melee) | High-HP juggernaut; resists knockback by `50%`. |
+| **Shambler** | `36` | `115 px/s` *(~40% of Keeper)* | `10` (melee) | Standard pursuer; pressures in numbers. |
+| **Ghoul** | `24` | `144 px/s` *(50% of Keeper)* | `8` (fast melee) | Fast rusher, clearly kiteable; punishes standing still. |
+| **Blight Spitter** | `32` | `100 px/s` *(~35% of Keeper)* | `12` (ranged bile, `320 px/s` proj) | Stops at `~384 px` (`6 squares`) line-of-sight to fire telegraphed bile (`2.2 s` cooldown). |
+| **Dread Brute** | `115` | `82 px/s` *(~28% of Keeper)* | `22` (heavy melee) | High-HP juggernaut; resists knockback by `50%`. |
 
 #### Effective Zombie Stat Formula
 $$\text{FinalHP} = \text{BaseHP} \times \text{ZoneMult}_{\text{HP}} \times (1 - \text{PlotWeakening}_{\text{HP}}) \times (1 - \text{ToolWeakening}_{\text{HP}})$$
-*(Same multiplicative pattern applies to damage, clamped to a minimum floor of `0.35×` base stats so upgraded plots never produce zero-damage enemies.)*
+$$\text{FinalSpeed} = \max\Big(0.35 \times \text{BaseSpeed},\; \text{BaseSpeed} \times (1 - \text{speedWeakeningPct}) \times \prod(1 - \text{ActiveSlow}_{\text{i}})\Big)$$
+*(The same multiplicative weakening pattern applies to HP, damage, and movement speed, clamped to a minimum floor of `0.35×` base stats so upgraded plots and stacked slows never produce zero-damage or frozen enemies.)*
+
+- **Modifiable Zombie Movement Speed:** Zombie movement speed is a **modifiable stat** reduced by upgraded **Plot Tiers** (`speedWeakeningPct`: `0% / -8% / -16% / -24% / -32%`), **Lantern Post light** (`-20%`, Milestone 6), **Iron Spikes** (`-35%`, Milestone 6), and **AoE slow skills** (such as *Hallowed Chains* `-40%` and future AoE slow effects in Milestone 5).
 
 ### 7.2 Staggered Cluster Spawn Algorithm
 At the start of Night (`22:00`):

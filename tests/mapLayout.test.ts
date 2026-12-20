@@ -71,9 +71,18 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     expect(createGraveyardMap()).toEqual(map);
   });
 
-  it('places a large 8x6 central Chapel building, 5 multi-square daytime stations, symmetric Courtyard lanterns, and 2x1 centered South Gate', () => {
-    expect(map.chapelBuilding).toEqual({ x: 44, y: 42, width: 8, height: 6 });
+  it('places an 8x4 central Chapel building with walkable north back-floor, 5 multi-square daytime stations, symmetric Courtyard lanterns, and 2x1 centered South Gate', () => {
+    expect(map.chapelBuilding).toEqual({ x: 44, y: 44, width: 8, height: 4 });
     expect(map.spawnTile).toEqual({ x: 48, y: 51 });
+
+    // Rows y=42 and y=43 across x=44..51 behind the Chapel must be walkable CHAPEL_FLOOR
+    for (let y = 42; y <= 43; y++) {
+      for (let x = 44; x <= 51; x++) {
+        const backTile = getTileAt(map, x, y);
+        expect(backTile?.type, `(${x},${y})`).toBe('CHAPEL_FLOOR');
+        expect(isTileWalkable(backTile, 1), `(${x},${y})`).toBe(true);
+      }
+    }
 
     for (let dy = 0; dy < map.chapelBuilding.height; dy++) {
       for (let dx = 0; dx < map.chapelBuilding.width; dx++) {

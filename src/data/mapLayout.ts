@@ -320,12 +320,12 @@ export function createGraveyardMap(): GraveyardMapData {
     'CHAPEL_FLOOR',
   );
 
-  // Chapel shifted North (44..51, 42..47) leaving 2 north rows (y=40..41) & 8 front plaza rows (y=48..55)
+  // Chapel solid foundation (44..51, 44..47) leaves 4 walkable north rows (y=40..43) behind the Chapel & 8 front plaza rows (y=48..55)
   const chapelBuilding: MultiTileFootprint = {
     x: 44,
-    y: 42,
+    y: 44,
     width: 8,
-    height: 6,
+    height: 4,
   };
   fillRect(
     chapelBuilding.x,

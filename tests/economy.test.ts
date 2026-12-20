@@ -20,6 +20,7 @@ describe('economy simulation', () => {
       goldCost: 0,
       hpWeakeningPct: 0,
       dmgWeakeningPct: 0,
+      speedWeakeningPct: 0,
       weakeningLabel: 'Standard burial',
     });
     expect(getPlotTierConfig(2)).toEqual({
@@ -29,6 +30,7 @@ describe('economy simulation', () => {
       goldCost: 25,
       hpWeakeningPct: 0.15,
       dmgWeakeningPct: 0.1,
+      speedWeakeningPct: 0.08,
       weakeningLabel: 'Slightly weakens the risen dead',
     });
     expect(getPlotTierConfig(3)).toEqual({
@@ -38,6 +40,7 @@ describe('economy simulation', () => {
       goldCost: 55,
       hpWeakeningPct: 0.3,
       dmgWeakeningPct: 0.2,
+      speedWeakeningPct: 0.16,
       weakeningLabel: 'Considerably weakens the risen dead',
     });
     expect(getPlotTierConfig(4)).toEqual({
@@ -47,6 +50,7 @@ describe('economy simulation', () => {
       goldCost: 95,
       hpWeakeningPct: 0.45,
       dmgWeakeningPct: 0.3,
+      speedWeakeningPct: 0.24,
       weakeningLabel: 'Significantly weakens the risen dead',
     });
     expect(getPlotTierConfig(5)).toEqual({
@@ -56,6 +60,7 @@ describe('economy simulation', () => {
       goldCost: 150,
       hpWeakeningPct: 0.6,
       dmgWeakeningPct: 0.4,
+      speedWeakeningPct: 0.32,
       weakeningLabel: 'Massively weakens the risen dead',
     });
   });

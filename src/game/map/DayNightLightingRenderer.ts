@@ -11,10 +11,14 @@ const GLOW_TEX_KEY = 'day_night_glow_view';
 const DEPTH_DARKNESS = 25000;
 const DEPTH_WARM_GLOW = 25001;
 
-// Half-resolution screen-space buffers keep fill-rate smooth at 60 FPS even on 3440x1440 ultrawide.
-const BUFFER_SCALE = 0.5;
+// Quarter-resolution soft-gradient buffers capped at 960x540 cut GPU texture upload bandwidth
+// by 4x on 1440p ultrawide & mobile with visually identical linear-filtered radial gradients.
+const BUFFER_SCALE = 0.25;
+const MAX_BUFFER_W = 960;
+const MAX_BUFFER_H = 540;
 const MIN_BUFFER_PX = 2;
 
+const IDLE_REDRAW_INTERVAL_SEC = 1 / 30;
 const DARKNESS_HIDE_EPSILON = 0.002;
 const WARM_GLOW_HIDE_EPSILON = 0.04;
 const CANDLE_CORE_THRESHOLD = 0.25;
@@ -40,6 +44,19 @@ export class DayNightLightingRenderer {
 
   private staticSources: readonly WorldLightSource[] = [];
   private dynamicSources: readonly WorldLightSource[] = [];
+  private sourcesDirty = true;
+
+  private lastViewOriginX = Number.NaN;
+  private lastViewOriginY = Number.NaN;
+  private lastViewW = 0;
+  private lastViewH = 0;
+  private lastKeeperX = Number.NaN;
+  private lastKeeperY = Number.NaN;
+  private lastOverlayAlpha = -1;
+  private lastWarmIntensity = -1;
+  private lastLightRadiusScale = -1;
+  private lastRedrawTimeSec = -1;
+
   private readonly visibleBuffer: Array<{
     source: WorldLightSource;
     bx: number;
@@ -68,10 +85,12 @@ export class DayNightLightingRenderer {
 
   setStaticLightSources(sources: readonly WorldLightSource[]): void {
     this.staticSources = sources;
+    this.sourcesDirty = true;
   }
 
   setDynamicLightSources(sources: readonly WorldLightSource[]): void {
     this.dynamicSources = sources;
+    this.sourcesDirty = true;
   }
 
   update(
@@ -89,6 +108,7 @@ export class DayNightLightingRenderer {
     if (camW <= 0 || camH <= 0) {
       this.darkImage.setVisible(false);
       this.glowImage.setVisible(false);
+      this.lastRedrawTimeSec = -1;
       return;
     }
 
@@ -96,13 +116,20 @@ export class DayNightLightingRenderer {
     const showGlow = state.warmLightIntensity > WARM_GLOW_HIDE_EPSILON;
 
     if (!showDark && !showGlow) {
-      this.darkImage.setVisible(false);
-      this.glowImage.setVisible(false);
+      if (this.darkImage.visible) {
+        this.darkImage.setVisible(false);
+      }
+      if (this.glowImage.visible) {
+        this.glowImage.setVisible(false);
+      }
+      this.lastRedrawTimeSec = -1;
       return;
     }
 
-    const bufW = Math.max(MIN_BUFFER_PX, Math.ceil(camW * BUFFER_SCALE));
-    const bufH = Math.max(MIN_BUFFER_PX, Math.ceil(camH * BUFFER_SCALE));
+    const scale = Math.min(BUFFER_SCALE, MAX_BUFFER_W / camW, MAX_BUFFER_H / camH);
+    const bufW = Math.max(MIN_BUFFER_PX, Math.ceil(camW * scale));
+    const bufH = Math.max(MIN_BUFFER_PX, Math.ceil(camH * scale));
+    const resized = bufW !== this.bufW || bufH !== this.bufH;
     this.ensureBuffers(bufW, bufH);
 
     if (!this.darkTex || !this.glowTex || !this.darkCtx || !this.glowCtx) {
@@ -118,14 +145,54 @@ export class DayNightLightingRenderer {
     const worldView = camera.worldView;
     const viewOriginX = worldView.width > 0 ? worldView.x : camera.scrollX;
     const viewOriginY = worldView.width > 0 ? worldView.y : camera.scrollY;
+    const timeSec = state.flickerPhaseSec;
+
+    // Throttle stationary flicker redraws to 30 Hz; redraw immediately on camera/mood/source changes.
+    const cameraChanged =
+      resized ||
+      viewOriginX !== this.lastViewOriginX ||
+      viewOriginY !== this.lastViewOriginY ||
+      viewW !== this.lastViewW ||
+      viewH !== this.lastViewH;
+    const moodChanged =
+      Math.abs(state.overlayAlpha - this.lastOverlayAlpha) > 0.002 ||
+      Math.abs(state.warmLightIntensity - this.lastWarmIntensity) > 0.002 ||
+      Math.abs(state.lightRadiusScale - this.lastLightRadiusScale) > 0.002;
+    const keeperMoved =
+      Math.abs(keeperLight.worldX - this.lastKeeperX) > 0.5 ||
+      Math.abs(keeperLight.worldY - this.lastKeeperY) > 0.5;
+    const flickerElapsed =
+      this.lastRedrawTimeSec < 0 ? Number.POSITIVE_INFINITY : Math.abs(timeSec - this.lastRedrawTimeSec);
+
+    if (
+      !this.sourcesDirty &&
+      !cameraChanged &&
+      !moodChanged &&
+      !keeperMoved &&
+      flickerElapsed < IDLE_REDRAW_INTERVAL_SEC
+    ) {
+      return;
+    }
+
+    this.sourcesDirty = false;
+    this.lastViewOriginX = viewOriginX;
+    this.lastViewOriginY = viewOriginY;
+    this.lastViewW = viewW;
+    this.lastViewH = viewH;
+    this.lastKeeperX = keeperLight.worldX;
+    this.lastKeeperY = keeperLight.worldY;
+    this.lastOverlayAlpha = state.overlayAlpha;
+    this.lastWarmIntensity = state.warmLightIntensity;
+    this.lastLightRadiusScale = state.lightRadiusScale;
+    this.lastRedrawTimeSec = timeSec;
+
     const worldToBufX = bufW / viewW;
     const worldToBufY = bufH / viewH;
     const worldToBufRadius = (worldToBufX + worldToBufY) * 0.5;
 
-    // Gather & cull all visible light sources once per frame.
+    // Gather & cull all visible light sources once per redraw.
     const visible = this.visibleBuffer;
     visible.length = 0;
-    const timeSec = state.flickerPhaseSec;
 
     const pushIfVisible = (source: WorldLightSource): void => {
       const margin = source.radiusWorld * 1.5;
@@ -254,8 +321,9 @@ export class DayNightLightingRenderer {
           if (corePos !== null) {
             const cx = (source.worldX + corePos.ox - viewOriginX) * worldToBufX;
             const cy = (source.worldY + corePos.oy - viewOriginY) * worldToBufY;
-            const coreRadius = Math.max(1.5, Math.min(3.2, corePos.radiusPx * zoom * BUFFER_SCALE * flicker));
-            const coreAlpha = Math.min(0.95, 0.55 + 0.4 * state.warmLightIntensity) * Math.min(1.08, flicker);
+            const coreRadius = Math.max(1.2, Math.min(2.8, corePos.radiusPx * zoom * scale * flicker));
+            const coreAlpha =
+              Math.min(0.95, 0.55 + 0.4 * state.warmLightIntensity) * Math.min(1.08, flicker);
 
             const coreGrad = gCtx.createRadialGradient(cx, cy, 0, cx, cy, coreRadius * 2.1);
             coreGrad.addColorStop(0, `rgba(255, 246, 212, ${Math.min(1, coreAlpha).toFixed(4)})`);

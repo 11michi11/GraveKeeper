@@ -29,6 +29,7 @@ export interface HudSnapshot {
   phase: Phase;
   lightingMood: LightingMood;
   devLightingOverride: LightingMood | null; // TEMPORARY QA
+  fps: number;
   dayNumber: number;
   nightsSurvived: number;
   clockHours: number;

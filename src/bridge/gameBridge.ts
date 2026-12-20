@@ -29,6 +29,7 @@ export function createInitialHudSnapshot(): HudSnapshot {
     phase: 'day',
     lightingMood: 'day',
     devLightingOverride: null,
+    fps: 60,
     dayNumber: 1,
     nightsSurvived: 0,
     clockHours: DAY_START_HOUR,

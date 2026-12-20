@@ -13,6 +13,7 @@ describe('GameBridge', () => {
     expect(state.hud.isDusk).toBe(false);
     expect(state.hud.lightingMood).toBe('day');
     expect(state.hud.devLightingOverride).toBeNull();
+    expect(state.hud.fps).toBe(60);
     expect(state.hud.activeBuildDefense).toBeNull();
     expect(state.hud.defenseInventory).toEqual({ iron_spikes: 0, lantern_post: 0 });
     expect(state.hud.unlockedZone).toBe(1);
@@ -38,6 +39,7 @@ describe('GameBridge', () => {
       isDusk: true,
       lightingMood: 'dusk',
       devLightingOverride: 'night',
+      fps: 58,
       activeBuildDefense: 'iron_spikes',
       defenseInventory: { iron_spikes: 3, lantern_post: 1 },
     });
@@ -47,6 +49,7 @@ describe('GameBridge', () => {
     expect(bridge.getState().hud.isDusk).toBe(true);
     expect(bridge.getState().hud.lightingMood).toBe('dusk');
     expect(bridge.getState().hud.devLightingOverride).toBe('night');
+    expect(bridge.getState().hud.fps).toBe(58);
     expect(bridge.getState().hud.activeBuildDefense).toBe('iron_spikes');
     expect(bridge.getState().hud.defenseInventory).toEqual({ iron_spikes: 3, lantern_post: 1 });
 

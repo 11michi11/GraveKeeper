@@ -41,6 +41,9 @@ const BUILD_PREVIEW_VALID_COLOR = 0x7ce692;
 const BUILD_PREVIEW_INVALID_COLOR = 0xe05862;
 const BUILD_PREVIEW_ALPHA = 0.65;
 
+const CHAPEL_OCCLUDED_ALPHA = 0.46;
+const CHAPEL_OCCLUSION_LERP_SPEED = 10;
+
 const UNDERLAY_BASE_TEXTURE_KEYS: readonly string[] = [
   'tile_chapel_floor',
   'tile_path_0',
@@ -172,6 +175,9 @@ export class GraveyardRenderer {
   private readonly buildPreviewOutline: Phaser.GameObjects.Graphics;
   private readonly buildPreviewSprite: Phaser.GameObjects.Image;
 
+  private chapelSprite: Phaser.GameObjects.Image | null = null;
+  private chapelAlpha = 1;
+
   constructor(scene: Phaser.Scene, map: GraveyardMapData, unlockedZone: ZoneId) {
     this.scene = scene;
     this.map = map;
@@ -204,6 +210,43 @@ export class GraveyardRenderer {
     const alpha = 0.06 + Math.sin(time * 0.004) * 0.02;
     for (const glow of this.lanternGlows) {
       glow.setAlpha(alpha);
+    }
+  }
+
+  /**
+   * Smoothly fades the Chapel roofline/spire translucent when the Keeper walks behind
+   * the building's solid north wall so the player never disappears behind the spire.
+   */
+  updateChapelRoofOcclusion(playerX: number, playerY: number, dtSec: number): void {
+    if (!this.chapelSprite) {
+      return;
+    }
+
+    const ch = this.map.chapelBuilding;
+    const leftX = (ch.x - 0.35) * TILE_SIZE;
+    const rightX = (ch.x + ch.width + 0.35) * TILE_SIZE;
+    const topY = (ch.y - 2.65) * TILE_SIZE;
+    const bottomY = (ch.y + 0.35) * TILE_SIZE;
+
+    const behindRoof =
+      playerX >= leftX && playerX <= rightX && playerY >= topY && playerY <= bottomY;
+    const targetAlpha = behindRoof ? CHAPEL_OCCLUDED_ALPHA : 1.0;
+    const delta = targetAlpha - this.chapelAlpha;
+
+    if (Math.abs(delta) <= 0.002) {
+      if (this.chapelAlpha !== targetAlpha) {
+        this.chapelAlpha = targetAlpha;
+        this.chapelSprite.setAlpha(this.chapelAlpha);
+      }
+      return;
+    }
+
+    const blend = Math.min(1, Math.max(0, dtSec) * CHAPEL_OCCLUSION_LERP_SPEED);
+    const nextAlpha = this.chapelAlpha + delta * blend;
+    if (Math.abs(nextAlpha - this.chapelAlpha) > 0.002) {
+      this.chapelAlpha =
+        Math.abs(targetAlpha - nextAlpha) <= 0.002 ? targetAlpha : nextAlpha;
+      this.chapelSprite.setAlpha(this.chapelAlpha);
     }
   }
 
@@ -535,6 +578,8 @@ export class GraveyardRenderer {
     const chapelTargetW = ch.width * TILE_SIZE + 24;
     chapel.setScale(chapelTargetW / chapel.width);
     chapel.setDepth(chapelBottomY);
+    this.chapelSprite = chapel;
+    this.chapelAlpha = 1;
 
     for (const st of this.map.stations) {
       const cx = (st.x + st.width / 2) * TILE_SIZE;

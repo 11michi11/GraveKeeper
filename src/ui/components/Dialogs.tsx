@@ -110,9 +110,7 @@ function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: 
               >
                 <div class="tier-head">
                   <span class="tier-name">{option.name}</span>
-                  <span class="tier-cost">
-                    {option.goldCost === 0 ? 'Free' : `${option.goldCost} Gold`}
-                  </span>
+                  <span class="tier-cost">{`${option.goldCost} Gold`}</span>
                 </div>
                 <div class="tier-desc">
                   <span>{option.weakeningLabel}</span>
@@ -367,7 +365,7 @@ function GameOverDialog({
         <h2 class="dialog-title">Night Claimed the Yard</h2>
         {dialog.isNewBest && (
           <div class="grave-status-wrap">
-            <span class="grave-status-badge is-consecrated">New Best Record!</span>
+            <span class="grave-status-badge is-consecrated">New Best!</span>
           </div>
         )}
 

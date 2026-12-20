@@ -1,0 +1,298 @@
+import {
+  FIREARMS,
+  PLOT_TIERS,
+  RARE_ITEMS,
+  SPAWN_CONFIG,
+  ZOMBIE_ARCHETYPES,
+  getZoneById,
+  type FirearmId,
+  type GraveyardMapData,
+  type PlotTier,
+  type RareItemId,
+  type ZombieArchetypeId,
+  type ZoneId,
+} from '../../data';
+import { isPointBlockedForProjectile } from './collision';
+
+export const KEEPER_HIT_IFRAMES_SEC = 0.6;
+export const FLOATING_DAMAGE_DURATION_SEC = 1.0;
+export const ZOMBIE_COLLISION_RADIUS_PX = 16;
+export const DREAD_BRUTE_COLLISION_RADIUS_PX = 22;
+export const KEEPER_COLLISION_RADIUS_PX = 16;
+
+export interface EffectiveZombieStats {
+  readonly archetypeId: ZombieArchetypeId;
+  readonly name: string;
+  readonly maxHp: number;
+  readonly damage: number;
+  readonly speedPx: number;
+  readonly attackCooldownSec: number;
+  readonly attackRangePx: number;
+  readonly projectileSpeedPx: number | null;
+  readonly knockbackResistance: number;
+  readonly collisionRadiusPx: number;
+}
+
+export interface ZombieHitboxBounds {
+  readonly halfWidthPx: number;
+  readonly topOffsetPx: number;
+  readonly bottomOffsetPx: number;
+}
+
+export interface ProjectileShotSpec {
+  readonly angleRad: number;
+  readonly speedPx: number;
+  readonly rangePx: number;
+  readonly damage: number;
+  readonly pierceCount: number;
+  readonly knockbackPx: number;
+  readonly burnDps: number;
+  readonly burnDurationSec: number;
+}
+
+export interface ScreenEdgeIndicator {
+  readonly visible: boolean;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly angleRad: number;
+}
+
+const ZOMBIE_HITBOX_BOUNDS: Readonly<Record<ZombieArchetypeId, ZombieHitboxBounds>> = {
+  shambler: { halfWidthPx: 22, topOffsetPx: 54, bottomOffsetPx: 18 },
+  ghoul: { halfWidthPx: 20, topOffsetPx: 46, bottomOffsetPx: 16 },
+  blight_spitter: { halfWidthPx: 22, topOffsetPx: 52, bottomOffsetPx: 18 },
+  dread_brute: { halfWidthPx: 28, topOffsetPx: 68, bottomOffsetPx: 20 },
+};
+
+function clamp01(value: number): number {
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+export function getZombieHitboxBounds(archetypeId: ZombieArchetypeId): ZombieHitboxBounds {
+  return ZOMBIE_HITBOX_BOUNDS[archetypeId];
+}
+
+export function isPointInZombieHitbox(
+  px: number,
+  py: number,
+  zombieX: number,
+  zombieY: number,
+  archetypeId: ZombieArchetypeId,
+  paddingPx = 6,
+): boolean {
+  const bounds = ZOMBIE_HITBOX_BOUNDS[archetypeId];
+  return (
+    Math.abs(px - zombieX) <= bounds.halfWidthPx + paddingPx &&
+    py >= zombieY - bounds.topOffsetPx - paddingPx &&
+    py <= zombieY + bounds.bottomOffsetPx + paddingPx
+  );
+}
+
+export function applySpeedModifiers(
+  effectiveBaseSpeedPx: number,
+  slowMultipliers: readonly number[],
+  archetypeBaseSpeedPx = effectiveBaseSpeedPx,
+): number {
+  let speed = effectiveBaseSpeedPx;
+  for (const mult of slowMultipliers) {
+    speed *= mult;
+  }
+  const floorPx = Math.round(archetypeBaseSpeedPx * SPAWN_CONFIG.minStatMultiplierFloor);
+  return Math.max(floorPx, Math.round(speed));
+}
+
+export function computeEffectiveZombieStats(
+  archetypeId: ZombieArchetypeId,
+  zoneId: ZoneId,
+  plotTier: PlotTier,
+  toolWeakeningPct = 0,
+): EffectiveZombieStats {
+  const def = ZOMBIE_ARCHETYPES[archetypeId];
+  const zone = getZoneById(zoneId);
+  const tier = PLOT_TIERS[plotTier];
+
+  const rawHpMult =
+    zone.zombieHpMult * (1 - tier.hpWeakeningPct) * (1 - clamp01(toolWeakeningPct));
+  const hpMult = Math.max(SPAWN_CONFIG.minStatMultiplierFloor, rawHpMult);
+  const maxHp = Math.max(1, Math.round(def.baseHp * hpMult));
+
+  const rawDmgMult = zone.zombieDmgMult * (1 - tier.dmgWeakeningPct);
+  const dmgMult = Math.max(SPAWN_CONFIG.minStatMultiplierFloor, rawDmgMult);
+  const damage = Math.max(1, Math.round(def.damage * dmgMult));
+
+  const speedMult = Math.max(SPAWN_CONFIG.minStatMultiplierFloor, 1 - tier.speedWeakeningPct);
+  const speedPx = Math.max(1, Math.round(def.speedPx * speedMult));
+
+  const collisionRadiusPx =
+    archetypeId === 'dread_brute' ? DREAD_BRUTE_COLLISION_RADIUS_PX : ZOMBIE_COLLISION_RADIUS_PX;
+
+  return {
+    archetypeId: def.id,
+    name: def.name,
+    maxHp,
+    damage,
+    speedPx,
+    attackCooldownSec: def.attackCooldownSec,
+    attackRangePx: def.attackRangePx,
+    projectileSpeedPx: def.projectileSpeedPx ?? null,
+    knockbackResistance: def.knockbackResistance,
+    collisionRadiusPx,
+  };
+}
+
+export function computeWeaponShotSpecs(
+  firearmId: FirearmId,
+  weaponLevel: number,
+  aimAngleRad: number,
+  equippedRareFirearm: RareItemId | null = null,
+  rng: () => number = Math.random,
+): readonly ProjectileShotSpec[] {
+  const def = FIREARMS[firearmId];
+  const levelMult = 1 + Math.max(0, weaponLevel - 1) * def.upgradeDamagePctPerLevel;
+  const rareCandidate = equippedRareFirearm !== null ? RARE_ITEMS[equippedRareFirearm] : null;
+  const rare =
+    rareCandidate !== null &&
+    rareCandidate.slot === 'firearm' &&
+    rareCandidate.baseFirearmId === firearmId
+      ? rareCandidate
+      : null;
+
+  const damage = Math.max(1, Math.round(def.baseDamage * levelMult));
+  const pierceCount = def.pierceCount + (rare?.extraPierce ?? 0);
+  const knockbackPx = def.knockbackPx * (1 + (rare?.knockbackBonusPct ?? 0));
+  const burnDps = rare?.burnDps ?? 0;
+  const burnDurationSec = rare?.burnDurationSec ?? 0;
+  const spreadRad = (def.spreadDeg * Math.PI) / 180;
+
+  if (def.pellets <= 1) {
+    const jitter = (rng() - 0.5) * spreadRad;
+    return [
+      {
+        angleRad: aimAngleRad + jitter,
+        speedPx: def.projectileSpeedPx,
+        rangePx: def.rangePx,
+        damage,
+        pierceCount,
+        knockbackPx,
+        burnDps,
+        burnDurationSec,
+      },
+    ];
+  }
+
+  const shots: ProjectileShotSpec[] = [];
+  const startOffset = -spreadRad / 2;
+  const step = spreadRad / (def.pellets - 1);
+  for (let i = 0; i < def.pellets; i++) {
+    shots.push({
+      angleRad: aimAngleRad + startOffset + step * i,
+      speedPx: def.projectileSpeedPx,
+      rangePx: def.rangePx,
+      damage,
+      pierceCount,
+      knockbackPx,
+      burnDps,
+      burnDurationSec,
+    });
+  }
+  return shots;
+}
+
+export function computeDamageAgainstZombie(
+  baseDamage: number,
+  archetypeId: ZombieArchetypeId,
+  equippedRareFirearm: RareItemId | null = null,
+  insideLanternLight = false,
+): number {
+  let dmg = baseDamage;
+
+  if (
+    equippedRareFirearm === 'silver_revolver' &&
+    (archetypeId === 'dread_brute' || archetypeId === 'blight_spitter')
+  ) {
+    dmg *= 1 + (RARE_ITEMS.silver_revolver.bonusVsHeavyPct ?? 0);
+  }
+
+  if (equippedRareFirearm === 'sanctified_crossbow' && insideLanternLight) {
+    dmg *= 1 + (RARE_ITEMS.sanctified_crossbow.lanternLightBonusPct ?? 0);
+  }
+
+  return Math.max(1, Math.round(dmg));
+}
+
+export function computeKnockbackImpulse(
+  baseKnockbackPx: number,
+  knockbackResistance: number,
+): number {
+  return Math.max(0, baseKnockbackPx * (1 - clamp01(knockbackResistance)));
+}
+
+export function hasProjectileLineOfSight(
+  map: GraveyardMapData,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  unlockedZone: ZoneId,
+  unlockedZones?: ReadonlySet<ZoneId>,
+  stepPx = 16,
+): boolean {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const distance = Math.hypot(dx, dy);
+  const safeStep = Math.max(1, stepPx);
+  const steps = Math.max(1, Math.ceil(distance / safeStep));
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const sampleX = x0 + dx * t;
+    const sampleY = y0 + dy * t;
+    if (isPointBlockedForProjectile(map, sampleX, sampleY, unlockedZone, unlockedZones)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function computeScreenEdgeIndicator(
+  targetWorldX: number,
+  targetWorldY: number,
+  viewLeft: number,
+  viewTop: number,
+  viewWidth: number,
+  viewHeight: number,
+  marginPx = 42,
+): ScreenEdgeIndicator {
+  const insideX = targetWorldX >= viewLeft && targetWorldX <= viewLeft + viewWidth;
+  const insideY = targetWorldY >= viewTop && targetWorldY <= viewTop + viewHeight;
+
+  if (insideX && insideY) {
+    return {
+      visible: false,
+      screenX: 0,
+      screenY: 0,
+      angleRad: 0,
+    };
+  }
+
+  const centerWorldX = viewLeft + viewWidth / 2;
+  const centerWorldY = viewTop + viewHeight / 2;
+  const dx = targetWorldX - centerWorldX;
+  const dy = targetWorldY - centerWorldY;
+  const angleRad = Math.atan2(dy, dx);
+
+  const halfInsetW = Math.max(1, viewWidth / 2 - marginPx);
+  const halfInsetH = Math.max(1, viewHeight / 2 - marginPx);
+  const tx = dx !== 0 ? halfInsetW / Math.abs(dx) : Number.POSITIVE_INFINITY;
+  const ty = dy !== 0 ? halfInsetH / Math.abs(dy) : Number.POSITIVE_INFINITY;
+  const t = Math.min(tx, ty);
+
+  return {
+    visible: true,
+    screenX: viewWidth / 2 + dx * t,
+    screenY: viewHeight / 2 + dy * t,
+    angleRad,
+  };
+}

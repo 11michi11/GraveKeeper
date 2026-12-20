@@ -106,6 +106,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
   const isDesktop = hud.inputMode === 'desktop';
   const isDuskReady = hud.phase === 'day' && hud.canStartNight && hud.isDusk;
   const activeLightOverride = hud.devLightingOverride ?? null;
+  const fpsValue = Math.max(0, Math.round(hud.fps));
 
   const activeBuildLabel =
     hud.activeBuildDefense === 'iron_spikes'
@@ -119,6 +120,9 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
       <header class="hud-top">
         <div class="hud-top-left">
           <div class="phase-row">
+            <div class="fps-badge" aria-label={`Frames per second: ${fpsValue}`}>
+              {fpsValue} FPS
+            </div>
             <div class="phase-pill">
               {hud.phase === 'day'
                 ? `Day ${hud.dayNumber} · ${formatClock(hud.clockHours)}`

@@ -7,6 +7,7 @@ export interface PlotTierDefinition {
   readonly goldCost: number;
   readonly hpWeakeningPct: number;
   readonly dmgWeakeningPct: number;
+  readonly speedWeakeningPct: number;
   readonly weakeningLabel: string;
 }
 
@@ -40,6 +41,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
     goldCost: 0,
     hpWeakeningPct: 0,
     dmgWeakeningPct: 0,
+    speedWeakeningPct: 0,
     weakeningLabel: 'Standard burial',
   },
   2: {
@@ -49,6 +51,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
     goldCost: 25,
     hpWeakeningPct: 0.15,
     dmgWeakeningPct: 0.1,
+    speedWeakeningPct: 0.08,
     weakeningLabel: 'Slightly weakens the risen dead',
   },
   3: {
@@ -58,6 +61,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
     goldCost: 55,
     hpWeakeningPct: 0.3,
     dmgWeakeningPct: 0.2,
+    speedWeakeningPct: 0.16,
     weakeningLabel: 'Considerably weakens the risen dead',
   },
   4: {
@@ -67,6 +71,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
     goldCost: 95,
     hpWeakeningPct: 0.45,
     dmgWeakeningPct: 0.3,
+    speedWeakeningPct: 0.24,
     weakeningLabel: 'Significantly weakens the risen dead',
   },
   5: {
@@ -76,6 +81,7 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
     goldCost: 150,
     hpWeakeningPct: 0.6,
     dmgWeakeningPct: 0.4,
+    speedWeakeningPct: 0.32,
     weakeningLabel: 'Massively weakens the risen dead',
   },
 };

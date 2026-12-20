@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COURTYARD_RECT,
   createGraveyardMap,
   getTileAt,
   type GraveyardMapData,
@@ -40,6 +41,8 @@ import {
  * - 'F' = CHAPEL_FLOOR
  * - '.' = ALLEY (floorKind: 'dirt')
  * - '#' = WALL (floorKind: 'dirt')
+ * - 'M' = 1x1 monument (WALL + smallStructure, floorKind: 'dirt')
+ * - 'm' = 1x1 monument on cobblestone (WALL + smallStructure, floorKind: 'path')
  * - 'V' = VOID
  */
 function makePathGridMap(rows: readonly string[]): GraveyardMapData {
@@ -57,6 +60,15 @@ function makePathGridMap(rows: readonly string[]): GraveyardMapData {
         tiles.push({ x, y, type: 'GATE', zoneId: 2, floorKind: 'path' });
       } else if (ch === 'F') {
         tiles.push({ x, y, type: 'CHAPEL_FLOOR' });
+      } else if (ch === 'M' || ch === 'm') {
+        tiles.push({
+          x,
+          y,
+          type: 'WALL',
+          wallVariant: 'stone_wall',
+          smallStructure: 'statue',
+          floorKind: ch === 'm' ? 'path' : 'dirt',
+        });
       } else if (ch === '#') {
         tiles.push({ x, y, type: 'WALL', wallVariant: 'stone_wall', floorKind: 'dirt' });
       } else if (ch === 'V') {
@@ -274,11 +286,14 @@ describe('Courtyard Threshold & Edge Overlays (All 4 Gateways)', () => {
       expect(getCourtyardEdgeDirections(map, 57, y)).toEqual([1]);
     }
 
-    // South Zone 3 Gate: (47..49, 56) -> threshold 2 (South); Courtyard rim (47..49, 55) -> edge [2]
-    for (let x = 47; x <= 49; x++) {
+    // South Zone 3 Gate: (47..48, 56) -> threshold 2 (South); Courtyard rim (47..48, 55) -> edge [2]
+    for (let x = 47; x <= 48; x++) {
       expect(getCourtyardThresholdDirection(map, x, 56)).toBe(2);
       expect(getCourtyardEdgeDirections(map, x, 55)).toEqual([2]);
     }
+    // (49, 56) is now stone_wall, no longer part of the South Gate
+    expect(getCourtyardThresholdDirection(map, 49, 56)).toBeNull();
+    expect(getCourtyardEdgeDirections(map, 49, 55)).toEqual([]);
 
     // West Zone 4 Gate: (37, 47..49) -> threshold 3 (West); Courtyard rim (38, 47..49) -> edge [3]
     for (let y = 47; y <= 49; y++) {
@@ -403,14 +418,24 @@ describe('Split Neighbor-Floor Wall Underlays (resolveWallSplitUnderlay)', () =>
   });
 });
 
-describe('Spacious Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics', () => {
-  it('places COURTYARD_MEDALLION at (47..49, 50..52) centered on spawnTile (48, 51) and chapel_altar at (43..44, 52..53) with >= 4 rows clearance from Chapel doors', () => {
+describe('Centered Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics (x = 48.0 Symmetry)', () => {
+  it('centers COURTYARD_MEDALLION at (48.0, 51.5) with (x: 46.5, y: 50, sizeTiles: 3), symmetric 4x2 Apron, 2x3 South Boulevard, and E-W Avenue', () => {
     const map = createGraveyardMap();
 
-    expect(COURTYARD_MEDALLION).toEqual({ x: 47, y: 50, sizeTiles: 3 });
+    expect(COURTYARD_MEDALLION).toEqual({
+      x: 46.5,
+      y: 50,
+      sizeTiles: 3,
+      centerX: 48,
+      centerY: 51.5,
+    });
+    expect(COURTYARD_MEDALLION.x + COURTYARD_MEDALLION.sizeTiles / 2).toBe(
+      COURTYARD_MEDALLION.centerX,
+    );
+    expect(COURTYARD_MEDALLION.y + COURTYARD_MEDALLION.sizeTiles / 2).toBe(
+      COURTYARD_MEDALLION.centerY,
+    );
     expect(map.spawnTile).toEqual({ x: 48, y: 51 });
-    expect(COURTYARD_MEDALLION.x + 1).toBe(map.spawnTile.x);
-    expect(COURTYARD_MEDALLION.y + 1).toBe(map.spawnTile.y);
 
     const chapelAltar = map.stations.find((s) => s.id === 'chapel_altar');
     expect(chapelAltar).toBeDefined();
@@ -421,25 +446,68 @@ describe('Spacious Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics', 
     // Rows 48, 49, 50, 51 between Chapel doors (y=47) and Chapel Altar (y=52) = 4 full clear rows
     expect(chapelAltar!.y - chapelSouthEdgeY - 1).toBeGreaterThanOrEqual(4);
 
-    for (let dy = 0; dy < COURTYARD_MEDALLION.sizeTiles; dy++) {
-      for (let dx = 0; dx < COURTYARD_MEDALLION.sizeTiles; dx++) {
-        const x = COURTYARD_MEDALLION.x + dx;
-        const y = COURTYARD_MEDALLION.y + dy;
+    // 2x3 medallion core (47..48, 50..52) is owned by medallion; (46, 51) & (49, 51) stay walkway tiles
+    for (let y = 50; y <= 52; y++) {
+      for (let x = 47; x <= 48; x++) {
         const tile = getTileAt(map, x, y);
-
         expect(isCourtyardMedallionTile(x, y)).toBe(true);
         expect(tile?.type).toBe('CHAPEL_FLOOR');
         expect(isCourtyardWalkwayTile(x, y)).toBe(false);
         expect(getCourtyardWalkwayMask(x, y)).toBeNull();
       }
+      expect(isCourtyardMedallionTile(46, y)).toBe(false);
+      expect(isCourtyardMedallionTile(49, y)).toBe(false);
     }
 
-    // Grand Apron connects flush north into Chapel front doors (y=47, x=47..49)
-    for (let x = 47; x <= 49; x++) {
-      expect(isCourtyardWalkwayTile(x, 48)).toBe(true);
-      const mask = getCourtyardWalkwayMask(x, 48);
-      expect(mask).not.toBeNull();
-      expect((mask! & WALKWAY_BIT_N) !== 0).toBe(true);
+    // Symmetric 4x2 Grand Apron (46..49, 48..49): doors connect at (47..48, 47); south curb stays closed at y=49
+    for (let y = 48; y <= 49; y++) {
+      for (let x = 46; x <= 49; x++) {
+        expect(isCourtyardWalkwayTile(x, y)).toBe(true);
+      }
+    }
+    expect(getCourtyardWalkwayMask(46, 48)).toBe(WALKWAY_BIT_E | WALKWAY_BIT_S);
+    expect(getCourtyardWalkwayMask(47, 48)).toBe(
+      WALKWAY_BIT_N | WALKWAY_BIT_E | WALKWAY_BIT_S | WALKWAY_BIT_W,
+    );
+    expect(getCourtyardWalkwayMask(48, 48)).toBe(
+      WALKWAY_BIT_N | WALKWAY_BIT_E | WALKWAY_BIT_S | WALKWAY_BIT_W,
+    );
+    expect(getCourtyardWalkwayMask(49, 48)).toBe(WALKWAY_BIT_S | WALKWAY_BIT_W);
+
+    expect(getCourtyardWalkwayMask(46, 49)).toBe(WALKWAY_BIT_N | WALKWAY_BIT_E);
+    expect(getCourtyardWalkwayMask(47, 49)).toBe(WALKWAY_BIT_N | WALKWAY_BIT_E | WALKWAY_BIT_W);
+    expect(getCourtyardWalkwayMask(48, 49)).toBe(WALKWAY_BIT_N | WALKWAY_BIT_E | WALKWAY_BIT_W);
+    expect(getCourtyardWalkwayMask(49, 49)).toBe(WALKWAY_BIT_N | WALKWAY_BIT_W);
+
+    // Symmetric 2x3 South Grand Boulevard (47..48, 53..55): north curb closed at y=53, flush with South Gate (47..48, 56)
+    for (let y = 53; y <= 55; y++) {
+      expect(isCourtyardWalkwayTile(46, y)).toBe(false);
+      expect(isCourtyardWalkwayTile(47, y)).toBe(true);
+      expect(isCourtyardWalkwayTile(48, y)).toBe(true);
+      expect(isCourtyardWalkwayTile(49, y)).toBe(false);
+    }
+    expect(getCourtyardWalkwayMask(47, 53)).toBe(WALKWAY_BIT_E | WALKWAY_BIT_S);
+    expect(getCourtyardWalkwayMask(48, 53)).toBe(WALKWAY_BIT_S | WALKWAY_BIT_W);
+    expect(getCourtyardWalkwayMask(47, 55)).toBe(WALKWAY_BIT_N | WALKWAY_BIT_E | WALKWAY_BIT_S);
+    expect(getCourtyardWalkwayMask(48, 55)).toBe(WALKWAY_BIT_N | WALKWAY_BIT_S | WALKWAY_BIT_W);
+
+    // Symmetric E-W Avenue (41..46, 51) & (49..54, 51) merges horizontally into the medallion's E/W arms
+    for (let x = 41; x <= 46; x++) {
+      expect(isCourtyardWalkwayTile(x, 51)).toBe(true);
+    }
+    for (let x = 49; x <= 54; x++) {
+      expect(isCourtyardWalkwayTile(x, 51)).toBe(true);
+    }
+    expect(getCourtyardWalkwayMask(46, 51)).toBe(WALKWAY_BIT_E | WALKWAY_BIT_W);
+    expect(getCourtyardWalkwayMask(49, 51)).toBe(WALKWAY_BIT_E | WALKWAY_BIT_W);
+
+    // Entire Courtyard walkway layout is strictly mirror-symmetric across x = 48.0 (x <-> 95 - x)
+    for (let y = COURTYARD_RECT.y0; y <= COURTYARD_RECT.y1; y++) {
+      for (let x = COURTYARD_RECT.x0; x <= COURTYARD_RECT.x1; x++) {
+        expect(isCourtyardWalkwayTile(x, y), `mirror symmetry at (${x},${y})`).toBe(
+          isCourtyardWalkwayTile(95 - x, y),
+        );
+      }
     }
   });
 
@@ -525,7 +593,6 @@ describe('Spacious Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics', 
         tiles: [
           [47, 56],
           [48, 56],
-          [49, 56],
         ],
         expectedBitFromWalkway: WALKWAY_BIT_S,
         stepToWalkway: [0, -1],
@@ -584,7 +651,7 @@ describe('Spacious Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics', 
     expect(visited.size).toBe(networkSet.size);
   });
 
-  it('places courtyard drains and autumn leaves strictly on open non-walkway, non-medallion CHAPEL_FLOOR tiles', () => {
+  it('places courtyard drains and autumn leaves strictly on open non-walkway, non-medallion, non-lantern, non-station CHAPEL_FLOOR tiles', () => {
     const map = createGraveyardMap();
     const lanternKeys = new Set(map.courtyardLanterns.map((l) => `${l.x},${l.y}`));
 
@@ -600,6 +667,13 @@ describe('Spacious Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics', 
       expect(tile.type).toBe('CHAPEL_FLOOR');
       expect(isCourtyardWalkwayTile(tile.x, tile.y)).toBe(false);
       expect(isCourtyardMedallionTile(tile.x, tile.y)).toBe(false);
+      // Also clear of the medallion's outer half-tile columns (46 & 49, rows 50..52)
+      const inMedallionBounds =
+        tile.x >= Math.floor(COURTYARD_MEDALLION.x) &&
+        tile.x < Math.ceil(COURTYARD_MEDALLION.x + COURTYARD_MEDALLION.sizeTiles) &&
+        tile.y >= COURTYARD_MEDALLION.y &&
+        tile.y < COURTYARD_MEDALLION.y + COURTYARD_MEDALLION.sizeTiles;
+      expect(inMedallionBounds).toBe(false);
       expect(lanternKeys.has(`${tile.x},${tile.y}`)).toBe(false);
 
       if (cosmetic === 'drain') {
@@ -612,5 +686,213 @@ describe('Spacious Chapel Courtyard Walkways, Medallion & Sanctuary Cosmetics', 
     expect(drainCount).toBe(4);
     expect(leavesCount).toBeGreaterThanOrEqual(14);
     expect(leavesCount).toBeLessThanOrEqual(18);
+  });
+});
+
+describe('Monuments are ordinary ground (Bug 1)', () => {
+  it('feathers path tiles beside a dirt monument but keeps them flush against structural walls', () => {
+    const grid = makePathGridMap([
+      '.M#',
+      '.P#',
+      '..#',
+    ]);
+    // N is a dirt monument (feathered), E is the long side of a structural wall (flush)
+    expect(computePathBlobMask(grid, 1, 1)).toBe(WALL_BIT_E);
+
+    const monumentOnPath = makePathGridMap([
+      '.m.',
+      '.P.',
+      '...',
+    ]);
+    // A monument whose own floorKind is 'path' counts as a connected stone path neighbor
+    expect(computePathBlobMask(monumentOnPath, 1, 1)).toBe(WALL_BIT_N);
+  });
+
+  it('classifies a monument neighbour by its real floor in resolveWallSplitUnderlay', () => {
+    const grid = makePathGridMap([
+      '.M.',
+      '.#.',
+      '.m.',
+    ]);
+    expect(resolveWallSplitUnderlay(grid, 1, 1)).toEqual({
+      topLeft: 'dirt',
+      topRight: 'dirt',
+      bottomLeft: 'dirt',
+      bottomRight: 'dirt',
+    });
+    const pathBelow = makePathGridMap([
+      '...',
+      '###',
+      'mmm',
+    ]);
+    expect(resolveWallSplitUnderlay(pathBelow, 1, 1)).toEqual({
+      topLeft: 'dirt',
+      topRight: 'dirt',
+      bottomLeft: 'path',
+      bottomRight: 'path',
+    });
+  });
+
+  it('feathers every real-map path tile beside a monument unless that monument sits on path, while structural-wall sides stay flush', () => {
+    const map = createGraveyardMap();
+    const dirs = [
+      [0, -1, WALL_BIT_N],
+      [1, 0, WALL_BIT_E],
+      [0, 1, WALL_BIT_S],
+      [-1, 0, WALL_BIT_W],
+    ] as const;
+
+    let besideMonument = 0;
+    let besideStructural = 0;
+    let besideWallEnd = 0;
+    for (const tile of map.tiles) {
+      if (tile.type === 'WALL' || tile.floorKind !== 'path') continue;
+      const mask = computePathBlobMask(map, tile.x, tile.y);
+      for (const [dx, dy, bit] of dirs) {
+        const n = getTileAt(map, tile.x + dx, tile.y + dy);
+        if (n?.type !== 'WALL') continue;
+        if (n.smallStructure) {
+          besideMonument += 1;
+          expect((mask & bit) !== 0).toBe(n.floorKind === 'path');
+        } else {
+          // Flush along a wall's long side; feathered at a wall tip with dirt on both sides
+          const isDirt = (x: number, y: number) => {
+            const t = getTileAt(map, x, y);
+            if (!t || t.type === 'VOID' || isStonePathTile(t)) return false;
+            return t.type !== 'WALL' || t.smallStructure !== undefined;
+          };
+          const dirtBeside =
+            isDirt(n.x - Math.abs(dy), n.y - Math.abs(dx)) &&
+            isDirt(n.x + Math.abs(dy), n.y + Math.abs(dx));
+          if (dirtBeside) {
+            besideWallEnd += 1;
+          } else {
+            besideStructural += 1;
+          }
+          expect((mask & bit) !== 0).toBe(!dirtBeside);
+        }
+      }
+    }
+    expect(besideMonument).toBeGreaterThan(0);
+    expect(besideStructural).toBeGreaterThan(0);
+    expect(besideWallEnd).toBeGreaterThan(0);
+  });
+
+  it('continues dirt around a wall end that touches a path instead of showing square cobble patches', () => {
+    const grid = makePathGridMap([
+      '.#.',
+      '.#.',
+      'PPP',
+    ]);
+    expect(resolveWallSplitUnderlay(grid, 1, 1)).toEqual({
+      topLeft: 'dirt',
+      topRight: 'dirt',
+      bottomLeft: 'dirt',
+      bottomRight: 'dirt',
+    });
+    expect(computePathBlobMask(grid, 1, 2) & WALL_BIT_N).toBe(0);
+  });
+
+  it('classifies real-map monuments as open ground and never as structural walls', () => {
+    const map = createGraveyardMap();
+    for (const t of map.tiles) {
+      if (t.type !== 'WALL' || !t.smallStructure) continue;
+      expect(isStonePathTile(t)).toBe(t.floorKind === 'path');
+    }
+  });
+});
+
+describe('Strict Courtyard side ownership (Bug 2b)', () => {
+  it('shows chapel floor only in the inward quadrants of every Courtyard perimeter wall', () => {
+    const map = createGraveyardMap();
+    let perimeterWalls = 0;
+    for (let y = 39; y <= 56; y++) {
+      for (let x = 37; x <= 58; x++) {
+        if (!(x === 37 || x === 58 || y === 39 || y === 56)) continue;
+        const t = getTileAt(map, x, y)!;
+        if (t.type !== 'WALL') continue;
+        perimeterWalls += 1;
+        const q = resolveWallSplitUnderlay(map, x, y);
+        const inwardCols = x === 37 ? ['Right'] : x === 58 ? ['Left'] : ['Left', 'Right'];
+        const inwardRows = y === 39 ? ['bottom'] : y === 56 ? ['top'] : ['top', 'bottom'];
+        for (const row of ['top', 'bottom']) {
+          for (const col of ['Left', 'Right']) {
+            const kind = q[`${row}${col}` as keyof typeof q];
+            const inward = inwardRows.includes(row) && inwardCols.includes(col);
+            if (inward) {
+              expect(kind, `(${x},${y}) ${row}${col}`).toBe('chapel');
+            } else {
+              expect(kind, `(${x},${y}) ${row}${col}`).not.toBe('chapel');
+            }
+          }
+        }
+      }
+    }
+    expect(perimeterWalls).toBeGreaterThan(40);
+  });
+
+  it('keeps chapel floor off the outward half of a Courtyard perimeter wall even when the outward side is solid wall', () => {
+    // Courtyard interior (38..57, 40..55) walled in by '#' everywhere else
+    const rows: string[] = [];
+    for (let y = 0; y < 60; y++) {
+      let row = '';
+      for (let x = 0; x < 60; x++) {
+        row += x >= 38 && x <= 57 && y >= 40 && y <= 55 ? 'F' : '#';
+      }
+      rows.push(row);
+    }
+    const grid = makePathGridMap(rows);
+
+    expect(resolveWallSplitUnderlay(grid, 45, 39)).toEqual({
+      topLeft: 'turf',
+      topRight: 'turf',
+      bottomLeft: 'chapel',
+      bottomRight: 'chapel',
+    });
+    expect(resolveWallSplitUnderlay(grid, 45, 56)).toEqual({
+      topLeft: 'chapel',
+      topRight: 'chapel',
+      bottomLeft: 'turf',
+      bottomRight: 'turf',
+    });
+    expect(resolveWallSplitUnderlay(grid, 37, 45)).toEqual({
+      topLeft: 'turf',
+      topRight: 'chapel',
+      bottomLeft: 'turf',
+      bottomRight: 'chapel',
+    });
+    expect(resolveWallSplitUnderlay(grid, 58, 45)).toEqual({
+      topLeft: 'chapel',
+      topRight: 'turf',
+      bottomLeft: 'chapel',
+      bottomRight: 'turf',
+    });
+    // Corners keep exactly one inward quadrant
+    expect(resolveWallSplitUnderlay(grid, 37, 39)).toEqual({
+      topLeft: 'turf',
+      topRight: 'turf',
+      bottomLeft: 'turf',
+      bottomRight: 'chapel',
+    });
+    expect(resolveWallSplitUnderlay(grid, 58, 56)).toEqual({
+      topLeft: 'chapel',
+      topRight: 'turf',
+      bottomLeft: 'turf',
+      bottomRight: 'turf',
+    });
+  });
+
+  it('never leaks chapel floor outward of the Courtyard midline on any structural wall', () => {
+    const map = createGraveyardMap();
+    for (const t of map.tiles) {
+      if (t.type !== 'WALL' || t.smallStructure) continue;
+      const q = resolveWallSplitUnderlay(map, t.x, t.y);
+      const outward = (ox: number, oy: number) =>
+        t.x + ox < 37.5 || t.x + ox >= 58.5 || t.y + oy < 39.5 || t.y + oy >= 56.5;
+      if (q.topLeft === 'chapel') expect(outward(0, 0)).toBe(false);
+      if (q.topRight === 'chapel') expect(outward(0.5, 0)).toBe(false);
+      if (q.bottomLeft === 'chapel') expect(outward(0, 0.5)).toBe(false);
+      if (q.bottomRight === 'chapel') expect(outward(0.5, 0.5)).toBe(false);
+    }
   });
 });

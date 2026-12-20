@@ -1,4 +1,4 @@
-import { getTileAt, type GraveyardMapData, type MapTile } from '../../data';
+import { COURTYARD_RECT, getTileAt, type GraveyardMapData, type MapTile } from '../../data';
 import {
   WALL_BIT_E,
   WALL_BIT_N,
@@ -16,7 +16,18 @@ export const WALKWAY_BIT_E = 2;
 export const WALKWAY_BIT_S = 4;
 export const WALKWAY_BIT_W = 8;
 
-export const COURTYARD_MEDALLION = { x: 47, y: 50, sizeTiles: 3 } as const;
+/**
+ * Flush `3x3` gothic plaza medallion centered dead-on the Chapel Courtyard true centerline
+ * (`x = 48.0`, `y = 51.5`). Top-left `(46.5, 50)` resolves to exact integer pixel `(2976, 3200)`
+ * at `TILE_SIZE = 64`.
+ */
+export const COURTYARD_MEDALLION = {
+  x: 46.5,
+  y: 50,
+  sizeTiles: 3,
+  centerX: 48,
+  centerY: 51.5,
+} as const;
 
 export type CourtyardCosmeticKind = 'drain' | 'leaves';
 export type CardinalDirection = 0 | 1 | 2 | 3;
@@ -44,16 +55,16 @@ function buildCourtyardWalkwaySet(): ReadonlySet<string> {
     }
   };
 
-  // Chapel Entrance Grand Apron (47..49, 48..49) connecting Chapel doors (47..49, 47) to Medallion (47..49, 50..52)
-  addRect(47, 48, 49, 49);
+  // Chapel Entrance Grand Apron (46..49, 48..49 — 4x2 centered on x = 48.0, flanked by lanterns 45 & 50)
+  addRect(46, 48, 49, 49);
 
-  // South Grand Boulevard (47..49, 53..55) aligned flush with the 3-tile South Zone 3 Gate (47..49, 56)
-  addRect(47, 53, 49, 55);
+  // South Grand Boulevard (47..48, 53..55 — 2x3 centered on x = 48.0, flush with 2-tile South Zone 3 Gate)
+  addRect(47, 53, 48, 55);
 
-  // Main East-West Courtyard Avenue (y = 51) with symmetric drops serving Sacrificial Altar, Chapel Altar & Chapel Bell
+  // Main East-West Courtyard Avenue (y = 51) + symmetric drops serving Sacrificial Altar, Chapel Altar & Chapel Bell
   addRect(41, 51, 46, 51);
   addRect(41, 51, 41, 53);
-  addRect(50, 51, 54, 51);
+  addRect(49, 51, 54, 51);
   addRect(54, 51, 54, 53);
 
   // West & East Ring Lanes framing the Chapel & serving Blacksmith (39..41, 42..43) & Weapons Master (54..56, 42..43)
@@ -123,25 +134,62 @@ export function isStonePathTile(tile: MapTile | null): boolean {
   );
 }
 
+/**
+ * A structural wall is a `WALL` tile without a `smallStructure`. A 1x1 monument (a `WALL` with a
+ * `smallStructure`) is ordinary open ground with a statue on top of it, never a flush wall.
+ */
+function isStructuralWall(tile: MapTile | null): boolean {
+  return tile !== null && tile.type === 'WALL' && tile.smallStructure === undefined;
+}
+
 function isPathBlobConnectedNeighbor(tile: MapTile | null): boolean {
-  return isStonePathTile(tile) || tile?.type === 'WALL';
+  return isStructuralWall(tile) || isStonePathTile(tile);
+}
+
+/** Walkable or monument ground that is not paved (mossy dirt). */
+function isOpenDirt(tile: MapTile | null): boolean {
+  return (
+    tile !== null && tile.type !== 'VOID' && !isStructuralWall(tile) && !isStonePathTile(tile)
+  );
+}
+
+/**
+ * Cardinal blob connection from a path tile to its neighbor at `(nx, ny)`. A path runs flush into
+ * the long side of a wall, but the tip of a wall with dirt on both sides does not separate the two
+ * floors, so the path feathers there and the dirt continues around the tip.
+ */
+function isPathBlobConnectedCardinal(
+  map: GraveyardMapData,
+  nx: number,
+  ny: number,
+  horizontal: boolean,
+): boolean {
+  const neighbor = getTileAt(map, nx, ny);
+  if (!isStructuralWall(neighbor)) {
+    return isStonePathTile(neighbor);
+  }
+  const [lx, ly] = horizontal ? [0, 1] : [1, 0];
+  return !(
+    isOpenDirt(getTileAt(map, nx - lx, ny - ly)) && isOpenDirt(getTileAt(map, nx + lx, ny + ly))
+  );
 }
 
 /**
  * Computes the canonical 8-bit neighbor blob mask for a stone path tile at `(x, y)` using
  * the exact same bit layout and diagonal masking as 47-tile wall auto-tiling.
- * Adjacent `WALL` tiles count as connected so cobblestone paths run 100% flush into walls
- * while still feathering organically wherever they meet walkable `dirt` or `VOID`.
+ * Adjacent structural `WALL` tiles count as connected so cobblestone paths run 100% flush into
+ * walls while still feathering organically wherever they meet walkable `dirt`, `VOID`, or a 1x1
+ * monument (a monument only counts as connected when its own `floorKind` is `'path'`).
  */
 export function computePathBlobMask(
   map: GraveyardMapData,
   x: number,
   y: number,
 ): number {
-  const n = isPathBlobConnectedNeighbor(getTileAt(map, x, y - 1));
-  const e = isPathBlobConnectedNeighbor(getTileAt(map, x + 1, y));
-  const s = isPathBlobConnectedNeighbor(getTileAt(map, x, y + 1));
-  const w = isPathBlobConnectedNeighbor(getTileAt(map, x - 1, y));
+  const n = isPathBlobConnectedCardinal(map, x, y - 1, false);
+  const e = isPathBlobConnectedCardinal(map, x + 1, y, true);
+  const s = isPathBlobConnectedCardinal(map, x, y + 1, false);
+  const w = isPathBlobConnectedCardinal(map, x - 1, y, true);
 
   let mask = 0;
   if (n) mask |= WALL_BIT_N;
@@ -240,8 +288,8 @@ export function getCourtyardEdgeDirections(
   return dirs;
 }
 
-function classifyFloorTile(tile: MapTile | null): WallUnderlayKind | null {
-  if (!tile || tile.type === 'WALL') {
+function classifyFloorTile(tile: MapTile | null, allowChapel = true): WallUnderlayKind | null {
+  if (!tile || isStructuralWall(tile)) {
     return null;
   }
   if (
@@ -249,11 +297,12 @@ function classifyFloorTile(tile: MapTile | null): WallUnderlayKind | null {
     tile.type === 'CHAPEL_BUILDING' ||
     tile.type === 'STATION'
   ) {
-    return 'chapel';
+    return allowChapel ? 'chapel' : null;
   }
   if (tile.type === 'VOID') {
     return 'turf';
   }
+  // Open ground (ALLEY / GATE / PLOT) and 1x1 monuments classify by their real floor
   return tile.floorKind === 'path' ? 'path' : 'dirt';
 }
 
@@ -270,32 +319,50 @@ function resolveQuadrant(
     return v;
   }
   if (h !== null && v !== null) {
+    // Dirt and path meeting around a wall corner: keep dirt, so no square cobble patch shows beside it
+    if ((h === 'dirt' && v === 'path') || (h === 'path' && v === 'dirt')) {
+      return 'dirt';
+    }
     return d ?? (h === 'chapel' || v === 'chapel' ? 'chapel' : h);
   }
   return d ?? fallback;
 }
 
 /**
- * Resolves per-quadrant ground underlay kinds (`topLeft`, `topRight`, `bottomLeft`, `bottomRight`)
- * beneath a transparent `WALL` tile at `(x, y)` so opposite sides of any separating wall
- * carry their own neighbor's exact floor type right up to the wall midline.
+ * Returns true if `(x, y)` is one of the Courtyard perimeter wall tiles
+ * (`x = 37 | 58`, `y = 39 | 56`, including the four corners).
  */
-export function resolveWallSplitUnderlay(
+function isCourtyardPerimeterTile(x: number, y: number): boolean {
+  const { x0, y0, x1, y1 } = COURTYARD_RECT;
+  if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) {
+    return false;
+  }
+  return x === x0 - 1 || x === x1 + 1 || y === y0 - 1 || y === y1 + 1;
+}
+
+/**
+ * Resolves a neighbor-floor underlay for the 3x3 neighborhood of `(x, y)`, optionally treating
+ * Courtyard floor as absent so only the real zone-side ground is returned.
+ */
+function resolveNeighborhoodUnderlay(
   map: GraveyardMapData,
   x: number,
   y: number,
+  allowChapel: boolean,
 ): WallSplitUnderlay {
   const center = getTileAt(map, x, y);
+  const at = (dx: number, dy: number): WallUnderlayKind | null =>
+    classifyFloorTile(getTileAt(map, x + dx, y + dy), allowChapel);
 
-  const nG = classifyFloorTile(getTileAt(map, x, y - 1));
-  const eG = classifyFloorTile(getTileAt(map, x + 1, y));
-  const sG = classifyFloorTile(getTileAt(map, x, y + 1));
-  const wG = classifyFloorTile(getTileAt(map, x - 1, y));
+  const nG = at(0, -1);
+  const eG = at(1, 0);
+  const sG = at(0, 1);
+  const wG = at(-1, 0);
 
-  const nwG = classifyFloorTile(getTileAt(map, x - 1, y - 1));
-  const neG = classifyFloorTile(getTileAt(map, x + 1, y - 1));
-  const swG = classifyFloorTile(getTileAt(map, x - 1, y + 1));
-  const seG = classifyFloorTile(getTileAt(map, x + 1, y + 1));
+  const nwG = at(-1, -1);
+  const neG = at(1, -1);
+  const swG = at(-1, 1);
+  const seG = at(1, 1);
 
   const fallback: WallUnderlayKind =
     wG ??
@@ -317,15 +384,50 @@ export function resolveWallSplitUnderlay(
 }
 
 /**
- * Returns true if `(x, y)` lies inside the central `3x3` Chapel Courtyard medallion plaza.
+ * Resolves per-quadrant ground underlay kinds (`topLeft`, `topRight`, `bottomLeft`, `bottomRight`)
+ * beneath a transparent structural `WALL` tile at `(x, y)` so opposite sides of any separating
+ * wall carry their own neighbor's exact floor type right up to the wall midline.
+ *
+ * Courtyard perimeter walls follow strict side ownership: `'chapel'` floor appears only in the
+ * quadrants on the inward (Courtyard) side of the wall midline; outward quadrants always carry the
+ * real zone-side ground (`path` / `dirt` / `turf`), never `'chapel'`.
+ */
+export function resolveWallSplitUnderlay(
+  map: GraveyardMapData,
+  x: number,
+  y: number,
+): WallSplitUnderlay {
+  const full = resolveNeighborhoodUnderlay(map, x, y, true);
+  if (!isCourtyardPerimeterTile(x, y)) {
+    return full;
+  }
+
+  const outward = resolveNeighborhoodUnderlay(map, x, y, false);
+  const { x0, y0, x1, y1 } = COURTYARD_RECT;
+  // The inward half of a perimeter wall is the half on the Courtyard side of its midline:
+  // right half for x = x0 - 1, left half for x = x1 + 1, bottom half for y = y0 - 1, top half for
+  // y = y1 + 1. Along the wall the other axis is unconstrained, so only corners keep one quadrant.
+  const isInward = (right: boolean, bottom: boolean): boolean => {
+    const columnOk = x === x0 - 1 ? right : x === x1 + 1 ? !right : true;
+    const rowOk = y === y0 - 1 ? bottom : y === y1 + 1 ? !bottom : true;
+    return columnOk && rowOk;
+  };
+
+  return {
+    topLeft: isInward(false, false) ? 'chapel' : outward.topLeft,
+    topRight: isInward(true, false) ? 'chapel' : outward.topRight,
+    bottomLeft: isInward(false, true) ? 'chapel' : outward.bottomLeft,
+    bottomRight: isInward(true, true) ? 'chapel' : outward.bottomRight,
+  };
+}
+
+/**
+ * Returns true if `(x, y)` lies inside the `2x3` integer tile core (`47..48, 50..52`) owned by
+ * the centered `3x3` Chapel Courtyard medallion (`x = 46.5..49.5, y = 50..53`).
+ * Keeps `(46, 51)` and `(49, 51)` as walkway tiles merging seamlessly into the medallion's E/W arms.
  */
 export function isCourtyardMedallionTile(x: number, y: number): boolean {
-  return (
-    x >= COURTYARD_MEDALLION.x &&
-    x < COURTYARD_MEDALLION.x + COURTYARD_MEDALLION.sizeTiles &&
-    y >= COURTYARD_MEDALLION.y &&
-    y < COURTYARD_MEDALLION.y + COURTYARD_MEDALLION.sizeTiles
-  );
+  return x >= 47 && x <= 48 && y >= 50 && y <= 52;
 }
 
 /**
@@ -335,31 +437,50 @@ export function isCourtyardMedallionTile(x: number, y: number): boolean {
 function isCourtyardExitTile(x: number, y: number): boolean {
   const isNorthArch = y === 39 && x >= 46 && x <= 49;
   const isEastGate = x === 58 && y >= 47 && y <= 49;
-  const isSouthGate = y === 56 && x >= 47 && x <= 49;
+  const isSouthGate = y === 56 && x >= 47 && x <= 48;
   const isWestGate = x === 37 && y >= 47 && y <= 49;
   return isNorthArch || isEastGate || isSouthGate || isWestGate;
 }
 
 /**
- * Returns true if `(x, y)` is one of the Chapel front entrance door tiles along its south edge.
+ * Returns true if `(x, y)` is one of the Chapel front entrance door tiles along its south edge
+ * (`y = 47, x = 47..48`, centered on `x = 48.0`).
  */
 function isCourtyardChapelDoorTile(x: number, y: number): boolean {
-  return y === 47 && x >= 47 && x <= 49;
+  return y === 47 && x >= 47 && x <= 48;
 }
 
 /**
  * Returns true if `(x, y)` is a Chapel Courtyard paved walkway lane tile.
- * Excludes the `3x3` central medallion plaza, Chapel building, and station footprints.
+ * Excludes the `2x3` central medallion core, Chapel building, and station footprints.
  */
 export function isCourtyardWalkwayTile(x: number, y: number): boolean {
   return COURTYARD_WALKWAY_TILES.has(coordKey(x, y));
 }
 
-function isWalkwayConnector(x: number, y: number): boolean {
+/**
+ * Vertical (`N`/`S`) walkway connector check.
+ * Excludes `isCourtyardMedallionTile` so the south curb on `(47..48, 49)` and north curb on
+ * `(47..48, 53)` stay cleanly closed (avoiding half-tile un-curbed overhang beside the medallion's
+ * 1-tile-wide `47.5..48.5` N/S arms).
+ */
+function isVerticalWalkwayConnector(x: number, y: number): boolean {
+  return (
+    isCourtyardWalkwayTile(x, y) ||
+    isCourtyardChapelDoorTile(x, y) ||
+    isCourtyardExitTile(x, y)
+  );
+}
+
+/**
+ * Horizontal (`E`/`W`) walkway connector check.
+ * Includes `isCourtyardMedallionTile` so `(46, 51)` connects East and `(49, 51)` connects West,
+ * merging invisibly into the medallion's 1-tile-tall East & West arms along `y = 51`.
+ */
+function isHorizontalWalkwayConnector(x: number, y: number): boolean {
   return (
     isCourtyardWalkwayTile(x, y) ||
     isCourtyardMedallionTile(x, y) ||
-    isCourtyardChapelDoorTile(x, y) ||
     isCourtyardExitTile(x, y)
   );
 }
@@ -368,8 +489,8 @@ function isWalkwayConnector(x: number, y: number): boolean {
  * Computes the 4-bit cardinal mask (`N=1, E=2, S=4, W=8`, frame index `0..15` in
  * `tile_chapel_walkway.png`) for a Chapel Courtyard walkway tile at `(x, y)`,
  * or `null` if `(x, y)` is not a walkway tile.
- * Connects smoothly into adjacent walkway tiles, the `3x3` medallion plaza,
- * Chapel front doors (`y=47, x=47..49`), and all 4 zone exits.
+ * Connects smoothly into adjacent walkway tiles, horizontally into the centered medallion arms
+ * (`y = 51`), Chapel front doors (`y = 47, x = 47..48`), and all 4 zone exits.
  */
 export function getCourtyardWalkwayMask(x: number, y: number): number | null {
   if (!isCourtyardWalkwayTile(x, y)) {
@@ -377,10 +498,10 @@ export function getCourtyardWalkwayMask(x: number, y: number): number | null {
   }
 
   let mask = 0;
-  if (isWalkwayConnector(x, y - 1)) mask |= WALKWAY_BIT_N;
-  if (isWalkwayConnector(x + 1, y)) mask |= WALKWAY_BIT_E;
-  if (isWalkwayConnector(x, y + 1)) mask |= WALKWAY_BIT_S;
-  if (isWalkwayConnector(x - 1, y)) mask |= WALKWAY_BIT_W;
+  if (isVerticalWalkwayConnector(x, y - 1)) mask |= WALKWAY_BIT_N;
+  if (isHorizontalWalkwayConnector(x + 1, y)) mask |= WALKWAY_BIT_E;
+  if (isVerticalWalkwayConnector(x, y + 1)) mask |= WALKWAY_BIT_S;
+  if (isHorizontalWalkwayConnector(x - 1, y)) mask |= WALKWAY_BIT_W;
   return mask;
 }
 

@@ -229,6 +229,20 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     expect(computeWallBlobMask(map, 2, 1)).toBe(WALL_BIT_W);
   });
 
+  it('connects Courtyard perimeter walls flanking the Zone 1 North Archway flush into the archway pillars', () => {
+    const map = createGraveyardMap();
+
+    const westWallMask = computeWallBlobMask(map, 45, 39);
+    expect(westWallMask & WALL_BIT_W).toBe(WALL_BIT_W);
+    expect(westWallMask & WALL_BIT_E).toBe(WALL_BIT_E);
+    expect(computeWallBlobIndex(map, 45, 39)).toBe(WALL_BLOB_MASK_TO_INDEX.get(WALL_BIT_E | WALL_BIT_W));
+
+    const eastWallMask = computeWallBlobMask(map, 50, 39);
+    expect(eastWallMask & WALL_BIT_W).toBe(WALL_BIT_W);
+    expect(eastWallMask & WALL_BIT_E).toBe(WALL_BIT_E);
+    expect(computeWallBlobIndex(map, 50, 39)).toBe(WALL_BLOB_MASK_TO_INDEX.get(WALL_BIT_E | WALL_BIT_W));
+  });
+
   it('does not connect to WALL tiles carrying a 1x1 smallStructure (statue/obelisk)', () => {
     const map = makeGridMap([
       '.S.',
@@ -272,31 +286,34 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     expect(computeWallBlobMask(mixedCorner, 2, 2)).toBe(0);
   });
 
-  it('keeps Zone 1 hedges cleanly separated from the Chapel Courtyard stone_wall perimeter', () => {
+  it('never splices differently-styled structural walls (e.g. Zone 1 hedges vs the Courtyard stone_wall perimeter) in createGraveyardMap()', () => {
     const map = createGraveyardMap();
     let checkedBoundaryPairs = 0;
 
-    for (let x = 37; x <= 58; x++) {
-      const northHedge = map.tiles[38 * map.width + x];
-      const southStone = map.tiles[39 * map.width + x];
-      if (
-        northHedge?.type === 'WALL' &&
-        !northHedge.smallStructure &&
-        northHedge.wallVariant === 'hedge' &&
-        southStone?.type === 'WALL' &&
-        !southStone.smallStructure &&
-        southStone.wallVariant === 'stone_wall'
-      ) {
+    const isStructural = (t: { type: string; smallStructure?: unknown } | null | undefined) =>
+      t?.type === 'WALL' && !t.smallStructure;
+
+    // Adjacent areas share one boundary wall, so differing-variant structural neighbors only remain
+    // at single-tile corner joins; the blob mask must still never connect across them.
+    for (const tile of map.tiles) {
+      const east = map.tiles[tile.y * map.width + tile.x + 1];
+      const south = map.tiles[(tile.y + 1) * map.width + tile.x];
+      if (tile.x + 1 < map.width && isStructural(tile) && isStructural(east) && tile.wallVariant !== east!.wallVariant) {
         checkedBoundaryPairs += 1;
-        expect(computeWallBlobMask(map, x, 38) & WALL_BIT_S).toBe(0);
-        expect(computeWallBlobMask(map, x, 39) & WALL_BIT_N).toBe(0);
+        expect(computeWallBlobMask(map, tile.x, tile.y) & WALL_BIT_E).toBe(0);
+        expect(computeWallBlobMask(map, tile.x + 1, tile.y) & WALL_BIT_W).toBe(0);
+      }
+      if (tile.y + 1 < map.height && isStructural(tile) && isStructural(south) && tile.wallVariant !== south!.wallVariant) {
+        checkedBoundaryPairs += 1;
+        expect(computeWallBlobMask(map, tile.x, tile.y) & WALL_BIT_S).toBe(0);
+        expect(computeWallBlobMask(map, tile.x, tile.y + 1) & WALL_BIT_N).toBe(0);
       }
     }
 
     expect(checkedBoundaryPairs).toBeGreaterThan(0);
   });
 
-  it('produces valid 0..46 indices for every structural wall in createGraveyardMap(), including vertical runs and 2x2 clusters', () => {
+  it('produces valid 0..46 indices for every structural wall in createGraveyardMap(), including vertical runs and never a solid 2x2 cluster', () => {
     const map = createGraveyardMap();
     let structuralWallCount = 0;
     let verticalRunCount = 0;
@@ -327,7 +344,8 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
 
     expect(structuralWallCount).toBeGreaterThan(0);
     expect(verticalRunCount).toBeGreaterThan(0);
-    expect(solid2x2CornerCount).toBeGreaterThan(0);
+    // Every wall is one tile thick: a solid 2x2 cluster (corner masks 7/28/112/193) must never exist
+    expect(solid2x2CornerCount).toBe(0);
   });
 
   it('spaces ossuary skull bays irregularly with strictly 1 or 2 plain tiles between consecutive skulls', () => {

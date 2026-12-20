@@ -7,7 +7,15 @@ import {
   type StationPlacement,
   type ZoneId,
 } from '../../data';
-import { extractGateSpans, type GateSpan } from '../core/gateLayout';
+import {
+  extractGateSpans,
+  GATE_PILLAR_TEXTURE_KEY,
+  getArchwayPillars,
+  getGatePillars,
+  type GateSpan,
+  type GateTextureKey,
+  type GatewayPillar,
+} from '../core/gateLayout';
 import {
   COURTYARD_MEDALLION,
   computePathBlobIndex,
@@ -66,10 +74,84 @@ function resolveGraveTextureKey(plotTier: PlotTier, consecrated: boolean): strin
   return 'tile_grave_t1';
 }
 
+interface GateDoorPlacement {
+  readonly srcX: number;
+  readonly srcY: number;
+  readonly srcW: number;
+  readonly srcH: number;
+  readonly destX: number;
+  readonly destY: number;
+  readonly destW: number;
+  readonly destH: number;
+}
+
+/**
+ * Iron-door sub-regions inside the approved locked-gate PNGs (excluding the generic pillars
+ * painted into them; permanent wall-matched pillars come from `gate_pillars.png`).
+ * Horizontal doors span `destX = 40 .. spanPx - 40` behind the stone pillars (`depth = bottom - 6`)
+ * so wrought-iron hinges tuck cleanly behind pillar outlines with zero gap or overlap.
+ * Vertical doors render 1:1 in front of the upper pillar (`depth = bottom - 4`) so bar tips stay
+ * visible over the upper pillar face and tuck cleanly onto the lower cap.
+ */
+const GATE_DOOR_REGIONS: Readonly<Record<GateTextureKey, readonly GateDoorPlacement[]>> = {
+  gate_locked_h2: [
+    {
+      srcX: 45,
+      srcY: 0,
+      srcW: 165,
+      srcH: 128,
+      destX: 40,
+      destY: 0,
+      destW: 176,
+      destH: 128,
+    },
+  ],
+  gate_locked_h3: [
+    {
+      srcX: 55,
+      srcY: 0,
+      srcW: 274,
+      srcH: 128,
+      destX: 40,
+      destY: 0,
+      destW: 304,
+      destH: 128,
+    },
+  ],
+  gate_locked_v3: [
+    {
+      srcX: 58,
+      srcY: 64,
+      srcW: 13,
+      srcH: 65,
+      destX: 58,
+      destY: 64,
+      destW: 13,
+      destH: 65,
+    },
+    {
+      srcX: 0,
+      srcY: 129,
+      srcW: 128,
+      srcH: 140,
+      destX: 0,
+      destY: 129,
+      destW: 128,
+      destH: 140,
+    },
+  ],
+};
+
+interface GateEntry {
+  readonly span: GateSpan;
+  /** Iron doors, chain and padlock: shown only while locked. Pillars are permanent. */
+  readonly doorSprites: readonly Phaser.GameObjects.Image[];
+}
+
 export class GraveyardRenderer {
   private readonly scene: Phaser.Scene;
   private readonly map: GraveyardMapData;
-  private readonly gateSpans: ReadonlyArray<{ span: GateSpan; sprite: Phaser.GameObjects.Image }>;
+  private readonly gates: readonly GateEntry[];
   private readonly plotSprites = new Map<string, Phaser.GameObjects.Image>();
   private readonly lanternGlows: Phaser.GameObjects.Arc[] = [];
   private readonly highlightGraphics: Phaser.GameObjects.Graphics;
@@ -82,7 +164,10 @@ export class GraveyardRenderer {
     this.buildStaticTerrainChunks();
     this.buildCourtyardMedallion();
     this.buildLandmarksAndStations();
-    this.gateSpans = this.buildDynamicGatesAndPlots(unlockedZone);
+    this.gates = this.buildGates();
+    this.updateUnlockedZone(unlockedZone);
+    this.buildArchwayPillars();
+    this.buildPlots();
     this.buildCourtyardLanterns();
     this.buildEnvironmentalProps();
 
@@ -98,8 +183,10 @@ export class GraveyardRenderer {
   }
 
   updateUnlockedZone(unlockedZone: ZoneId): void {
-    for (const { span, sprite } of this.gateSpans) {
-      sprite.setVisible(span.zoneId > unlockedZone);
+    for (const { span, doorSprites } of this.gates) {
+      for (const door of doorSprites) {
+        door.setVisible(span.zoneId > unlockedZone);
+      }
     }
   }
 
@@ -246,8 +333,8 @@ export class GraveyardRenderer {
                   rt.batchDraw(stamp, localX, localY);
                 }
               }
-            } else if (tile.type === 'WALL') {
-              // Split neighbor-floor underlay beneath transparent walls & 1x1 monuments
+            } else if (tile.type === 'WALL' && !tile.smallStructure) {
+              // Structural walls only: split neighbor-floor underlay beneath the transparent wall tile
               const underlay = resolveWallSplitUnderlay(this.map, x, y);
               if (
                 underlay.topLeft === underlay.topRight &&
@@ -270,17 +357,13 @@ export class GraveyardRenderer {
                 rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY + HALF_TILE_SIZE);
               }
 
-              if (tile.smallStructure) {
-                stamp.setTexture(`struct_${tile.smallStructure}`);
-                rt.batchDraw(stamp, localX, localY);
-              } else {
-                const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
-                const wallFrame = computeWallBlobIndex(this.map, x, y);
-                stamp.setTexture(wallKey, wallFrame);
-                rt.batchDraw(stamp, localX, localY);
-              }
+              const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
+              const wallFrame = computeWallBlobIndex(this.map, x, y);
+              stamp.setTexture(wallKey, wallFrame);
+              rt.batchDraw(stamp, localX, localY);
             } else {
-              // ALLEY, GATE, PLOT: continuous mossy dirt base with organic 47-tile cobblestone path overlay
+              // ALLEY, GATE, PLOT and 1x1 monuments (WALL + smallStructure) are ordinary ground:
+              // continuous mossy dirt base with organic 47-tile cobblestone path overlay
               stamp.setTexture(`tile_dirt_${variant}`, '__BASE');
               rt.batchDraw(stamp, localX, localY);
 
@@ -300,6 +383,11 @@ export class GraveyardRenderer {
                 stamp.setTexture(`decal_${tile.floorDecal}`);
                 rt.batchDraw(stamp, localX, localY);
               }
+
+              if (tile.type === 'WALL' && tile.smallStructure) {
+                stamp.setTexture(`struct_${tile.smallStructure}`);
+                rt.batchDraw(stamp, localX, localY);
+              }
             }
           }
         }
@@ -312,9 +400,10 @@ export class GraveyardRenderer {
 
   private buildCourtyardMedallion(): void {
     // Flush 3x3 carved gothic cross/sunburst plaza medallion (384x384 px at 0.5 scale = 192x192 world units)
+    // Top-left (46.5 * 64 = 2976, 50 * 64 = 3200) — exact integer pixels, centered on (48.0, 51.5)
     const medallion = this.scene.add.image(
-      COURTYARD_MEDALLION.x * TILE_SIZE,
-      COURTYARD_MEDALLION.y * TILE_SIZE,
+      Math.round(COURTYARD_MEDALLION.x * TILE_SIZE),
+      Math.round(COURTYARD_MEDALLION.y * TILE_SIZE),
       'chapel_medallion',
     );
     medallion.setOrigin(0, 0);
@@ -352,22 +441,59 @@ export class GraveyardRenderer {
     }
   }
 
-  private buildDynamicGatesAndPlots(
-    unlockedZone: ZoneId,
-  ): ReadonlyArray<{ span: GateSpan; sprite: Phaser.GameObjects.Image }> {
-    const gateEntries: Array<{ span: GateSpan; sprite: Phaser.GameObjects.Image }> = [];
+  private buildGates(): readonly GateEntry[] {
+    return extractGateSpans(this.map).map((span) => {
+      const texture = this.scene.textures.get(span.textureKey);
+      // Horizontal doors tuck behind horizontal pillars (bottom - 5); vertical doors render in front of upper pillar.
+      const doorDepth =
+        (span.y + span.heightTiles) * TILE_SIZE - (span.orientation === 'horizontal' ? 6 : 4);
 
-    for (const span of extractGateSpans(this.map)) {
-      const cx = (span.x + span.widthTiles / 2) * TILE_SIZE;
-      const cy = (span.y + span.heightTiles / 2) * TILE_SIZE;
-      const sprite = this.scene.add.image(cx, cy, span.textureKey);
-      sprite.setOrigin(0.5, 0.5);
-      sprite.setScale(TILE_TEX_SCALE);
-      sprite.setDepth((span.y + span.heightTiles) * TILE_SIZE - 4);
-      sprite.setVisible(span.zoneId > unlockedZone);
-      gateEntries.push({ span, sprite });
+      for (const pillar of getGatePillars(this.map, span)) {
+        this.addPillar(pillar);
+      }
+
+      const doorSprites = GATE_DOOR_REGIONS[span.textureKey].map((region, i) => {
+        const frame = `doors_${i}`;
+        if (!texture.has(frame)) {
+          texture.add(frame, 0, region.srcX, region.srcY, region.srcW, region.srcH);
+        }
+        const door = this.scene.add.image(
+          span.x * TILE_SIZE + region.destX * TILE_TEX_SCALE,
+          span.y * TILE_SIZE + region.destY * TILE_TEX_SCALE,
+          span.textureKey,
+          frame,
+        );
+        door.setOrigin(0, 0);
+        door.setScale(
+          TILE_TEX_SCALE * (region.destW / region.srcW),
+          TILE_TEX_SCALE * (region.destH / region.srcH),
+        );
+        door.setDepth(doorDepth);
+        return door;
+      });
+      return { span, doorSprites };
+    });
+  }
+
+  private buildArchwayPillars(): void {
+    for (const pillar of getArchwayPillars(this.map)) {
+      this.addPillar(pillar);
     }
+  }
 
+  private addPillar(pillar: GatewayPillar): void {
+    const sprite = this.scene.add.image(
+      pillar.x * TILE_SIZE,
+      pillar.y * TILE_SIZE,
+      GATE_PILLAR_TEXTURE_KEY,
+      pillar.frame,
+    );
+    sprite.setOrigin(0, 0);
+    sprite.setScale(TILE_TEX_SCALE);
+    sprite.setDepth((pillar.y + 1) * TILE_SIZE - 5);
+  }
+
+  private buildPlots(): void {
     for (const tile of this.map.tiles) {
       if (tile.type === 'PLOT' && tile.plotId) {
         const px = tile.x * TILE_SIZE + TILE_SIZE / 2;
@@ -378,8 +504,6 @@ export class GraveyardRenderer {
         this.plotSprites.set(tile.plotId, sprite);
       }
     }
-
-    return gateEntries;
   }
 
   private buildCourtyardLanterns(): void {

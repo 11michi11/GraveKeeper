@@ -6,7 +6,15 @@ import {
   type MapTile,
   type ZoneId,
 } from '../src/data';
-import { extractGateSpans } from '../src/game/core/gateLayout';
+import {
+  extractGateSpans,
+  GATE_PILLAR_FRAMES,
+  GATE_PILLAR_TEXTURE_KEY,
+  getArchwayPillars,
+  getGatePillars,
+  resolveHorizontalPillarFrame,
+  ZONE_1_ARCHWAY,
+} from '../src/game/core/gateLayout';
 
 function makeSyntheticGateMap(
   width: number,
@@ -123,7 +131,7 @@ describe('extractGateSpans', () => {
     ]);
   });
 
-  it('extracts exactly 10 GateSpans from createGraveyardMap() covering all 24 GATE tiles cleanly', () => {
+  it('extracts exactly 10 GateSpans from createGraveyardMap() covering all 23 GATE tiles cleanly', () => {
     const map = createGraveyardMap();
     const spans = extractGateSpans(map);
 
@@ -134,8 +142,8 @@ describe('extractGateSpans', () => {
     const v3 = spans.filter((s) => s.textureKey === 'gate_locked_v3');
     const singleTile = spans.filter((s) => s.spanTiles === 1);
 
-    expect(h2).toHaveLength(6);
-    expect(h3).toHaveLength(2);
+    expect(h2).toHaveLength(7);
+    expect(h3).toHaveLength(1);
     expect(v3).toHaveLength(2);
     expect(singleTile).toHaveLength(0);
 
@@ -158,7 +166,21 @@ describe('extractGateSpans', () => {
       expect(s.spanTiles).toBe(3);
     }
 
-    // Verify deterministic IDs, uniqueness, exact 24 covered tiles, zero duplicates, and 1:1 match with map GATE tiles
+    // Verify South Courtyard Zone 3 Gate is centered 2x1 at (47..48, 56)
+    const southCourtyardGate = spans.find((s) => s.x === 47 && s.y === 56);
+    expect(southCourtyardGate).toEqual({
+      id: 'gate_z3_47_56',
+      zoneId: 3,
+      orientation: 'horizontal',
+      x: 47,
+      y: 56,
+      widthTiles: 2,
+      heightTiles: 1,
+      spanTiles: 2,
+      textureKey: 'gate_locked_h2',
+    });
+
+    // Verify deterministic IDs, uniqueness, exact 23 covered tiles, zero duplicates, and 1:1 match with map GATE tiles
     const seenIds = new Set<string>();
     const coveredTiles = new Set<string>();
     let totalCovered = 0;
@@ -185,10 +207,127 @@ describe('extractGateSpans', () => {
     }
 
     const rawGateTiles = map.tiles.filter((t) => t.type === 'GATE');
-    expect(totalCovered).toBe(24);
-    expect(rawGateTiles).toHaveLength(24);
+    expect(totalCovered).toBe(23);
+    expect(rawGateTiles).toHaveLength(23);
     for (const gt of rawGateTiles) {
       expect(coveredTiles.has(`${gt.x},${gt.y}`)).toBe(true);
     }
+  });
+});
+
+describe('wall-matched gateway pillars', () => {
+  const map = createGraveyardMap();
+  const spans = extractGateSpans(map);
+  const variantAt = (x: number, y: number) => getTileAt(map, x, y)?.wallVariant;
+
+  it('exports the dedicated gate_pillars texture key and resolves all horizontal wall variants with stone_wall fallback', () => {
+    expect(GATE_PILLAR_TEXTURE_KEY).toBe('gate_pillars');
+    expect(resolveHorizontalPillarFrame('stone_wall')).toBe(GATE_PILLAR_FRAMES.stone_wall);
+    expect(resolveHorizontalPillarFrame('garden_wall')).toBe(GATE_PILLAR_FRAMES.garden_wall);
+    expect(resolveHorizontalPillarFrame('crypt_wall')).toBe(GATE_PILLAR_FRAMES.crypt_wall);
+    expect(resolveHorizontalPillarFrame('ossuary_wall')).toBe(GATE_PILLAR_FRAMES.ossuary_wall);
+    expect(resolveHorizontalPillarFrame('catacomb_wall')).toBe(GATE_PILLAR_FRAMES.catacomb_wall);
+
+    // Safe fallback for non-gate variants
+    expect(resolveHorizontalPillarFrame('hedge')).toBe(GATE_PILLAR_FRAMES.stone_wall);
+    expect(resolveHorizontalPillarFrame('iron_fence')).toBe(GATE_PILLAR_FRAMES.stone_wall);
+    expect(resolveHorizontalPillarFrame('iron_grate')).toBe(GATE_PILLAR_FRAMES.stone_wall);
+  });
+
+  it('gives every gate pillar the exact wallVariant and gate_pillars frame of the structural wall it touches', () => {
+    const tuck = 40 / 128;
+
+    for (const span of spans) {
+      const [first, second] = getGatePillars(map, span);
+      const vertical = span.orientation === 'vertical';
+      const before = vertical ? ([span.x, span.y - 1] as const) : ([span.x - 1, span.y] as const);
+      const after = vertical
+        ? ([span.x, span.y + span.heightTiles] as const)
+        : ([span.x + span.widthTiles, span.y] as const);
+
+      for (const [x, y] of [before, after]) {
+        expect(getTileAt(map, x, y)?.type).toBe('WALL');
+        expect(getTileAt(map, x, y)?.smallStructure).toBeUndefined();
+      }
+
+      const firstVariant = variantAt(...before);
+      const secondVariant = variantAt(...after);
+      expect(first.wallVariant).toBe(firstVariant);
+      expect(second.wallVariant).toBe(secondVariant);
+
+      if (vertical) {
+        expect(first).toEqual({
+          x: span.x,
+          y: span.y,
+          wallVariant: 'stone_wall',
+          frame: GATE_PILLAR_FRAMES.stone_wall_vertical_upper,
+        });
+        expect(second).toEqual({
+          x: span.x,
+          y: span.y + span.heightTiles - 1,
+          wallVariant: 'stone_wall',
+          frame: GATE_PILLAR_FRAMES.stone_wall_vertical_lower,
+        });
+      } else {
+        expect(first.x).toBeCloseTo(span.x - tuck, 8);
+        expect(first.y).toBe(span.y);
+        expect(first.frame).toBe(resolveHorizontalPillarFrame(first.wallVariant));
+
+        expect(second.x).toBeCloseTo(span.x + span.widthTiles - 1 + tuck, 8);
+        expect(second.y).toBe(span.y);
+        expect(second.frame).toBe(resolveHorizontalPillarFrame(second.wallVariant));
+      }
+    }
+  });
+
+  it('exercises all 5 horizontal pillar frames (0..4) across the 10 gates and archway, including mixed-wall gates', () => {
+    const usedHorizontalFrames = new Set<number>();
+
+    for (const span of spans.filter((s) => s.orientation === 'horizontal')) {
+      for (const pillar of getGatePillars(map, span)) {
+        usedHorizontalFrames.add(pillar.frame);
+      }
+    }
+    for (const pillar of getArchwayPillars(map)) {
+      usedHorizontalFrames.add(pillar.frame);
+    }
+
+    expect([...usedHorizontalFrames].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
+
+    // Explicitly verify mixed-wall Zone 1<->2 and Zone 1<->4 gates
+    const z1ToZ2 = spans.find((s) => s.x === 59 && s.y === 39);
+    expect(z1ToZ2).toBeDefined();
+    const [z12Left, z12Right] = getGatePillars(map, z1ToZ2!);
+    expect(z12Left.wallVariant).toBe('stone_wall');
+    expect(z12Left.frame).toBe(GATE_PILLAR_FRAMES.stone_wall);
+    expect(z12Right.wallVariant).toBe('garden_wall');
+    expect(z12Right.frame).toBe(GATE_PILLAR_FRAMES.garden_wall);
+
+    const z1ToZ4 = spans.find((s) => s.x === 35 && s.y === 39);
+    expect(z1ToZ4).toBeDefined();
+    const [z14Left, z14Right] = getGatePillars(map, z1ToZ4!);
+    expect(z14Left.wallVariant).toBe('ossuary_wall');
+    expect(z14Left.frame).toBe(GATE_PILLAR_FRAMES.ossuary_wall);
+    expect(z14Right.wallVariant).toBe('stone_wall');
+    expect(z14Right.frame).toBe(GATE_PILLAR_FRAMES.stone_wall);
+  });
+
+  it('frames the Zone 1 North Archway (46..49, 39) with two stone_wall frame-0 pillars tucked onto (45, 39) and (50, 39)', () => {
+    expect(ZONE_1_ARCHWAY).toEqual({ x: 46, y: 39, widthTiles: 4 });
+    expect(getTileAt(map, 45, 39)?.wallVariant).toBe('stone_wall');
+    expect(getTileAt(map, 50, 39)?.wallVariant).toBe('stone_wall');
+
+    const [left, right] = getArchwayPillars(map);
+    const tuck = 40 / 128;
+
+    expect(left.wallVariant).toBe('stone_wall');
+    expect(left.frame).toBe(GATE_PILLAR_FRAMES.stone_wall);
+    expect(left.x).toBeCloseTo(46 - tuck, 8);
+    expect(left.y).toBe(39);
+
+    expect(right.wallVariant).toBe('stone_wall');
+    expect(right.frame).toBe(GATE_PILLAR_FRAMES.stone_wall);
+    expect(right.x).toBeCloseTo(49 + tuck, 8);
+    expect(right.y).toBe(39);
   });
 });

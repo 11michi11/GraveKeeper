@@ -57,11 +57,12 @@ const SINGLE_TILE_KEYS: readonly string[] = [
 ];
 
 /**
- * 128x128 px per-frame tile spritesheets under public/assets/tiles/ (13 total):
+ * 128x128 px per-frame tile spritesheets under public/assets/tiles/ (14 total):
  * - 9x 47-tile 8-neighbor Blob Auto-Tile structural wall sheets (1024x768 px, 8x6 grid)
  * - 1x 16-frame cardinal Chapel Courtyard sandstone walkway sheet (512x512 px, 4x4 grid)
  * - 1x 47-tile 8-neighbor organic cobblestone path-to-dirt transition sheet (1024x768 px, 8x6 grid)
  * - 2x 4-frame cardinal Courtyard <-> Zone gateway threshold & edge curb sheets (512x128 px, 4x1 strip)
+ * - 1x 7-frame wall-matched gateway pillars sheet (896x128 px, 7x1 strip)
  */
 const TILE_SPRITESHEET_KEYS: readonly string[] = [
   // 47-Tile Wall Auto-Tile Sheets (9)
@@ -84,6 +85,9 @@ const TILE_SPRITESHEET_KEYS: readonly string[] = [
   // 4-Frame Courtyard <-> Zone Gateway Threshold & Edge Curb Sheets (2)
   'tile_courtyard_threshold',
   'tile_courtyard_edge',
+
+  // 7-Frame Wall-Matched Gateway Pillars Sheet (1)
+  'gate_pillars',
 ];
 
 /**

@@ -6,23 +6,198 @@ Chronological log of implementation progress, architectural & art-direction deci
 
 ---
 
-## Current Snapshot (2026-12-19)
+## Current Snapshot (2026-12-20)
 
 | Milestone | Status | Notes |
 | :--- | :--- | :--- |
 | **M1 — Scaffold, Data & Bridge** | Done | Vite + TypeScript + Phaser 3 + Preact + Vitest + PWA scaffold, static data, typed bridge. |
 | **M2 — Radial Map, Camera & Unified Input** | Done | `96×96` radial graveyard, `8×6` Chapel, 5 multi-square stations, 100 plots across 5 Zones, camera & desktop/mobile input. |
-| **M2.5 — Hi-Bit PNG Overhaul & Desktop UI Scaling** | In Progress — 3 visual fixes specced, not implemented (Entry 8) | All hi-bit PNG tiles, 9 hand-crafted 47-tile wall sheets (incl. Zone 1 ~50%-ivy parish stone), 3 multi-tile locked gates, spacious Option B Rustic Cloister Courtyard, Courtyard ↔ Zone gateway thresholds & curbs, split neighbor-floor wall underlays, wall-flush 47-tile `path` ↔ `dirt` blob transitions, Keeper & Shambler sheets, and desktop `--u` scaling complete. **Open:** floor blending beneath 1×1 monuments, shared boundary walls + Courtyard side ownership, and permanent gate-pillars. |
+| **M2.5 — Hi-Bit PNG Overhaul & Desktop UI Scaling** | **Done** | Option B unified walls + pillars cohesion pass complete (Entry 14): all 6 live single-tile wall families (`wall_stone_wall`, `wall_hedge`, `wall_garden_wall`, `wall_crypt_wall`, `wall_ossuary_wall` + `wall_ossuary_wall_plain`, `wall_catacomb_wall`) regenerated together with their matching `gate_pillars.png` frames in one unified Nano Banana style (`ref_option_b_unified_walls.jpg`), plus 3 multi-tile locked gates, Option B Courtyard, universal floor transitions, Keeper & Shambler sheets, desktop `--u` scaling, single-tile-thick maze, quarter-interior plots, and free-standing graves/monuments. |
 | **M3 — Day Phase Loop, Funerals & Zone Unlocks** | Done | Pure day-loop/economy/graves core, 1-step Funeral & Consecration dialogs, `2.5`-tile proximity gating, live plot texture swaps, automatic Zone gate unlocks, and dusk/Chapel Bell Begin Night hook. |
-| **M4 — Night Combat, BFS, Firearms & Enemies** | Next Up | Needs 3 remaining `4×4` zombie spritesheets (`ghoul`, `blight_spitter`, `dread_brute`) via Sample-and-Approve. |
+| **M4 — Night Combat, BFS, Firearms & Enemies** | **Next Up** | Needs 3 remaining `4×4` zombie spritesheets (`ghoul`, `blight_spitter`, `dread_brute`) via Sample-and-Approve (note: Nano Banana weekly quota hit at end of Entry 14; pure M4 core/combat systems can proceed immediately with Shambler sheet while quota resets). |
 | **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | Planned | — |
 | **M6 — Defenses, Lighting & Audio** | Planned | — |
 | **M7 — Saves, PWA & Polish** | Planned | — |
 
-**Latest Verified Build (M3 + M2.5 except the 3 open fixes in Entry 8):**
+**Latest Verified Build (Entry 15 — M1 + M2 + M2.5 + M3 Complete):**
 - `npm run typecheck` (`tsc --noEmit`): **0 errors**
-- `npm test` (`vitest run`): **12 test files, 77/77 tests passing**
+- `npm test` (`vitest run`): **12 test files, 100/100 tests passing**
 - `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 15 — 2026-12-20 · Chapel Courtyard Centerline Alignment — Option 1 (DONE)
+
+Playtest screenshot revealed a `+0.5`-tile parity mismatch between the even-centered Courtyard/Chapel (`x = 48.0`) and the odd-width (`3`-tile) front apron, medallion, south boulevard, and south gate (`x = 47..49`, center `48.5`). User approved Option 1: align the entire North–South Courtyard spine to the map's true even centerline `x = 48.0`.
+
+### What Changed
+- **Specs Synchronized:** Updated `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, `DATA_AND_BALANCE_SPEC.md`, `GAME_DESIGN_SPEC.md`, and `IMPLEMENTATION_PLAN.md` for `x = 48.0` Courtyard symmetry and updated 10-gateway counts (`7 × h2`, `1 × h3`, `2 × v3` = `23` total `GATE` tiles across `10` spans).
+- **Clean From-Scratch Module & Test Rebuilds (Rule #8):**
+  - `src/data/mapLayout.ts` & `tests/mapLayout.test.ts`: Narrowed South Zone 3 Gate to `2×1` (`47..48, 56`, `gate_locked_h2`), matched Zone 3's gate landing (`47..48, 57`) 1:1 with Zone 3's `47..48` central spine, and aligned all 6 `courtyardLanterns` symmetrically on columns `x = 45` & `x = 50` (`(45,40), (50,40), (45,48), (50,48), (45,55), (50,55)`).
+  - `src/game/core/groundTransitions.ts` & `tests/groundTransitions.test.ts`: Centered `COURTYARD_MEDALLION` at `(48.0, 51.5)` (`x: 46.5, y: 50, sizeTiles: 3`), widened Chapel Entrance Apron to symmetric `4×2` (`46..49, 48..49`), aligned South Grand Boulevard to symmetric `2×3` (`47..48, 53..55`) and E–W Avenue to `41..46, 51` & `49..54, 51`, and split horizontal vs. vertical medallion walkway connectors so E/W arms merge invisibly while Apron/Boulevard N/S curbs stay crisp.
+  - `src/game/map/GraveyardRenderer.ts`: Rebuilt cleanly placing `chapel_medallion` at exact integer pixel coordinates (`2976, 3200`).
+  - `tests/gateLayout.test.ts`: Updated span assertions to `7` `h2`, `1` `h3`, `2` `v3`, `23` covered `GATE` tiles.
+
+### Verification
+- `npm run typecheck`: **0 errors**
+- `npm test`: **12 test files, 100/100 tests passing**
+- `npm run build`: **Clean production & PWA build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Visually inspected a full Courtyard QA render (`x = 37..58, y = 39..57`) confirming exact `x = 48.0` centerline symmetry across North Archway, Chapel, `4×2` Apron, Medallion, `2×3` South Boulevard, `2×1` South Gate, and all 6 lanterns. Removed `.tmp-qa/`.
+
+### Next Steps
+- Playtest the centered Courtyard and unified walls/gates (and address any remaining bugs you spotted).
+- Once approved, commit & push Entries 9–15 straight to `main` and begin **Milestone 4**.
+
+---
+
+## Entry 14 — 2026-12-20 · Option B Unified Walls + Pillars Visual Cohesion Pass (DONE, Uncommitted)
+
+Playtest feedback on Entry 13 screenshots showed clear visual inconsistency between the older stitched `wall_*.png` sheets (rougher coping/T-joints, darker/cooler mismatched palettes) and the newer `ref_gateway_pillars.jpg`-style `gate_pillars.png`. User established **Highest Visual Cohesion** as a binding rule and approved **Option B** (unifying all 6 live single-tile wall families + their matching gateway pillars together in one cohesive Nano Banana style matching the approved wrought-iron `gate_locked_*` doors and live floor tiles).
+
+### What Changed
+- **Process Rule & Archived Reference:**
+  - Codified the **Highest Visual Cohesion** rule in `AGENTS.md` and `ART_DIRECTION_SPEC.md`.
+  - Sampled, got user approval for, and archived [`docs/art-references/ref_option_b_unified_walls.jpg`](docs/art-references/ref_option_b_unified_walls.jpg) across all 6 live wall families; updated `ART_DIRECTION_SPEC.md` and `IMPLEMENTATION_PLAN.md`.
+- **Unified Nano Banana Wall + Pillar Sheets (`public/assets/tiles/`):**
+  - Generated dedicated `5×4` blueprint-locked Nano Banana sheets (16 single-tile cardinal states + matching gateway pillar(s) in the exact same generation pass) for all 6 live wall families (`stone_wall`, `hedge`, `garden_wall`, `crypt_wall`, `ossuary_wall`, `catacomb_wall`).
+  - Extracted, 3-pass de-fringed (`0` magenta pixels, `0` semi-alpha skirts), and pixel-registered onto one exact shared coordinate grid (horizontal coping `y = 17..48`, bottom plinth `y = 123`, vertical coping `x = 39..88`, `0 px` stair-step across all tiles) into canonical `1024×768` 47-tile slots (preserving 100% compatibility with `wallAutoTile.ts`, `PreloadScene.ts`, and `GraveyardRenderer.ts`):
+    - `wall_stone_wall.png`, `wall_hedge.png`, `wall_garden_wall.png`, `wall_crypt_wall.png`, `wall_ossuary_wall.png`, `wall_ossuary_wall_plain.png`, `wall_catacomb_wall.png`
+  - Extracted unified 7-frame **`gate_pillars.png`** (`896×128 px`, frames `0..6`) directly from Column 4 of those exact same Nano Banana wall sheets so every pillar shares 100% identical palette, brick/stone scale, coping height, outline weight, and texel sharpness with its adjoining wall (`gate_locked_h2/h3/v3.png` untouched).
+  - **Quota & Same-Sheet Note:** Nano Banana hit its weekly quota limit (`122h` reset) on the final companion call (`ossuary_wall_plain`). Because `raw_ossuary_wall.jpg` already contained crisp plain limestone arch bays in the exact same palette/lighting, `wall_ossuary_wall_plain.png` (and minor Row-3 downward vertical coping repairs on `hedge` and `ossuary_wall`) were extracted cleanly from Nano Banana's own cells in those exact sheets—zero visual seams.
+
+### Verification
+- `npm run typecheck`: **0 errors**
+- `npm test`: **12 test files, 100/100 tests passing**
+- `npm run build`: **Clean production & PWA build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Visually inspected a 7-scene real-in-game QA composite recreating all 3 user screenshot locations (`Zone 1↔4` mixed ossuary+stone+hedge, `Zone 1↔2` mixed stone+garden, `Zone 1↔5` catacomb `h3`), plus `Zone 2↔3` crypt, `Zone 1` hedge maze loop, vertical Courtyard `1×5` open/locked `v3`, and Zone 1 North Archway — confirmed unified palette/coping/grain, seamless L/T/+ junctions, zero gaps, and zero magenta fringe. Removed `.tmp-qa/`.
+
+### Next Steps
+- Playtest the new build (Entries 9–14 uncommitted; ready to commit & push straight to `main` once approved).
+- Start **Milestone 4** core systems (BFS flow-field, staggered grave cluster spawner, Revolver/Blunderbuss/Crossbow combat, Shambler enemies, loot drops, Dawn loop, Game Over); remaining 3 zombie sheets (`ghoul`, `blight_spitter`, `dread_brute`) will be generated via Sample-and-Approve after the Nano Banana quota resets.
+
+---
+
+## Entry 13 — 2026-12-20 · Final Wall-Matched Gateway Pillars — M2.5 Complete (DONE, Uncommitted)
+
+User approved the Nano Banana concept sample for all 7 wall-matched gateway pillars ([`docs/art-references/ref_gateway_pillars.jpg`](docs/art-references/ref_gateway_pillars.jpg)), replacing the temporary `wall_*` end-piece placeholders and closing out M2.5.
+
+### What Changed
+- **Art & Specs:**
+  - Archived approved reference at `docs/art-references/ref_gateway_pillars.jpg`.
+  - Generated isolated Nano Banana production sheet and extracted/de-fringed into a single compact 7-frame transparent 32-bit RGBA spritesheet **`public/assets/tiles/gate_pillars.png`** (`896×128 px`, `7×1` strip of `128×128 px` frames, `0` magenta-fringe pixels, `0` semi-alpha skirts):
+    - Frames `0..4`: horizontal front-view pillars (`stone_wall`, `garden_wall`, `crypt_wall`, `ossuary_wall`, `catacomb_wall` skull-free), uniform `58×116 px` at `(35, 10)-(92, 125)`.
+    - Frame `5`: `stone_wall` vertical-gate UPPER pillar (`y = 0..126`, top coping neck flush at `x = 37..90`).
+    - Frame `6`: `stone_wall` vertical-gate LOWER pillar (cap-only, `y = 8..127`, bottom coping neck flush at `x = 37..90`).
+  - Synced `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, and `IMPLEMENTATION_PLAN.md` to the `gate_pillars.png` contract (retiring placeholder pillar notes and stale `gate_open_*` / `gate_pillar.png` mentions).
+- **Clean From-Scratch Module Rebuilds (Rule #8):**
+  - `src/game/core/gateLayout.ts` & `tests/gateLayout.test.ts`: Exported `GATE_PILLAR_TEXTURE_KEY`, `GATE_PILLAR_FRAMES`, `resolveHorizontalPillarFrame`, and `PILLAR_MARGIN_TILES = 40 / 128` (`5 px` tuck onto adjoining horizontal walls so wall masonry and pillar waists seal with zero slit).
+  - `src/game/scenes/PreloadScene.ts`: Added `'gate_pillars'` to `TILE_SPRITESHEET_KEYS` (`61` preloaded assets total, all verified on disk).
+  - `src/game/map/GraveyardRenderer.ts`: Rendered permanent pillars from `gate_pillars` frames `0..6` at depth `bottom - 5`; kept approved `gate_locked_h2/h3/v3.png` files untouched while placing horizontal door regions (`destX = 40..216` on `h2`, `40..344` on `h3`) at depth `bottom - 6` cleanly behind the stone pillars (zero bar gaps) and vertical `v3` bar tips in front of the upper pillar at depth `bottom - 4`.
+  - `src/game/core/wallAutoTile.ts` & `tests/wallAutoTile.test.ts`: Added `isArchwayAbutment` so Zone 1 North Archway flanking walls `(45, 39)` and `(50, 39)` connect flush (`E|W` frame `15`) into the archway pillars with zero gap.
+
+### Verification
+- `npm run typecheck`: **0 errors**
+- `npm test`: **12 test files, 100/100 tests passing** (2 new tests across `gateLayout.test.ts` and `wallAutoTile.test.ts`)
+- `npm run build`: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Visual QA composites inspected for all 5 horizontal wall joins (`h2`, `h3`, mixed), vertical Courtyard `1×5` open/locked joins, and Zone 1 North Archway — zero gaps, zero outer slits, zero magenta fringe; temporary `.tmp-qa/` deleted.
+
+### Next Steps
+- Playtest the build (Entries 9–13 are uncommitted; ready to commit and push straight to `main` once approved).
+- Start **Milestone 4** — first generating Sample-and-Approve concept sheets for the 3 remaining `4×4` zombie spritesheets (`ghoul`, `blight_spitter`, `dread_brute`).
+
+---
+
+## Entry 12 — 2026-12-19 · Free-Standing Graves & Monuments (DONE, Uncommitted)
+
+User feedback after testing the build: some graves and obelisks fill gaps in a wall line and read as part of the wall. New rule in the specs: graves and monuments have walkable ground on all 4 sides. 
+
+### What Changed
+- `mapLayout.ts`: graves and monuments share one placement routine (`placeFreeStanding`). It may use open ground, opens touching walls, removes leftover single wall blocks, and rejects spots that would cut off ground.
+- `isAlignedWithWall`: neither may sit in a gap between two walls; no wall end may point straight at a monument from 2 tiles away.
+- Plot counts are unchanged (10/15/20/25/30). Monuments: 232 → 76 (11/12/22/14/17).
+- Maze walls changed locally around graves and monuments. Obstacle density fell from ~41% to 32–36% per Zone; specs now say ~34% and the test band is 0.30–0.40.
+
+### Verification
+- `npm run typecheck`: 0 errors · `npm test`: 12 files, 98/98 passing (2 new tests) · `npm run build`: clean. Rendered headless; not play-tested.
+
+### Next Steps
+- Waiting for the user's verdict, then commit and push Entries 9–12 together. Watch in Milestone 4 whether the more open maze still gives enough cover.
+
+---
+
+## Entry 11 — 2026-12-19 · Graves Only Inside Quarters (DONE, Uncommitted)
+
+User feedback after running the game: most graves stood on the edge of a quarter (beside an avenue) or on the edge of the Zone. New rule added to the specs: every grave is at least 3 tiles from any main avenue and from the Zone edge. 
+
+### What Changed
+- `mapLayout.ts`: plots are accepted only where `isInsideQuarter` holds (`PLOT_EDGE_CLEARANCE_TILES = 3`). Before, 9 of 10 graves in Zone 1 and 86 of 100 overall broke the rule; now none do.
+- Maze walls, avenues, gates, and plot counts (10/15/20/25/30) are unchanged. Statues and floor decals were re-rolled.
+- Zone 5 is the tightest fit (30 graves in 50 valid spots): 10 of its graves stand next to another grave, some diagonally. The user confirmed this crowding is intended.
+
+### Verification
+- `npm run typecheck`: 0 errors · `npm test`: 12 files, 96/96 passing (1 new test) · `npm run build`: clean. All 5 Zones rendered headless.
+
+### Next Steps
+- Waiting for the user's verdict, then commit and push Entries 9–11 together. Next: pillar art from Gemini, Milestone 4.
+
+---
+
+## Entry 10 — 2026-12-19 · Map Polish (DONE, Uncommitted)
+
+### Status
+| Work item | Status |
+| :--- | :--- |
+| Break up the regular statue rows along avenues | Done — monuments in a Zone stay at least 3 tiles apart; skipped ones are plain wall ends. Same total (232) |
+| Clean up uneven edges where path, dirt, and wall ends meet | Done — the path feathers only at wall tips with dirt on both sides. A few short straight edges remain |
+| Make the pillar tiles of the two vertical gates solid | Done — new `gatePillar` tile flag blocks movement and projectiles; passage is 1 tile wide |
+
+### Verification
+- The wall/plot/path layout is tile-for-tile identical to the maze the user approved.
+- `npm run typecheck`: 0 errors · `npm test`: 12 files, 95/95 passing (2 new tests) · `npm run build`: clean. Rendered headless; not play-tested.
+
+### Next Steps
+1. Final gateway pillar art from Gemini (Nano Banana) — brief in `ART_DIRECTION_SPEC.md` Section 5.1.
+2. Milestone 4 — check in play whether the 1-tile vertical gate passages are too tight at night.
+
+
+Entry 9 and this entry are **uncommitted** (user decision: do not commit yet).
+
+---
+
+## Entry 9 — 2026-12-19 · M2.5 Visual & Topology Fixes — Code Done, Pillar Art Handed to Gemini
+
+### Status
+| Work item | Owner | Status |
+| :--- | :--- | :--- |
+| Bugs 1 & 2 — ground blending, wall rules, side ownership | Subagent (Sonnet) | Done. Parallel differing walls 13 → 0, outward chapel floor 32 → 0 |
+| Maze — no solid `2×2` walls anywhere (lattice generator) | Subagent (Sonnet) | **Approved by the user.** Specs and test band updated to ~41% density |
+| Bug 3a — final pillar art | **Gemini (Nano Banana)** | **Not started — handed over by the user** |
+| Bug 3b — pillar placement, wall matching, locked/open logic | Main agent | Code done with **placeholder art, not approved** |
+| Browser verification | Main agent | Gates, archway and maze rendered headless; square cobble patches at wall ends fixed (dirt now continues around wall ends) |
+
+### Handover to Gemini — Gateway Pillars
+The user decided that the pillars assembled by Claude do not match the style of the other graphics, which were all made with Nano Banana. Gemini will create the final pillar art later.
+- **Look rules, exact sizes, wall types per gate, and code entry points:** `ART_DIRECTION_SPEC.md` Section 5.1 (gate rules and art brief).
+- **What was tried and why it was rejected:**
+  1. One generic `gate_pillar.png` cut from the locked-gate art: clashes with the walls.
+  2. Bars-only `gate_locked_v3.png` with pillars on the wall ends: the bars stopped short of the upper pillar, and approved art was changed without being asked. Reverted.
+  3. The original pillars on vertical gates: the lower pillar looks like it stands on top of the wall.
+  4. Pillars from `wall_*` end-piece frames (current placeholder): matches the walls and joins smoothly, but the style is not consistent with the rest.
+- **No image files were changed or added** in this entry.
+- **Open decision:** whether the pillar tiles of the two vertical gates become solid (1-tile passage) or the pillars move onto the wall ends (3-tile passage).
+
+### Rules Established (now in the specs and `AGENTS.md`)
+- Maze: no solid `2×2` walls anywhere, ~41% density.
+- Floors: a path runs flush along a wall's long side; at a wall end with dirt beside it, the dirt continues around the end.
+- Art: Nano Banana is the only source of final graphics; approved images are never changed without being asked; keep assets to a minimum; no characters in samples.
+- Process: never open anything on the user's screen; push straight to `main` without waiting for the deploy; update this log after every iteration.
+
+### Known Minor Issues
+- Small uneven edges remain in a few spots where path, dirt, and a wall end meet.
+- Statues along the main avenues stand in rather regular rows, most visibly in Zone 1 (raised with the user, no decision yet).
+
+### Verification
+- `npm run typecheck`: 0 errors · `npm test`: 12 files, 93/93 passing · `npm run build`: clean. Map and gates rendered headless with the real renderer; not play-tested.
 
 ---
 

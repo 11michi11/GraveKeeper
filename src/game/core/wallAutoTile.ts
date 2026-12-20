@@ -4,6 +4,7 @@ import {
   type MapTile,
   type WallVariant,
 } from '../../data';
+import { ZONE_1_ARCHWAY } from './gateLayout';
 
 export const WALL_BIT_N = 1;
 export const WALL_BIT_NE = 2;
@@ -82,10 +83,38 @@ export function isWallConnectableTile(
 }
 
 /**
+ * Returns true when a Courtyard perimeter `stone_wall` tile directly flanks the always-open
+ * Zone 1 North Archway (`(45, 39)` looking East into `(46, 39)` or `(50, 39)` looking West into
+ * `(49, 39)`), allowing the wall cap to extend flush into the archway pillar just like a `GATE`.
+ */
+function isArchwayAbutment(
+  map: GraveyardMapData,
+  x: number,
+  y: number,
+  nx: number,
+  ny: number,
+  selfVariant: WallVariant,
+): boolean {
+  if (selfVariant !== 'stone_wall') return false;
+  if (y !== ZONE_1_ARCHWAY.y || ny !== ZONE_1_ARCHWAY.y) return false;
+
+  const isWestWallLookingEast =
+    x === ZONE_1_ARCHWAY.x - 1 && nx === ZONE_1_ARCHWAY.x;
+  const archwayEastWallX = ZONE_1_ARCHWAY.x + ZONE_1_ARCHWAY.widthTiles;
+  const isEastWallLookingWest =
+    x === archwayEastWallX && nx === archwayEastWallX - 1;
+  if (!isWestWallLookingEast && !isEastWallLookingWest) return false;
+
+  const archwayTile = getTileAt(map, nx, ny);
+  const southTile = getTileAt(map, nx, ny + 1);
+  return archwayTile?.type === 'ALLEY' && southTile?.type === 'CHAPEL_FLOOR';
+}
+
+/**
  * Computes the canonical 8-bit neighbor blob mask for a tile at `(x, y)`.
  * Neighbor walls only connect when they share the center tile's exact `wallVariant`
- * (or are `GATE` tiles). Diagonal bits are masked out unless both flanking cardinal
- * neighbors are also connectable.
+ * (or are `GATE` tiles, or abut the Zone 1 North Archway pillars). Diagonal bits are
+ * masked out unless both flanking cardinal neighbors are also connectable.
  */
 export function computeWallBlobMask(
   map: GraveyardMapData,
@@ -96,9 +125,13 @@ export function computeWallBlobMask(
   const selfVariant: WallVariant = center?.wallVariant ?? 'stone_wall';
 
   const n = isWallConnectableTile(getTileAt(map, x, y - 1), selfVariant);
-  const e = isWallConnectableTile(getTileAt(map, x + 1, y), selfVariant);
+  const e =
+    isWallConnectableTile(getTileAt(map, x + 1, y), selfVariant) ||
+    isArchwayAbutment(map, x, y, x + 1, y, selfVariant);
   const s = isWallConnectableTile(getTileAt(map, x, y + 1), selfVariant);
-  const w = isWallConnectableTile(getTileAt(map, x - 1, y), selfVariant);
+  const w =
+    isWallConnectableTile(getTileAt(map, x - 1, y), selfVariant) ||
+    isArchwayAbutment(map, x, y, x - 1, y, selfVariant);
 
   let mask = 0;
   if (n) mask |= WALL_BIT_N;

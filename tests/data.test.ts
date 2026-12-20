@@ -3,6 +3,7 @@ import {
   DAY_END_HOUR,
   DAY_START_HOUR,
   DEFENSES,
+  DUSK_START_HOUR,
   FIREARMS,
   FUNERAL_TOOLS,
   HI_RES_TILE_PX,
@@ -39,6 +40,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
     const total = ZONES.reduce((sum, z) => sum + z.plotsAdded, 0);
     expect(total).toBe(TOTAL_PLOTS);
     expect(ZONES[4]?.cumulativePlots).toBe(100);
+    expect(ZONES.map((z) => z.unlockedPlotTier)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('keeps archetype spawn weights summing to 100 in every zone', () => {
@@ -93,8 +95,9 @@ describe('static game data invariants & hi-res asset manifest', () => {
     expect(seenWalls.size).toBe(ZONES.length);
   });
 
-  it('defines day window 08:00 to 22:00 and decreasing funeral hours across tool levels', () => {
+  it('defines day window 08:00 to 22:00 with Dusk at 20:00 and decreasing funeral hours across tool levels', () => {
     expect(DAY_START_HOUR).toBe(8);
+    expect(DUSK_START_HOUR).toBe(20);
     expect(DAY_END_HOUR).toBe(22);
     expect(FUNERAL_TOOLS.map((t) => t.hoursPerFuneral)).toEqual([4.0, 3.5, 3.0, 2.5, 2.0]);
   });
@@ -115,13 +118,61 @@ describe('static game data invariants & hi-res asset manifest', () => {
     expect(spirit.find((s) => s.unlockZone === 1)?.id).toBe('sanctuary_ward');
   });
 
-  it('defines all MVP firearms, rare drops, zombies, plot tiers, defenses, and potions', () => {
+  it('defines all 5 plot tiers matching DATA_AND_BALANCE_SPEC.md', () => {
+    expect(Object.keys(PLOT_TIERS)).toHaveLength(5);
+    expect(PLOT_TIERS[1]).toEqual({
+      tier: 1,
+      name: 'Earth Grave',
+      unlockZone: 1,
+      goldCost: 0,
+      hpWeakeningPct: 0,
+      dmgWeakeningPct: 0,
+      weakeningLabel: 'Standard burial',
+    });
+    expect(PLOT_TIERS[2]).toEqual({
+      tier: 2,
+      name: 'Stone Headstone',
+      unlockZone: 2,
+      goldCost: 25,
+      hpWeakeningPct: 0.15,
+      dmgWeakeningPct: 0.1,
+      weakeningLabel: 'Slightly weakens the risen dead',
+    });
+    expect(PLOT_TIERS[3]).toEqual({
+      tier: 3,
+      name: 'Stone Tomb',
+      unlockZone: 3,
+      goldCost: 55,
+      hpWeakeningPct: 0.3,
+      dmgWeakeningPct: 0.2,
+      weakeningLabel: 'Considerably weakens the risen dead',
+    });
+    expect(PLOT_TIERS[4]).toEqual({
+      tier: 4,
+      name: 'Reinforced Crypt',
+      unlockZone: 4,
+      goldCost: 95,
+      hpWeakeningPct: 0.45,
+      dmgWeakeningPct: 0.3,
+      weakeningLabel: 'Significantly weakens the risen dead',
+    });
+    expect(PLOT_TIERS[5]).toEqual({
+      tier: 5,
+      name: 'Hallowed Vault',
+      unlockZone: 5,
+      goldCost: 150,
+      hpWeakeningPct: 0.6,
+      dmgWeakeningPct: 0.4,
+      weakeningLabel: 'Massively weakens the risen dead',
+    });
+  });
+
+  it('defines all MVP firearms, rare drops, zombies, defenses, and potions', () => {
     expect(Object.keys(FIREARMS)).toEqual(['revolver', 'blunderbuss', 'crossbow']);
     expect(FIREARMS.revolver.buyCost).toBe(0);
     expect(FIREARMS.revolver.rangePx).toBe(640);
     expect(Object.keys(RARE_ITEMS)).toHaveLength(5);
     expect(Object.keys(ZOMBIE_ARCHETYPES)).toHaveLength(4);
-    expect(Object.keys(PLOT_TIERS)).toHaveLength(3);
     expect(DEFENSES.iron_spikes.durabilityUnit).toBe('hits');
     expect(DEFENSES.lantern_post.durabilityUnit).toBe('nights');
     expect(DEFENSES.lantern_post.basePower).toBe(192);

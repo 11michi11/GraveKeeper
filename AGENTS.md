@@ -9,6 +9,7 @@
   - Codebase exploration and reading large sets of files
   - Feature implementation, multi-file edits, boilerplate, and refactoring
   - Writing tests and running build/test/fix loops
+- **Worker Model Selection (Cost Efficiency):** Always run code/spec/test/research worker subagents on **Gemini Helium** (default `Gemini Helium (Medium)` for standard tasks; `Gemini Helium (High)` for complex multi-file logic; `Gemini Helium (Low)` for trivial/mechanical tasks) rather than inheriting the orchestrator's heavier model. Keep `image-generator` subagents on Nano Banana.
 - Batch independent subtasks into a single parallel `delegate_task` call.
 - Because subagents start with a fresh context, always include in `context`:
   - Exact absolute file paths and relevant symbols

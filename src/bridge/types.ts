@@ -1,5 +1,7 @@
 import type {
+  ConsecrationMethod,
   DefenseType,
+  LightingMood,
   Phase,
   PlotTier,
   PotionType,
@@ -25,12 +27,15 @@ export interface SkillSlotHud {
 
 export interface HudSnapshot {
   phase: Phase;
+  lightingMood: LightingMood;
+  devLightingOverride: LightingMood | null; // TEMPORARY QA
   dayNumber: number;
   nightsSurvived: number;
   clockHours: number;
   isDusk: boolean;
   funeralsDoneToday: number;
   unlockedZone: ZoneId;
+  unlockedZones: readonly ZoneId[];
   currentAreaName: string;
   hp: number;
   maxHp: number;
@@ -43,6 +48,11 @@ export interface HudSnapshot {
     hp: number;
     mana: number;
   };
+  activeBuildDefense: DefenseType | null;
+  defenseInventory: {
+    iron_spikes: number;
+    lantern_post: number;
+  };
   zombiesRemaining: number;
   canStartNight: boolean;
   inputMode: 'desktop' | 'touch';
@@ -54,8 +64,7 @@ export interface FuneralTierOption {
   name: string;
   goldCost: number;
   unlockZone: ZoneId;
-  hpWeakeningPct: number;
-  dmgWeakeningPct: number;
+  weakeningLabel: string;
   isUnlocked: boolean;
   canAfford: boolean;
 }
@@ -75,6 +84,7 @@ export type ActiveDialog =
       gold: number;
       faith: number;
       relics: number;
+      consecrateFaithCost: number;
       unlockedZone: ZoneId;
       goldReward: number;
       faithReward: number;
@@ -107,10 +117,8 @@ export type ActiveDialog =
       title: string;
       subtitle: string;
       detailLines?: readonly string[];
-      actionMode?: 'chapel_bell' | 'station_preview' | 'alley_defenses' | 'locked_gate';
+      actionMode?: 'chapel_bell' | 'station_preview' | 'locked_gate';
       canStartNight?: boolean;
-      spikesOwned?: number;
-      lanternsOwned?: number;
     }
   | { kind: 'station'; stationId: StationId; title: string }
   | { kind: 'pause' }
@@ -158,8 +166,15 @@ export type GameIntent =
   | { type: 'CONFIRM_SKILL_TARGET' }
   | { type: 'CANCEL_SKILL_TARGET' }
   | { type: 'USE_POTION'; potionType: PotionType }
-  | { type: 'PERFORM_FUNERAL'; tileX: number; tileY: number; plotTier: PlotTier; useRelic: boolean }
+  | {
+      type: 'PERFORM_FUNERAL';
+      tileX: number;
+      tileY: number;
+      plotTier: PlotTier;
+      consecrationMethod: ConsecrationMethod;
+    }
   | { type: 'CONSECRATE_GRAVE'; tileX: number; tileY: number; method: 'faith' | 'relic' }
+  | { type: 'SELECT_BUILD_DEFENSE'; defenseType: DefenseType | null }
   | { type: 'PLACE_DEFENSE'; tileX: number; tileY: number; defenseType: DefenseType }
   | { type: 'BUY_ITEM'; category: string; itemId: string }
   | { type: 'LEARN_SKILL'; skillId: SkillId }
@@ -167,4 +182,6 @@ export type GameIntent =
   | { type: 'SACRIFICE_RELICS'; count: number }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<Omit<SettingsV1, 'schemaVersion'>> }
   | { type: 'OPEN_DIALOG'; dialog: Exclude<ActiveDialog, null> }
-  | { type: 'CLOSE_DIALOG' };
+  | { type: 'CLOSE_DIALOG' }
+  | { type: 'DEV_TOGGLE_ZONE_UNLOCK'; zoneId: ZoneId } // TEMPORARY QA: remove after mist testing
+  | { type: 'DEV_SET_LIGHTING_MOOD'; mood: LightingMood | null }; // TEMPORARY QA: remove after lighting testing

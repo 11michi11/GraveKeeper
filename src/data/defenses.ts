@@ -1,12 +1,13 @@
 import type { DefenseType, PlotTier, PotionType, ZoneId } from './types';
 
 export interface PlotTierDefinition {
-  tier: PlotTier;
-  name: string;
-  unlockZone: ZoneId;
-  goldCost: number;
-  hpWeakeningPct: number;
-  dmgWeakeningPct: number;
+  readonly tier: PlotTier;
+  readonly name: string;
+  readonly unlockZone: ZoneId;
+  readonly goldCost: number;
+  readonly hpWeakeningPct: number;
+  readonly dmgWeakeningPct: number;
+  readonly weakeningLabel: string;
 }
 
 export interface DefenseDefinition {
@@ -39,22 +40,43 @@ export const PLOT_TIERS: Record<PlotTier, PlotTierDefinition> = {
     goldCost: 0,
     hpWeakeningPct: 0,
     dmgWeakeningPct: 0,
+    weakeningLabel: 'Standard burial',
   },
   2: {
     tier: 2,
-    name: 'Stone Tomb',
-    unlockZone: 1,
+    name: 'Stone Headstone',
+    unlockZone: 2,
     goldCost: 25,
-    hpWeakeningPct: 0.2,
-    dmgWeakeningPct: 0.15,
+    hpWeakeningPct: 0.15,
+    dmgWeakeningPct: 0.1,
+    weakeningLabel: 'Slightly weakens the risen dead',
   },
   3: {
     tier: 3,
+    name: 'Stone Tomb',
+    unlockZone: 3,
+    goldCost: 55,
+    hpWeakeningPct: 0.3,
+    dmgWeakeningPct: 0.2,
+    weakeningLabel: 'Considerably weakens the risen dead',
+  },
+  4: {
+    tier: 4,
     name: 'Reinforced Crypt',
-    unlockZone: 2,
-    goldCost: 60,
-    hpWeakeningPct: 0.4,
+    unlockZone: 4,
+    goldCost: 95,
+    hpWeakeningPct: 0.45,
     dmgWeakeningPct: 0.3,
+    weakeningLabel: 'Significantly weakens the risen dead',
+  },
+  5: {
+    tier: 5,
+    name: 'Hallowed Vault',
+    unlockZone: 5,
+    goldCost: 150,
+    hpWeakeningPct: 0.6,
+    dmgWeakeningPct: 0.4,
+    weakeningLabel: 'Massively weakens the risen dead',
   },
 };
 

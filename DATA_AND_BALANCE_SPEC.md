@@ -89,11 +89,11 @@ Filling all plots in Zone `N` immediately opens Zone `N+1`, increments `unlocked
 
 | Zone | Plots Added | Cumulative Plots | Base Zombie HP / DMG Mult (Un-upgraded Plot) | Archetype Spawn Weights (Shambler / Ghoul / Spitter / Brute) | Unlocks on Entry |
 | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1** | 10 | 10 | `1.00×` / `1.00×` | `65% / 25% / 10% / 0%` | Revolver; Shovel Sweep & Sanctuary Ward; Spikes & Lanterns Lv1; Funeral Speed Lv1; Plot Tier 1–2 |
-| **2** | 15 | 25 | `1.20×` / `1.10×` | `45% / 30% / 18% / 7%` | **Blunderbuss**; Evade Roll & Hallowed Chains; Spikes/Lanterns Lv2; Funeral Speed Lv2; Plot Tier 3 |
-| **3** | 20 | 45 | `1.45×` / `1.25×` | `30% / 28% / 25% / 17%` | **Crossbow**; Fan Volley & Consecrated Bolt; Spikes/Lanterns Lv3; Funeral Speed Lv3 |
-| **4** | 25 | 70 | `1.75×` / `1.40×` | `20% / 25% / 30% / 25%` | Tier 4 Firearm & Defense upgrades; Gravebreaker Shot & Lantern Flare |
-| **5** | 30 | 100 | `2.10×` / `1.60×` | `15% / 25% / 28% / 32%` | Tier 5 Max upgrades; Endgame skills (**Lead Tempest** & **Divine Judgment**) |
+| **1** | 10 | 10 | `1.00×` / `1.00×` | `65% / 25% / 10% / 0%` | Revolver; Shovel Sweep & Sanctuary Ward; Spikes & Lanterns Lv1; Funeral Speed Lv1; Plot Tier 1 (**Earth Grave**) |
+| **2** | 15 | 25 | `1.20×` / `1.10×` | `45% / 30% / 18% / 7%` | **Blunderbuss**; Evade Roll & Hallowed Chains; Spikes/Lanterns Lv2; Funeral Speed Lv2; Plot Tier 2 (**Stone Headstone**) |
+| **3** | 20 | 45 | `1.45×` / `1.25×` | `30% / 28% / 25% / 17%` | **Crossbow**; Fan Volley & Consecrated Bolt; Spikes/Lanterns Lv3; Funeral Speed Lv3; Plot Tier 3 (**Stone Tomb**) |
+| **4** | 25 | 70 | `1.75×` / `1.40×` | `20% / 25% / 30% / 25%` | Tier 4 Firearm & Defense upgrades; Gravebreaker Shot & Lantern Flare; Plot Tier 4 (**Reinforced Crypt**) |
+| **5** | 30 | 100 | `2.10×` / `1.60×` | `15% / 25% / 28% / 32%` | Tier 5 Max upgrades; Endgame skills (**Lead Tempest** & **Divine Judgment**); Plot Tier 5 (**Hallowed Vault**) |
 
 *(Existing graves retain the zone multiplier from when they were buried, rewarding players who upgraded early plots while making fresh outer-zone graves noticeably more dangerous.)*
 
@@ -113,18 +113,21 @@ Filling all plots in Zone `N` immediately opens Zone `N+1`, increments `unlocked
 | **Lv 3** (Master Grave-Spade) | 3 | 340 Gold | **2.5 h** | 5 (`12.5h` used) |
 | **Lv 4** (Undertaker's Reliquary Spade) | 4 | 550 Gold | **2.0 h** | 7 (`14h` used) |
 
-### 3.2 Funeral Payouts & Plot Tiers
-Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 Gold / +5 Faith` per higher zone).
+### 3.2 Funeral Payouts & Plot Tiers (5 Tiers, 1 per Zone)
+Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 Gold / +5 Faith` per higher zone). One new Plot Tier unlocks with each Zone (`1..5`). Player-facing dialogs hide raw percentages and display only the qualitative strength wording below.
 
-| Plot Tier | Unlock Zone | Extra Gold Cost | Zombie Weakening Effect | Notes |
-| :--- | :---: | :---: | :--- | :--- |
-| **Tier 1: Earth Grave** | 1 | `0 Gold` | `0%` (full zone scaling) | Default free burial |
-| **Tier 2: Stone Tomb** | 1 | `25 Gold` | **-20% HP, -15% DMG** | Economical early mitigation |
-| **Tier 3: Reinforced Crypt** | 2 | `60 Gold` | **-40% HP, -30% DMG** | High-value counter to Zone 3–5 scaling |
+| Plot Tier | Unlock Zone | Extra Gold Cost | Player Description | Internal Zombie Weakening | Asset Notes |
+| :--- | :---: | :---: | :--- | :---: | :--- |
+| **Tier 1: Earth Grave** | 1 | `0 Gold` *(Free)* | *"Standard burial"* | `0% HP, 0% DMG` | `tile_grave_t1.png` |
+| **Tier 2: Stone Headstone** | 2 | `25 Gold` | *"Slightly weakens the risen dead"* | **-15% HP, -10% DMG** | `tile_grave_t2.png` |
+| **Tier 3: Stone Tomb** | 3 | `55 Gold` | *"Considerably weakens the risen dead"* | **-30% HP, -20% DMG** | `tile_grave_t3.png` |
+| **Tier 4: Reinforced Crypt** | 4 | `95 Gold` | *"Significantly weakens the risen dead"* | **-45% HP, -30% DMG** | Pending bespoke `tile_grave_t4.png` via Sample-and-Approve *(temporarily reuses `tile_grave_t3.png`)* |
+| **Tier 5: Hallowed Vault** | 5 | `150 Gold` | *"Massively weakens the risen dead"* | **-60% HP, -40% DMG** | Pending bespoke `tile_grave_t5.png` via Sample-and-Approve *(temporarily reuses `tile_grave_t3.png`)* |
 
-### 3.3 Grave Consecration & Sacrificial Altar
-- **Consecrate During Funeral:** Spend **`1 Relic`** (0 Faith) → grave starts Consecrated (spawns **0 zombies** permanently).
-- **Consecrate Existing Grave (Day):** Spend **`1 Relic`** OR **`35 Faith`** (`+10 Faith` per zone tier of the grave) → permanently disables spawning.
+### 3.3 Global Upfront Resource Rule, Grave Consecration & Sacrificial Altar
+- **Global Upfront Resource Rule:** The player **must already possess all required Gold, Faith, and/or Relics before performing any action**, even when that action generates resources (e.g., funeral rewards are never credited toward paying the same funeral's plot tier Gold cost or Faith consecration cost).
+- **Consecrate During Funeral (3-Way Choice: None / Faith / Relic):** Directly inside the `Perform Funeral` dialog, the player may spend **`35 Faith`** (`+10 Faith` per higher Zone tier of the grave, paid upfront) OR **`1 Relic`** (paid upfront) → grave starts Consecrated (spawns **0 zombies** permanently).
+- **Consecrate Existing Grave (Day):** Spend **`1 Relic`** OR **`35 Faith`** (`+10 Faith` per zone tier of the grave, paid upfront) → permanently disables spawning.
 - **Sacrificial Altar:**
   - Unlock cost at Chapel Altar: **`40 Faith`** (available from Zone 1).
   - Conversion rate: **`1 Relic → 25 Faith`**.
@@ -275,7 +278,7 @@ Three independent keys isolate run state, arcade records, and user preferences:
   - `learnedSkills`: `Record<string, { level: number }>`
   - `skillLoadout`: `[string | null, string | null, string | null, string | null]`
 - `defenseUpgrades`: `{ spikesDamageLv: number, spikesDurabilityLv: number, lanternRadiusLv: number, lanternDurabilityLv: number }`
-- `graves`: Array of `{ plotId: string, zoneId: number, plotTier: 1 | 2 | 3, consecrated: boolean, archetypeId: string, toolWeakeningPct: number }`
+- `graves`: Array of `{ plotId: string, zoneId: number, plotTier: 1 | 2 | 3 | 4 | 5, consecrated: boolean, archetypeId: string, toolWeakeningPct: number }`
 - `placedDefenses`: Array of `{ tileX: number, tileY: number, type: "iron_spikes" | "lantern_post", remainingDurability: number }`
 - `runStats`: `{ totalFunerals: number, gravesConsecrated: number, zombiesSlain: number }`
 

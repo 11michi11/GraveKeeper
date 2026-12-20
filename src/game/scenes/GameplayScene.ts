@@ -3,18 +3,22 @@ import type { FuneralTierOption, GameBridge, GameIntent } from '../../bridge';
 import { createInitialHudSnapshot } from '../../bridge';
 import {
   createGraveyardMap,
+  DEFENSES,
   getTileAt,
   getZoneById,
   KEEPER_BASE_STATS,
   PLOT_TIERS,
   TILE_SIZE,
   ZOMBIE_ARCHETYPES,
+  type DefenseType,
   type FacingDirection,
   type GraveyardMapData,
+  type LightingMood,
   type PlotPlacement,
   type PlotTier,
   type StationId,
   type StationPlacement,
+  type ZoneId,
 } from '../../data';
 import { InputManager, STICK_MAX_RADIUS } from '../../input';
 import { moveWithTileCollision } from '../core/collision';
@@ -27,14 +31,31 @@ import {
 } from '../core/dayLoop';
 import { calculateFuneralPayout, canAffordPlotTier } from '../core/economy';
 import {
+  canPlaceDefenseAt,
   consecrateGrave,
   countActiveUnconsecratedGraves,
   countRemainingPlotsInZone,
   createInitialDayState,
+  defenseTileKey,
   performFuneral,
+  placeDefense,
   type DaySimulationState,
 } from '../core/graves';
+import {
+  collectStaticMapLightSources,
+  createConsecratedGraveLightSource,
+  createKeeperLanternSource,
+  createLanternPostLightSource,
+  createLightingState,
+  resolveTargetLightingMood,
+  stepLightingState,
+  type LightingState,
+  type WorldLightSource,
+} from '../core/lighting';
+import { isZoneUnlocked } from '../core/zoneMist';
+import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
 import { GraveyardRenderer } from '../map/GraveyardRenderer';
+import { ZoneMistRenderer } from '../map/ZoneMistRenderer';
 
 const KEEPER_HALF_W = 18;
 const KEEPER_HALF_H = 16;
@@ -53,7 +74,8 @@ const HIGHLIGHT_LOCKED_GATE = 0x9e2f38;
 const HIGHLIGHT_ALLEY = 0x85c7eb;
 const HIGHLIGHT_OUT_OF_RANGE = 0x6b7382;
 
-const PLOT_TIER_ORDER: readonly PlotTier[] = [1, 2, 3];
+const PLOT_TIER_ORDER: readonly PlotTier[] = [1, 2, 3, 4, 5];
+const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
 
 const STATION_PREVIEW_COPY: Record<
   Exclude<StationId, 'chapel_bell'>,
@@ -111,6 +133,8 @@ export class GameplayScene extends Phaser.Scene {
   private bridge!: GameBridge;
   private map!: GraveyardMapData;
   private mapRenderer!: GraveyardRenderer;
+  private mistRenderer!: ZoneMistRenderer;
+  private lightingRenderer!: DayNightLightingRenderer;
   private inputManager!: InputManager;
 
   private keeperSprite!: Phaser.GameObjects.Sprite;
@@ -119,7 +143,13 @@ export class GameplayScene extends Phaser.Scene {
   private stickOverlay!: Phaser.GameObjects.Graphics;
 
   private dayState: DaySimulationState = createInitialDayState();
+  private lightingState: LightingState = createLightingState('day');
+  private activeBuildDefense: DefenseType | null = null;
   private readonly plotsById = new Map<string, PlotPlacement>();
+
+  // TEMPORARY QA: independent Zone unlock & lighting mood toggles for inspection
+  private readonly devUnlockedZones = new Set<ZoneId>();
+  private devLightingOverride: LightingMood | null = null;
 
   private playerX = 0;
   private playerY = 0;
@@ -135,15 +165,27 @@ export class GameplayScene extends Phaser.Scene {
   create(): void {
     this.bridge = this.registry.get('bridge') as GameBridge;
     this.cameras.main.setBackgroundColor('#161e19');
+    this.input.mouse?.disableContextMenu();
 
-    this.dayState = createInitialDayState();
+    this.dayState = this.createRunDayState();
+    this.lightingState = createLightingState('day');
+    this.activeBuildDefense = null;
+    this.devUnlockedZones.clear();
+    this.devLightingOverride = null;
+
     this.map = createGraveyardMap();
     this.plotsById.clear();
     for (const plot of this.map.plots) {
       this.plotsById.set(plot.plotId, plot);
     }
 
+    const initialUnlockedZones = this.getEffectiveUnlockedZones();
     this.mapRenderer = new GraveyardRenderer(this, this.map, this.dayState.unlockedZone);
+    this.mapRenderer.updateUnlockedZones(initialUnlockedZones);
+    this.mistRenderer = new ZoneMistRenderer(this, this.map, initialUnlockedZones);
+    this.lightingRenderer = new DayNightLightingRenderer(this);
+    this.refreshStaticLightSources();
+    this.refreshDynamicLightSources();
 
     this.playerX = this.map.spawnTile.x * TILE_SIZE + TILE_SIZE / 2;
     this.playerY = this.map.spawnTile.y * TILE_SIZE + TILE_SIZE / 2;
@@ -183,6 +225,13 @@ export class GameplayScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.keeperSprite, true, 0.14, 0.14, 0, 28);
     this.updateCameraZoom();
 
+    this.mistRenderer.update(0, this.cameras.main, initialUnlockedZones);
+    this.lightingRenderer.update(
+      this.cameras.main,
+      this.lightingState,
+      createKeeperLanternSource(this.playerX, this.playerY),
+    );
+
     this.inputManager = new InputManager(this, {
       onSquareClickOrTap: (wx, wy) => this.handleSquareInteract(wx, wy),
       onInputModeChange: (mode) => this.bridge.updateHud({ inputMode: mode }),
@@ -191,13 +240,19 @@ export class GameplayScene extends Phaser.Scene {
     this.syncHudFromDayState();
 
     this.scale.on('resize', this.handleResize, this);
+    this.input.keyboard?.on('keydown-ESC', this.handleEscapeKey, this);
+    this.input.on('pointerdown', this.handleRightClickCancel, this);
     this.unsubscribeIntent = this.bridge.onIntent((intent) => this.handleIntent(intent));
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.handleResize, this);
+      this.input.keyboard?.off('keydown-ESC', this.handleEscapeKey, this);
+      this.input.off('pointerdown', this.handleRightClickCancel, this);
       this.unsubscribeIntent?.();
       this.unsubscribeIntent = null;
       this.inputManager.destroy();
+      this.mistRenderer.destroy();
+      this.lightingRenderer.destroy();
     });
   }
 
@@ -206,15 +261,45 @@ export class GameplayScene extends Phaser.Scene {
     this.syncInputEnablement();
 
     const state = this.bridge.getState();
+    const dt = Math.min(delta / 1000, 0.05);
+    const effectiveUnlockedZones = this.getEffectiveUnlockedZones();
+
+    if (state.screen === 'playing' && !this.simPaused) {
+      this.mistRenderer.update(dt, this.cameras.main, effectiveUnlockedZones);
+    }
+
+    if (state.screen === 'playing') {
+      const targetMood = resolveTargetLightingMood(
+        state.hud.phase,
+        this.dayState.clockHours,
+        this.devLightingOverride,
+      );
+      this.lightingState = stepLightingState(this.lightingState, targetMood, dt);
+      this.lightingRenderer.update(
+        this.cameras.main,
+        this.lightingState,
+        createKeeperLanternSource(this.playerX, this.playerY),
+      );
+    }
+
     if (this.simPaused || state.screen !== 'playing' || state.activeDialog !== null) {
       this.aimIndicator.clear();
       this.stickOverlay.clear();
+      this.mapRenderer.clearBuildPreview();
       this.playKeeperAnim(false);
       return;
     }
 
-    const dt = Math.min(delta / 1000, 0.05);
     const input = this.inputManager.sample(this.playerX, this.playerY);
+
+    // Daytime Build Mode desktop hotkeys: 1 = Iron Spikes, 2 = Lantern Post.
+    if (state.hud.phase === 'day') {
+      if (input.skillTriggers[0]) {
+        this.selectBuildDefense('iron_spikes');
+      } else if (input.skillTriggers[1]) {
+        this.selectBuildDefense('lantern_post');
+      }
+    }
 
     const dx = input.move.x * KEEPER_BASE_STATS.moveSpeedPx * dt;
     const dy = input.move.y * KEEPER_BASE_STATS.moveSpeedPx * dt;
@@ -230,6 +315,7 @@ export class GameplayScene extends Phaser.Scene {
         KEEPER_HALF_W,
         KEEPER_HALF_H,
         this.dayState.unlockedZone,
+        effectiveUnlockedZones,
       );
       this.playerX = next.x;
       this.playerY = next.y;
@@ -249,14 +335,76 @@ export class GameplayScene extends Phaser.Scene {
       input.hasAimInput ? input.aim.x : 0,
       input.hasAimInput ? input.aim.y : 0,
     );
-    this.updateHoverHighlight(state.hud.phase === 'day' && input.inputMode === 'desktop');
+    this.updateHoverOrBuildPreview(state.hud.phase === 'day' && input.inputMode === 'desktop');
     this.drawVirtualSticks();
+  }
+
+  private createRunDayState(): DaySimulationState {
+    const base = createInitialDayState();
+    // TEMPORARY QA: starting defense stock for M3 placement & lantern testing — remove before M5
+    return {
+      ...base,
+      defenseInventory: { iron_spikes: 5, lantern_post: 5 },
+    };
+  }
+
+  private getEffectiveUnlockedZones(): ReadonlySet<ZoneId> {
+    const unlocked = new Set<ZoneId>();
+    for (const zoneId of ALL_ZONE_IDS) {
+      if (isZoneUnlocked(zoneId, this.dayState.unlockedZone, this.devUnlockedZones)) {
+        unlocked.add(zoneId);
+      }
+    }
+    return unlocked;
+  }
+
+  private getEffectiveMaxUnlockedZone(): ZoneId {
+    let maxZone: ZoneId = this.dayState.unlockedZone;
+    for (const zoneId of this.devUnlockedZones) {
+      if (zoneId > maxZone) {
+        maxZone = zoneId;
+      }
+    }
+    return maxZone;
+  }
+
+  private refreshStaticLightSources(): void {
+    const sources = collectStaticMapLightSources(this.map, this.getEffectiveUnlockedZones());
+    this.lightingRenderer.setStaticLightSources(sources);
+  }
+
+  private refreshDynamicLightSources(): void {
+    const sources: WorldLightSource[] = [];
+
+    for (const grave of this.dayState.graves.values()) {
+      if (grave.consecrated) {
+        sources.push(
+          createConsecratedGraveLightSource(grave.plotId, grave.tileX, grave.tileY),
+        );
+      }
+    }
+
+    for (const defense of this.dayState.placedDefenses.values()) {
+      if (defense.type === 'lantern_post') {
+        sources.push(
+          createLanternPostLightSource(defense.key, defense.tileX, defense.tileY),
+        );
+      }
+    }
+
+    this.lightingRenderer.setDynamicLightSources(sources);
   }
 
   private syncHudFromDayState(): void {
     const durationHours = getFuneralDurationHours(
       this.dayState.funeralToolLevel,
       this.dayState.equippedRareTool,
+    );
+    const phase = this.bridge.getState().hud.phase;
+    const lightingMood = resolveTargetLightingMood(
+      phase,
+      this.dayState.clockHours,
+      this.devLightingOverride,
     );
 
     this.bridge.updateHud({
@@ -265,11 +413,19 @@ export class GameplayScene extends Phaser.Scene {
       clockHours: this.dayState.clockHours,
       funeralsDoneToday: this.dayState.funeralsDoneToday,
       unlockedZone: this.dayState.unlockedZone,
+      unlockedZones: Array.from(this.getEffectiveUnlockedZones()),
       gold: this.dayState.wallet.gold,
       faith: this.dayState.wallet.faith,
       relics: this.dayState.wallet.relics,
       canStartNight: canStartNight(this.dayState.funeralsDoneToday, this.dayState.graves.size),
       isDusk: isDuskReached(this.dayState.clockHours, durationHours),
+      lightingMood,
+      devLightingOverride: this.devLightingOverride,
+      activeBuildDefense: this.activeBuildDefense,
+      defenseInventory: {
+        iron_spikes: this.dayState.defenseInventory.iron_spikes,
+        lantern_post: this.dayState.defenseInventory.lantern_post,
+      },
     });
   }
 
@@ -320,14 +476,64 @@ export class GameplayScene extends Phaser.Scene {
     this.aimIndicator.fillCircle(endX, endY, 3);
   }
 
-  private updateHoverHighlight(shouldHighlight: boolean): void {
-    if (!shouldHighlight) {
-      this.mapRenderer.clearHighlight();
+  private exitBuildMode(): void {
+    if (this.activeBuildDefense === null) {
+      this.mapRenderer.clearBuildPreview();
       return;
     }
+    this.activeBuildDefense = null;
+    this.mapRenderer.clearBuildPreview();
+    this.syncHudFromDayState();
+  }
+
+  private selectBuildDefense(defenseType: DefenseType | null): void {
+    const state = this.bridge.getState();
+    if (state.hud.phase !== 'day') {
+      return;
+    }
+
+    if (defenseType === null || defenseType === this.activeBuildDefense) {
+      this.exitBuildMode();
+      return;
+    }
+
+    const stock = this.dayState.defenseInventory[defenseType] ?? 0;
+    if (stock <= 0) {
+      this.bridge.pushToast(`No ${DEFENSES[defenseType].name} in inventory.`, 'info');
+      return;
+    }
+
+    this.activeBuildDefense = defenseType;
+    this.mapRenderer.clearHighlight();
+    if (state.activeDialog !== null) {
+      this.bridge.setDialog(null);
+    }
+    this.syncHudFromDayState();
+  }
+
+  private handleEscapeKey(): void {
+    if (this.activeBuildDefense !== null) {
+      this.exitBuildMode();
+    }
+  }
+
+  private handleRightClickCancel(pointer: Phaser.Input.Pointer): void {
+    if (pointer.rightButtonDown() && this.activeBuildDefense !== null) {
+      this.exitBuildMode();
+    }
+  }
+
+  private updateHoverOrBuildPreview(shouldShowPointer: boolean): void {
+    if (!shouldShowPointer) {
+      this.mapRenderer.clearHighlight();
+      this.mapRenderer.clearBuildPreview();
+      return;
+    }
+
     const ptr = this.inputManager.getPointerWorldPosition();
     if (!ptr) {
       this.mapRenderer.clearHighlight();
+      this.mapRenderer.clearBuildPreview();
       return;
     }
 
@@ -336,10 +542,29 @@ export class GameplayScene extends Phaser.Scene {
     const tile = getTileAt(this.map, tx, ty);
     if (!tile) {
       this.mapRenderer.clearHighlight();
+      this.mapRenderer.clearBuildPreview();
       return;
     }
 
-    const unlockedZone = this.dayState.unlockedZone;
+    const unlockedZones = this.getEffectiveUnlockedZones();
+
+    // Build Mode ghost preview overrides normal hover ring.
+    if (this.activeBuildDefense !== null) {
+      this.mapRenderer.clearHighlight();
+      const inRange = isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1);
+      const canPlace = canPlaceDefenseAt(
+        this.dayState,
+        this.map,
+        tx,
+        ty,
+        this.activeBuildDefense,
+        unlockedZones,
+      ).ok;
+      this.mapRenderer.setBuildPreview(tx, ty, this.activeBuildDefense, inRange && canPlace);
+      return;
+    }
+
+    this.mapRenderer.clearBuildPreview();
 
     if (tile.type === 'STATION') {
       const station = this.mapRenderer.findStationAt(tx, ty);
@@ -370,7 +595,7 @@ export class GameplayScene extends Phaser.Scene {
         return;
       }
 
-      if (tile.zoneId > unlockedZone) {
+      if (!unlockedZones.has(tile.zoneId)) {
         this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_LOCKED_GATE);
         return;
       }
@@ -391,7 +616,7 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    if (tile.type === 'GATE' && tile.zoneId !== undefined && tile.zoneId > unlockedZone) {
+    if (tile.type === 'GATE' && tile.zoneId !== undefined && !unlockedZones.has(tile.zoneId)) {
       const inRange = isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1);
       this.mapRenderer.setHighlightRect(
         tx,
@@ -403,7 +628,8 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    if (tile.type === 'ALLEY' && (!tile.zoneId || tile.zoneId <= unlockedZone)) {
+    // Outside Build Mode, highlight ALLEY only when it holds a placed defense (clicking shows durability).
+    if (tile.type === 'ALLEY' && this.dayState.placedDefenses.has(defenseTileKey(tx, ty))) {
       const inRange = isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1);
       this.mapRenderer.setHighlightRect(
         tx,
@@ -432,6 +658,58 @@ export class GameplayScene extends Phaser.Scene {
     const tx = Math.floor(worldX / TILE_SIZE);
     const ty = Math.floor(worldY / TILE_SIZE);
     const tile = getTileAt(this.map, tx, ty);
+    const unlockedZones = this.getEffectiveUnlockedZones();
+
+    // Build Mode single-placement flow (with immediate auto-exit on success).
+    if (this.activeBuildDefense !== null) {
+      const defenseType = this.activeBuildDefense;
+      const defName = DEFENSES[defenseType].name;
+
+      if (!isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1)) {
+        this.bridge.pushToast(`Move closer to place ${defName}.`, 'info');
+        return;
+      }
+
+      const check = canPlaceDefenseAt(
+        this.dayState,
+        this.map,
+        tx,
+        ty,
+        defenseType,
+        unlockedZones,
+      );
+      if (!check.ok) {
+        const message =
+          !tile || tile.type !== 'ALLEY'
+            ? 'Defenses can only be placed on empty alley squares.'
+            : check.reason;
+        this.bridge.pushToast(message, 'info');
+        return;
+      }
+
+      const res = placeDefense(
+        this.dayState,
+        this.map,
+        tx,
+        ty,
+        defenseType,
+        unlockedZones,
+      );
+      if (!res.ok) {
+        this.bridge.pushToast(res.reason, 'danger');
+        return;
+      }
+
+      this.dayState = res.state;
+      this.mapRenderer.setPlacedDefense(res.defense);
+      if (defenseType === 'lantern_post') {
+        this.refreshDynamicLightSources();
+      }
+      this.bridge.pushToast(`Placed ${defName}`, 'gold');
+      this.exitBuildMode();
+      return;
+    }
+
     if (
       !tile ||
       tile.type === 'VOID' ||
@@ -442,7 +720,7 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    const unlockedZone = this.dayState.unlockedZone;
+    const effectiveUnlockedZone = this.getEffectiveMaxUnlockedZone();
 
     if (tile.type === 'STATION') {
       const station = this.mapRenderer.findStationAt(tx, ty);
@@ -472,9 +750,9 @@ export class GameplayScene extends Phaser.Scene {
         return;
       }
 
-      if (tile.zoneId > unlockedZone) {
-        const remaining = countRemainingPlotsInZone(this.dayState.graves, unlockedZone);
-        const currentZone = getZoneById(unlockedZone);
+      if (!unlockedZones.has(tile.zoneId)) {
+        const remaining = countRemainingPlotsInZone(this.dayState.graves, this.dayState.unlockedZone);
+        const currentZone = getZoneById(this.dayState.unlockedZone);
         const targetZone = getZoneById(tile.zoneId);
         this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_LOCKED_GATE);
         this.bridge.setDialog({
@@ -488,7 +766,7 @@ export class GameplayScene extends Phaser.Scene {
           subtitle: targetZone.name,
           actionMode: 'locked_gate',
           detailLines: [
-            `Fill ${remaining} more plot${remaining === 1 ? '' : 's'} in Zone ${unlockedZone} (${currentZone.name}) to unlock ${targetZone.name}.`,
+            `Fill ${remaining} more plot${remaining === 1 ? '' : 's'} in Zone ${this.dayState.unlockedZone} (${currentZone.name}) to unlock ${targetZone.name}.`,
           ],
         });
         return;
@@ -526,7 +804,7 @@ export class GameplayScene extends Phaser.Scene {
         return;
       }
 
-      // Empty unlocked plot -> 1-step direct Funeral Dialog
+      // Empty unlocked plot -> 1-step direct Funeral Dialog (5 Plot Tiers + 3-way consecration).
       const zone = getZoneById(tile.zoneId);
       const durationHours = getFuneralDurationHours(
         this.dayState.funeralToolLevel,
@@ -545,9 +823,8 @@ export class GameplayScene extends Phaser.Scene {
           name: tierDef.name,
           goldCost: tierDef.goldCost,
           unlockZone: tierDef.unlockZone,
-          hpWeakeningPct: Math.round(tierDef.hpWeakeningPct * 100),
-          dmgWeakeningPct: Math.round(tierDef.dmgWeakeningPct * 100),
-          isUnlocked: tierDef.unlockZone <= unlockedZone,
+          weakeningLabel: tierDef.weakeningLabel,
+          isUnlocked: tierDef.unlockZone <= effectiveUnlockedZone,
           canAfford: canAffordPlotTier(this.dayState.wallet.gold, tierDef.tier),
         };
       });
@@ -567,7 +844,8 @@ export class GameplayScene extends Phaser.Scene {
         gold: this.dayState.wallet.gold,
         faith: this.dayState.wallet.faith,
         relics: this.dayState.wallet.relics,
-        unlockedZone,
+        consecrateFaithCost: zone.consecrateFaithCost,
+        unlockedZone: effectiveUnlockedZone,
         goldReward,
         faithReward,
         tiers,
@@ -575,14 +853,14 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    if (tile.type === 'GATE' && tile.zoneId !== undefined && tile.zoneId > unlockedZone) {
+    if (tile.type === 'GATE' && tile.zoneId !== undefined && !unlockedZones.has(tile.zoneId)) {
       if (!isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1)) {
         this.bridge.pushToast('Move closer to interact.', 'info');
         return;
       }
 
-      const remaining = countRemainingPlotsInZone(this.dayState.graves, unlockedZone);
-      const currentZone = getZoneById(unlockedZone);
+      const remaining = countRemainingPlotsInZone(this.dayState.graves, this.dayState.unlockedZone);
+      const currentZone = getZoneById(this.dayState.unlockedZone);
       const gateZone = getZoneById(tile.zoneId);
 
       this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_LOCKED_GATE);
@@ -596,31 +874,22 @@ export class GameplayScene extends Phaser.Scene {
         subtitle: gateZone.name,
         actionMode: 'locked_gate',
         detailLines: [
-          `Fill ${remaining} more plot${remaining === 1 ? '' : 's'} in Zone ${unlockedZone} (${currentZone.name}) to unlock ${gateZone.name}.`,
+          `Fill ${remaining} more plot${remaining === 1 ? '' : 's'} in Zone ${this.dayState.unlockedZone} (${currentZone.name}) to unlock ${gateZone.name}.`,
         ],
       });
       return;
     }
 
-    if (tile.type === 'ALLEY' && (!tile.zoneId || tile.zoneId <= unlockedZone)) {
-      if (!isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1)) {
-        this.bridge.pushToast('Move closer to interact.', 'info');
-        return;
+    // Outside Build Mode: empty ALLEY opens NO dialog; occupied defense shows durability toast.
+    if (tile.type === 'ALLEY') {
+      const placed = this.dayState.placedDefenses.get(defenseTileKey(tx, ty));
+      if (placed) {
+        const defName = DEFENSES[placed.type].name;
+        this.bridge.pushToast(
+          `${defName} — Durability ${placed.durability}/${placed.maxDurability}`,
+          'info',
+        );
       }
-
-      this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_ALLEY);
-      this.bridge.setDialog({
-        kind: 'tilePicker',
-        tileX: tx,
-        tileY: ty,
-        tileType: 'ALLEY',
-        zoneId: tile.zoneId,
-        title: tile.floorKind === 'dirt' ? 'Graveyard Earth Square' : 'Graveyard Path Square',
-        subtitle: 'Valid square for Iron Spikes or Lantern Post placement.',
-        actionMode: 'alley_defenses',
-        spikesOwned: 0,
-        lanternsOwned: 0,
-      });
     }
   }
 
@@ -710,12 +979,24 @@ export class GameplayScene extends Phaser.Scene {
 
   private handleIntent(intent: GameIntent): void {
     switch (intent.type) {
-      case 'START_NEW_RUN':
-        this.dayState = createInitialDayState();
+      case 'START_NEW_RUN': {
+        this.dayState = this.createRunDayState();
+        this.lightingState = createLightingState('day');
+        this.activeBuildDefense = null;
+        this.devUnlockedZones.clear();
+        this.devLightingOverride = null;
         this.facing = 'down';
+
+        const unlockedZones = this.getEffectiveUnlockedZones();
         this.mapRenderer.resetAllPlots();
-        this.mapRenderer.updateUnlockedZone(this.dayState.unlockedZone);
+        this.mapRenderer.resetPlacedDefenses();
+        this.mapRenderer.updateUnlockedZones(unlockedZones);
         this.mapRenderer.clearHighlight();
+        this.mapRenderer.clearBuildPreview();
+        this.mistRenderer.reset(unlockedZones);
+        this.refreshStaticLightSources();
+        this.refreshDynamicLightSources();
+
         this.playerX = this.map.spawnTile.x * TILE_SIZE + TILE_SIZE / 2;
         this.playerY = this.map.spawnTile.y * TILE_SIZE + TILE_SIZE / 2;
         this.syncKeeperTransform();
@@ -732,6 +1013,7 @@ export class GameplayScene extends Phaser.Scene {
           'gold',
         );
         break;
+      }
 
       case 'PERFORM_FUNERAL': {
         const tile = getTileAt(this.map, intent.tileX, intent.tileY);
@@ -743,7 +1025,8 @@ export class GameplayScene extends Phaser.Scene {
 
         const res = performFuneral(this.dayState, plot, {
           plotTier: intent.plotTier,
-          useRelic: intent.useRelic,
+          consecrationMethod: intent.consecrationMethod,
+          effectiveUnlockedZone: this.getEffectiveMaxUnlockedZone(),
         });
         if (!res.ok) {
           this.bridge.pushToast(res.reason, 'danger');
@@ -756,18 +1039,25 @@ export class GameplayScene extends Phaser.Scene {
           res.grave.plotTier,
           res.grave.consecrated,
         );
+        this.refreshDynamicLightSources();
         this.mapRenderer.clearHighlight();
         this.bridge.closeDialog();
         this.syncHudFromDayState();
 
-        const relicNote = res.relicsSpent > 0 ? ' · Consecrated with 1 Relic' : '';
+        let consecrationNote = '';
+        if (res.faithSpent > 0) {
+          consecrationNote = ` · Consecrated (${res.faithSpent} Faith)`;
+        } else if (res.relicsSpent > 0) {
+          consecrationNote = ' · Consecrated (1 Relic)';
+        }
         this.bridge.pushToast(
-          `Funeral complete! +${res.goldEarned} Gold, +${res.faithEarned} Faith${relicNote}`,
+          `Funeral complete! +${res.goldEarned} Gold, +${res.faithEarned} Faith${consecrationNote}`,
           'gold',
         );
 
         if (res.unlockedNewZone !== null) {
-          this.mapRenderer.updateUnlockedZone(res.unlockedNewZone);
+          this.mapRenderer.updateUnlockedZones(this.getEffectiveUnlockedZones());
+          this.refreshStaticLightSources();
           this.bridge.pushToast(
             `Zone ${res.unlockedNewZone} Unlocked: ${getZoneById(res.unlockedNewZone).name}!`,
             'gold',
@@ -776,7 +1066,7 @@ export class GameplayScene extends Phaser.Scene {
 
         if (res.duskNewlyReached) {
           this.bridge.pushToast(
-            'Dusk reached — ring the Chapel Bell or press Begin Night when ready.',
+            'Dusk has fallen — ring the Chapel Bell when ready to begin the night.',
             'info',
           );
         }
@@ -799,6 +1089,7 @@ export class GameplayScene extends Phaser.Scene {
 
         this.dayState = res.state;
         this.mapRenderer.updatePlotVisual(res.grave.plotId, res.grave.plotTier, true);
+        this.refreshDynamicLightSources();
         this.mapRenderer.clearHighlight();
         this.bridge.closeDialog();
         this.syncHudFromDayState();
@@ -806,6 +1097,46 @@ export class GameplayScene extends Phaser.Scene {
           'Grave consecrated! 0 zombies will rise from this plot.',
           'faith',
         );
+        break;
+      }
+
+      case 'SELECT_BUILD_DEFENSE': {
+        this.selectBuildDefense(intent.defenseType);
+        break;
+      }
+
+      // TEMPORARY QA: toggle Zone 2-5 lock state to preview mist dissolve/relock & gates
+      case 'DEV_TOGGLE_ZONE_UNLOCK': {
+        if (intent.zoneId === 1) {
+          break;
+        }
+        if (this.devUnlockedZones.has(intent.zoneId)) {
+          this.devUnlockedZones.delete(intent.zoneId);
+          if (intent.zoneId <= this.dayState.unlockedZone) {
+            this.bridge.pushToast(
+              `[QA] Zone ${intent.zoneId} is permanently unlocked by progress.`,
+              'info',
+            );
+          } else {
+            this.bridge.pushToast(`[QA] Zone ${intent.zoneId} relocked`, 'info');
+          }
+        } else {
+          this.devUnlockedZones.add(intent.zoneId);
+          this.bridge.pushToast(
+            `[QA] Zone ${intent.zoneId} unlocked (${getZoneById(intent.zoneId).name})`,
+            'gold',
+          );
+        }
+        this.mapRenderer.updateUnlockedZones(this.getEffectiveUnlockedZones());
+        this.refreshStaticLightSources();
+        this.syncHudFromDayState();
+        break;
+      }
+
+      // TEMPORARY QA: override lighting mood for Day/Dusk/Night visual review
+      case 'DEV_SET_LIGHTING_MOOD': {
+        this.devLightingOverride = intent.mood;
+        this.syncHudFromDayState();
         break;
       }
 
@@ -818,6 +1149,7 @@ export class GameplayScene extends Phaser.Scene {
           break;
         }
 
+        this.exitBuildMode();
         this.bridge.closeDialog();
         const active = countActiveUnconsecratedGraves(this.dayState.graves);
         this.bridge.pushToast(
@@ -828,8 +1160,7 @@ export class GameplayScene extends Phaser.Scene {
       }
 
       case 'PLACE_DEFENSE':
-        this.bridge.closeDialog();
-        this.bridge.pushToast('Alley defense placement unlocks in Milestone 6.', 'info');
+        this.selectBuildDefense(intent.defenseType);
         break;
 
       case 'CLOSE_DIALOG':
@@ -838,6 +1169,7 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'RETURN_TO_TITLE':
+        this.exitBuildMode();
         this.mapRenderer.clearHighlight();
         this.bridge.setDialog(null);
         this.bridge.setPaused(false);

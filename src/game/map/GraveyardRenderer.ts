@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   HI_RES_TILE_PX,
   TILE_SIZE,
+  type DefenseType,
   type GraveyardMapData,
   type PlotTier,
   type StationPlacement,
@@ -16,6 +17,7 @@ import {
   type GateTextureKey,
   type GatewayPillar,
 } from '../core/gateLayout';
+import type { PlacedDefenseState } from '../core/graves';
 import {
   COURTYARD_MEDALLION,
   computePathBlobIndex,
@@ -31,6 +33,13 @@ import { computeWallBlobIndex, resolveWallTextureKey } from '../core/wallAutoTil
 const CHUNK_TILES = 32; // 32 * 64 = 2048px per chunk (WebGL-safe on all mobile GPUs)
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5 (2x hi-res texel density)
 const HALF_TILE_SIZE = TILE_SIZE / 2; // 32 world units per sub-quadrant
+const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
+
+const LANTERN_SCALE = 0.46;
+const SPIKES_DEPTH = 8;
+const BUILD_PREVIEW_VALID_COLOR = 0x7ce692;
+const BUILD_PREVIEW_INVALID_COLOR = 0xe05862;
+const BUILD_PREVIEW_ALPHA = 0.65;
 
 const UNDERLAY_BASE_TEXTURE_KEYS: readonly string[] = [
   'tile_chapel_floor',
@@ -41,6 +50,11 @@ const UNDERLAY_BASE_TEXTURE_KEYS: readonly string[] = [
   'tile_turf_0',
   'tile_turf_1',
 ];
+
+const DEFENSE_TEXTURE_BY_TYPE: Readonly<Record<DefenseType, string>> = {
+  iron_spikes: 'defense_spikes',
+  lantern_post: 'defense_lantern',
+};
 
 function hash2D(x: number, y: number): number {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -65,13 +79,17 @@ function resolveGraveTextureKey(plotTier: PlotTier, consecrated: boolean): strin
   if (consecrated) {
     return 'tile_grave_consecrated';
   }
-  if (plotTier === 3) {
-    return 'tile_grave_t3';
+  switch (plotTier) {
+    case 1:
+      return 'tile_grave_t1';
+    case 2:
+      return 'tile_grave_t2';
+    case 3:
+    case 4:
+    case 5:
+      // Tiers 4-5 cleanly reuse approved tile_grave_t3 pending bespoke PNGs via Sample-and-Approve.
+      return 'tile_grave_t3';
   }
-  if (plotTier === 2) {
-    return 'tile_grave_t2';
-  }
-  return 'tile_grave_t1';
 }
 
 interface GateDoorPlacement {
@@ -88,10 +106,6 @@ interface GateDoorPlacement {
 /**
  * Iron-door sub-regions inside the approved locked-gate PNGs (excluding the generic pillars
  * painted into them; permanent wall-matched pillars come from `gate_pillars.png`).
- * Horizontal doors span `destX = 40 .. spanPx - 40` behind the stone pillars (`depth = bottom - 6`)
- * so wrought-iron hinges tuck cleanly behind pillar outlines with zero gap or overlap.
- * Vertical doors render 1:1 in front of the upper pillar (`depth = bottom - 4`) so bar tips stay
- * visible over the upper pillar face and tuck cleanly onto the lower cap.
  */
 const GATE_DOOR_REGIONS: Readonly<Record<GateTextureKey, readonly GateDoorPlacement[]>> = {
   gate_locked_h2: [
@@ -144,7 +158,6 @@ const GATE_DOOR_REGIONS: Readonly<Record<GateTextureKey, readonly GateDoorPlacem
 
 interface GateEntry {
   readonly span: GateSpan;
-  /** Iron doors, chain and padlock: shown only while locked. Pillars are permanent. */
   readonly doorSprites: readonly Phaser.GameObjects.Image[];
 }
 
@@ -153,8 +166,11 @@ export class GraveyardRenderer {
   private readonly map: GraveyardMapData;
   private readonly gates: readonly GateEntry[];
   private readonly plotSprites = new Map<string, Phaser.GameObjects.Image>();
+  private readonly defenseSprites = new Map<string, Phaser.GameObjects.Image>();
   private readonly lanternGlows: Phaser.GameObjects.Arc[] = [];
   private readonly highlightGraphics: Phaser.GameObjects.Graphics;
+  private readonly buildPreviewOutline: Phaser.GameObjects.Graphics;
+  private readonly buildPreviewSprite: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, map: GraveyardMapData, unlockedZone: ZoneId) {
     this.scene = scene;
@@ -173,21 +189,41 @@ export class GraveyardRenderer {
 
     this.highlightGraphics = scene.add.graphics();
     this.highlightGraphics.setDepth(50000);
+
+    this.buildPreviewOutline = scene.add.graphics();
+    this.buildPreviewOutline.setDepth(50000);
+
+    this.buildPreviewSprite = scene.add.image(0, 0, 'defense_spikes');
+    this.buildPreviewSprite.setAlpha(BUILD_PREVIEW_ALPHA);
+    this.buildPreviewSprite.setDepth(50001);
+    this.buildPreviewSprite.setVisible(false);
   }
 
   updateLanternPulse(time: number): void {
-    const alpha = 0.16 + Math.sin(time * 0.004) * 0.04;
+    // Subtle local halo complementing DayNightLightingRenderer's warm radial pools.
+    const alpha = 0.06 + Math.sin(time * 0.004) * 0.02;
     for (const glow of this.lanternGlows) {
       glow.setAlpha(alpha);
     }
   }
 
-  updateUnlockedZone(unlockedZone: ZoneId): void {
+  updateUnlockedZones(unlockedZones: ReadonlySet<ZoneId>): void {
     for (const { span, doorSprites } of this.gates) {
+      const isLocked = !unlockedZones.has(span.zoneId);
       for (const door of doorSprites) {
-        door.setVisible(span.zoneId > unlockedZone);
+        door.setVisible(isLocked);
       }
     }
+  }
+
+  updateUnlockedZone(unlockedZone: ZoneId): void {
+    const unlockedZones = new Set<ZoneId>();
+    for (const zoneId of ALL_ZONE_IDS) {
+      if (zoneId <= unlockedZone) {
+        unlockedZones.add(zoneId);
+      }
+    }
+    this.updateUnlockedZones(unlockedZones);
   }
 
   updatePlotVisual(plotId: string, plotTier: PlotTier, consecrated: boolean): void {
@@ -202,6 +238,89 @@ export class GraveyardRenderer {
     for (const sprite of this.plotSprites.values()) {
       sprite.setTexture('tile_plot_empty');
     }
+  }
+
+  setPlacedDefense(defense: PlacedDefenseState): void {
+    const existing = this.defenseSprites.get(defense.key);
+    if (existing) {
+      existing.destroy();
+      this.defenseSprites.delete(defense.key);
+    }
+
+    const textureKey = DEFENSE_TEXTURE_BY_TYPE[defense.type];
+    const centerX = defense.tileX * TILE_SIZE + TILE_SIZE / 2;
+
+    if (defense.type === 'iron_spikes') {
+      const centerY = defense.tileY * TILE_SIZE + TILE_SIZE / 2;
+      const sprite = this.scene.add.image(centerX, centerY, textureKey);
+      sprite.setOrigin(0.5, 0.5);
+      sprite.setScale(TILE_TEX_SCALE);
+      sprite.setDepth(SPIKES_DEPTH);
+      this.defenseSprites.set(defense.key, sprite);
+    } else {
+      const bottomY = (defense.tileY + 1) * TILE_SIZE - 4;
+      const sprite = this.scene.add.image(centerX, bottomY, textureKey);
+      sprite.setOrigin(0.5, 1);
+      sprite.setScale(LANTERN_SCALE);
+      sprite.setDepth(bottomY);
+      this.defenseSprites.set(defense.key, sprite);
+    }
+  }
+
+  removePlacedDefense(key: string): void {
+    const sprite = this.defenseSprites.get(key);
+    if (!sprite) {
+      return;
+    }
+    sprite.destroy();
+    this.defenseSprites.delete(key);
+  }
+
+  resetPlacedDefenses(): void {
+    for (const sprite of this.defenseSprites.values()) {
+      sprite.destroy();
+    }
+    this.defenseSprites.clear();
+  }
+
+  setBuildPreview(
+    tileX: number,
+    tileY: number,
+    defenseType: DefenseType,
+    isValid: boolean,
+  ): void {
+    const color = isValid ? BUILD_PREVIEW_VALID_COLOR : BUILD_PREVIEW_INVALID_COLOR;
+    const px = tileX * TILE_SIZE;
+    const py = tileY * TILE_SIZE;
+
+    const g = this.buildPreviewOutline;
+    g.clear();
+    g.fillStyle(color, isValid ? 0.16 : 0.2);
+    g.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    g.lineStyle(3, color, 0.94);
+    g.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+    const sprite = this.buildPreviewSprite;
+    sprite.setTexture(DEFENSE_TEXTURE_BY_TYPE[defenseType]);
+    sprite.setAlpha(BUILD_PREVIEW_ALPHA);
+    sprite.setTint(color);
+
+    const centerX = px + TILE_SIZE / 2;
+    if (defenseType === 'iron_spikes') {
+      sprite.setOrigin(0.5, 0.5);
+      sprite.setPosition(centerX, py + TILE_SIZE / 2);
+      sprite.setScale(TILE_TEX_SCALE);
+    } else {
+      sprite.setOrigin(0.5, 1);
+      sprite.setPosition(centerX, py + TILE_SIZE - 4);
+      sprite.setScale(LANTERN_SCALE);
+    }
+    sprite.setVisible(true);
+  }
+
+  clearBuildPreview(): void {
+    this.buildPreviewOutline.clear();
+    this.buildPreviewSprite.setVisible(false);
   }
 
   setHighlightRect(
@@ -334,7 +453,6 @@ export class GraveyardRenderer {
                 }
               }
             } else if (tile.type === 'WALL' && !tile.smallStructure) {
-              // Structural walls only: split neighbor-floor underlay beneath the transparent wall tile
               const underlay = resolveWallSplitUnderlay(this.map, x, y);
               if (
                 underlay.topLeft === underlay.topRight &&
@@ -362,8 +480,6 @@ export class GraveyardRenderer {
               stamp.setTexture(wallKey, wallFrame);
               rt.batchDraw(stamp, localX, localY);
             } else {
-              // ALLEY, GATE, PLOT and 1x1 monuments (WALL + smallStructure) are ordinary ground:
-              // continuous mossy dirt base with organic 47-tile cobblestone path overlay
               stamp.setTexture(`tile_dirt_${variant}`, '__BASE');
               rt.batchDraw(stamp, localX, localY);
 
@@ -399,8 +515,6 @@ export class GraveyardRenderer {
   }
 
   private buildCourtyardMedallion(): void {
-    // Flush 3x3 carved gothic cross/sunburst plaza medallion (384x384 px at 0.5 scale = 192x192 world units)
-    // Top-left (46.5 * 64 = 2976, 50 * 64 = 3200) — exact integer pixels, centered on (48.0, 51.5)
     const medallion = this.scene.add.image(
       Math.round(COURTYARD_MEDALLION.x * TILE_SIZE),
       Math.round(COURTYARD_MEDALLION.y * TILE_SIZE),
@@ -412,7 +526,6 @@ export class GraveyardRenderer {
   }
 
   private buildLandmarksAndStations(): void {
-    // Central Gothic Chapel Building (8x6 footprint; bottom-anchored, Y-depth sorted, zero synthetic ground shadow)
     const ch = this.map.chapelBuilding;
     const chapelCenterX = (ch.x + ch.width / 2) * TILE_SIZE;
     const chapelBottomY = (ch.y + ch.height) * TILE_SIZE + 8;
@@ -423,7 +536,6 @@ export class GraveyardRenderer {
     chapel.setScale(chapelTargetW / chapel.width);
     chapel.setDepth(chapelBottomY);
 
-    // Multi-Square Daytime Stations (3x2 and 2x2; bottom-anchored, Y-depth sorted, zero synthetic ground shadow)
     for (const st of this.map.stations) {
       const cx = (st.x + st.width / 2) * TILE_SIZE;
       const bottomY = (st.y + st.height) * TILE_SIZE + 4;
@@ -444,7 +556,6 @@ export class GraveyardRenderer {
   private buildGates(): readonly GateEntry[] {
     return extractGateSpans(this.map).map((span) => {
       const texture = this.scene.textures.get(span.textureKey);
-      // Horizontal doors tuck behind horizontal pillars (bottom - 5); vertical doors render in front of upper pillar.
       const doorDepth =
         (span.y + span.heightTiles) * TILE_SIZE - (span.orientation === 'horizontal' ? 6 : 4);
 
@@ -513,11 +624,10 @@ export class GraveyardRenderer {
 
       const lantern = this.scene.add.image(px, bottomY, 'defense_lantern');
       lantern.setOrigin(0.5, 1);
-      lantern.setScale(0.46);
+      lantern.setScale(LANTERN_SCALE);
       lantern.setDepth(bottomY);
 
-      // Additive warm light bloom (pulsed in updateLanternPulse)
-      const glow = this.scene.add.circle(px - 8, bottomY - 62, 132, 0xf7c95c, 0.16);
+      const glow = this.scene.add.circle(px - 8, bottomY - 62, 108, 0xf7c95c, 0.06);
       glow.setBlendMode(Phaser.BlendModes.ADD);
       glow.setDepth(bottomY + 1);
       this.lanternGlows.push(glow);

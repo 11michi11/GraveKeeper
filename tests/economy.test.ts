@@ -5,33 +5,58 @@ import {
   applyFuneralEconomy,
   calculateFuneralPayout,
   canAffordConsecration,
+  canAffordFuneralOptions,
   canAffordPlotTier,
   getPlotTierConfig,
   type ResourceWallet,
 } from '../src/game/core/economy';
 
 describe('economy simulation', () => {
-  it('returns accurate PlotTier configurations from data', () => {
-    expect(getPlotTierConfig(1)).toMatchObject({
+  it('returns accurate 5-tier PlotTier configurations from data', () => {
+    expect(getPlotTierConfig(1)).toEqual({
       tier: 1,
+      name: 'Earth Grave',
       unlockZone: 1,
       goldCost: 0,
       hpWeakeningPct: 0,
       dmgWeakeningPct: 0,
+      weakeningLabel: 'Standard burial',
     });
-    expect(getPlotTierConfig(2)).toMatchObject({
+    expect(getPlotTierConfig(2)).toEqual({
       tier: 2,
-      unlockZone: 1,
-      goldCost: 25,
-      hpWeakeningPct: 0.2,
-      dmgWeakeningPct: 0.15,
-    });
-    expect(getPlotTierConfig(3)).toMatchObject({
-      tier: 3,
+      name: 'Stone Headstone',
       unlockZone: 2,
-      goldCost: 60,
-      hpWeakeningPct: 0.4,
+      goldCost: 25,
+      hpWeakeningPct: 0.15,
+      dmgWeakeningPct: 0.1,
+      weakeningLabel: 'Slightly weakens the risen dead',
+    });
+    expect(getPlotTierConfig(3)).toEqual({
+      tier: 3,
+      name: 'Stone Tomb',
+      unlockZone: 3,
+      goldCost: 55,
+      hpWeakeningPct: 0.3,
+      dmgWeakeningPct: 0.2,
+      weakeningLabel: 'Considerably weakens the risen dead',
+    });
+    expect(getPlotTierConfig(4)).toEqual({
+      tier: 4,
+      name: 'Reinforced Crypt',
+      unlockZone: 4,
+      goldCost: 95,
+      hpWeakeningPct: 0.45,
       dmgWeakeningPct: 0.3,
+      weakeningLabel: 'Significantly weakens the risen dead',
+    });
+    expect(getPlotTierConfig(5)).toEqual({
+      tier: 5,
+      name: 'Hallowed Vault',
+      unlockZone: 5,
+      goldCost: 150,
+      hpWeakeningPct: 0.6,
+      dmgWeakeningPct: 0.4,
+      weakeningLabel: 'Massively weakens the risen dead',
     });
   });
 
@@ -65,54 +90,74 @@ describe('economy simulation', () => {
     }
   });
 
-  it('enforces strict upfront Gold payment on Day 1 burial #1 and allows Tier 2 on burial #2', () => {
-    const startWallet: ResourceWallet = { gold: 0, faith: 0, relics: 0 };
+  it('enforces the Global Upfront Resource Rule for Gold during funerals', () => {
+    // 10G upfront + 30G Zone 1 reward = 40G >= 25G, MUST still FAIL because Gold is checked upfront!
+    const shortGold: ResourceWallet = { gold: 10, faith: 0, relics: 0 };
+    expect(canAffordPlotTier(shortGold.gold, 1)).toBe(true);
+    expect(canAffordPlotTier(shortGold.gold, 2)).toBe(false);
+    expect(canAffordFuneralOptions(shortGold, 1, 2, 'none')).toBe(false);
 
-    // Burial #1 at 0G: cannot afford Tier 2 (25G) even though Zone 1 pays 30G
-    expect(canAffordPlotTier(startWallet.gold, 1)).toBe(true);
-    expect(canAffordPlotTier(startWallet.gold, 2)).toBe(false);
-    expect(canAffordPlotTier(startWallet.gold, 3)).toBe(false);
-
-    const tier2Reject = applyFuneralEconomy(startWallet, 1, 2, false, null);
+    const tier2Reject = applyFuneralEconomy(shortGold, 1, 2, 'none', null);
     expect(tier2Reject.ok).toBe(false);
-    // Wallet unchanged
-    expect(startWallet).toEqual({ gold: 0, faith: 0, relics: 0 });
+    expect(shortGold).toEqual({ gold: 10, faith: 0, relics: 0 });
 
-    // Burial #1 with Tier 1 (0G): succeeds, earns +30G / +15 Faith
-    const burial1 = applyFuneralEconomy(startWallet, 1, 1, false, null);
+    // Tier 1 (0G) succeeds and awards +30G / +15 Faith
+    const burial1 = applyFuneralEconomy(shortGold, 1, 1, 'none', null);
     expect(burial1.ok).toBe(true);
     if (!burial1.ok) return;
-
     expect(burial1.goldSpent).toBe(0);
     expect(burial1.goldEarned).toBe(30);
+    expect(burial1.faithSpent).toBe(0);
     expect(burial1.faithEarned).toBe(15);
     expect(burial1.relicsSpent).toBe(0);
-    expect(burial1.wallet).toEqual({ gold: 30, faith: 15, relics: 0 });
+    expect(burial1.wallet).toEqual({ gold: 40, faith: 15, relics: 0 });
 
-    // Burial #2 at 30G: now affords Tier 2 (25G upfront), net +5G -> 35G total, 30 Faith
-    expect(canAffordPlotTier(burial1.wallet.gold, 2)).toBe(true);
-    const burial2 = applyFuneralEconomy(burial1.wallet, 1, 2, false, null);
+    // Now at 40G upfront, Tier 2 (25G) succeeds -> 40 - 25 + 30 = 45G
+    expect(canAffordFuneralOptions(burial1.wallet, 1, 2, 'none')).toBe(true);
+    const burial2 = applyFuneralEconomy(burial1.wallet, 1, 2, 'none', null);
     expect(burial2.ok).toBe(true);
     if (!burial2.ok) return;
-
     expect(burial2.goldSpent).toBe(25);
     expect(burial2.goldEarned).toBe(30);
-    expect(burial2.faithEarned).toBe(15);
-    expect(burial2.wallet).toEqual({ gold: 35, faith: 30, relics: 0 });
+    expect(burial2.wallet).toEqual({ gold: 45, faith: 30, relics: 0 });
+  });
+
+  it('enforces the Global Upfront Resource Rule for Faith consecration during funerals', () => {
+    // Zone 1: +15 Faith reward, 35 Faith consecration cost.
+    // 25 Faith + 15 reward = 40 >= 35, MUST FAIL because player didn't have 35 upfront!
+    const shortFaith: ResourceWallet = { gold: 0, faith: 25, relics: 0 };
+    expect(canAffordFuneralOptions(shortFaith, 1, 1, 'faith')).toBe(false);
+    const failFaith = applyFuneralEconomy(shortFaith, 1, 1, 'faith', null);
+    expect(failFaith.ok).toBe(false);
+    expect(shortFaith.faith).toBe(25);
+
+    // At 35 Faith upfront, succeeds and ends at 35 - 35 + 15 = 15 Faith!
+    const exactFaith: ResourceWallet = { gold: 0, faith: 35, relics: 0 };
+    expect(canAffordFuneralOptions(exactFaith, 1, 1, 'faith')).toBe(true);
+    const okFaith = applyFuneralEconomy(exactFaith, 1, 1, 'faith', null);
+    expect(okFaith.ok).toBe(true);
+    if (!okFaith.ok) return;
+    expect(okFaith.faithSpent).toBe(35);
+    expect(okFaith.faithEarned).toBe(15);
+    expect(okFaith.relicsSpent).toBe(0);
+    expect(okFaith.wallet).toEqual({ gold: 30, faith: 15, relics: 0 });
   });
 
   it('validates Relic consumption during funerals and applies gilded_shovel payout bonus', () => {
-    const noRelics: ResourceWallet = { gold: 60, faith: 10, relics: 0 };
-    const failRelic = applyFuneralEconomy(noRelics, 2, 3, true, 'gilded_shovel');
+    const noRelics: ResourceWallet = { gold: 55, faith: 10, relics: 0 };
+    expect(canAffordFuneralOptions(noRelics, 2, 3, 'relic')).toBe(false);
+    const failRelic = applyFuneralEconomy(noRelics, 2, 3, 'relic', 'gilded_shovel');
     expect(failRelic.ok).toBe(false);
 
-    const withRelics: ResourceWallet = { gold: 60, faith: 10, relics: 2 };
-    const okRelic = applyFuneralEconomy(withRelics, 2, 3, true, 'gilded_shovel');
+    const withRelics: ResourceWallet = { gold: 55, faith: 10, relics: 2 };
+    expect(canAffordFuneralOptions(withRelics, 2, 3, 'relic')).toBe(true);
+    const okRelic = applyFuneralEconomy(withRelics, 2, 3, 'relic', 'gilded_shovel');
     expect(okRelic.ok).toBe(true);
     if (!okRelic.ok) return;
 
-    expect(okRelic.goldSpent).toBe(60);
+    expect(okRelic.goldSpent).toBe(55);
     expect(okRelic.goldEarned).toBe(48); // 40 * 1.2
+    expect(okRelic.faithSpent).toBe(0);
     expect(okRelic.faithEarned).toBe(24); // 20 * 1.2
     expect(okRelic.relicsSpent).toBe(1);
     expect(okRelic.wallet).toEqual({ gold: 48, faith: 34, relics: 1 });

@@ -7,6 +7,8 @@ export type ZoneId = 1 | 2 | 3 | 4 | 5;
 
 export type Phase = 'day' | 'night' | 'targeting';
 
+export type LightingMood = 'day' | 'dusk' | 'night';
+
 export type ScreenMode = 'title' | 'playing' | 'gameover';
 
 export type FacingDirection = 'down' | 'left' | 'right' | 'up';
@@ -62,7 +64,9 @@ export type StationId =
 
 export type EnvPropKind = 'oak_tree' | 'cypress_tree' | 'boulder';
 
-export type PlotTier = 1 | 2 | 3;
+export type PlotTier = 1 | 2 | 3 | 4 | 5;
+
+export type ConsecrationMethod = 'none' | 'faith' | 'relic';
 
 export type FirearmId = 'revolver' | 'blunderbuss' | 'crossbow';
 

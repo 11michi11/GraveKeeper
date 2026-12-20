@@ -2,6 +2,7 @@ import {
   getZoneById,
   PLOT_TIERS,
   RARE_ITEMS,
+  type ConsecrationMethod,
   type PlotTier,
   type PlotTierDefinition,
   type RareItemId,
@@ -25,6 +26,7 @@ export type ApplyFuneralEconomyResult =
       wallet: ResourceWallet;
       goldSpent: number;
       goldEarned: number;
+      faithSpent: number;
       faithEarned: number;
       relicsSpent: number;
     }
@@ -80,11 +82,34 @@ export function canAffordConsecration(
   return wallet.faith >= getZoneById(zoneId).consecrateFaithCost;
 }
 
+export function canAffordFuneralOptions(
+  wallet: ResourceWallet,
+  zoneId: ZoneId,
+  tier: PlotTier,
+  consecrationMethod: ConsecrationMethod,
+): boolean {
+  if (!canAffordPlotTier(wallet.gold, tier)) {
+    return false;
+  }
+  if (consecrationMethod === 'faith') {
+    return canAffordConsecration(wallet, zoneId, 'faith');
+  }
+  if (consecrationMethod === 'relic') {
+    return canAffordConsecration(wallet, zoneId, 'relic');
+  }
+  return true;
+}
+
+/**
+ * Applies funeral costs and rewards while strictly enforcing the Global Upfront
+ * Resource Rule: the player must already possess all required Gold, Faith, and/or
+ * Relics before the funeral executes. Rewards never offset same-action costs.
+ */
 export function applyFuneralEconomy(
   wallet: ResourceWallet,
   zoneId: ZoneId,
   tier: PlotTier,
-  useRelic: boolean,
+  consecrationMethod: ConsecrationMethod,
   equippedRareTool: RareItemId | null,
 ): ApplyFuneralEconomyResult {
   const tierConfig = getPlotTierConfig(tier);
@@ -92,30 +117,45 @@ export function applyFuneralEconomy(
   if (!canAffordPlotTier(wallet.gold, tier)) {
     return {
       ok: false,
-      reason: `Not enough Gold upfront for ${tierConfig.name} (requires ${tierConfig.goldCost} Gold, have ${wallet.gold}).`,
+      reason: `Not enough Gold for ${tierConfig.name} (requires ${tierConfig.goldCost} Gold, have ${wallet.gold}).`,
     };
   }
 
-  if (useRelic && wallet.relics < 1) {
-    return {
-      ok: false,
-      reason: 'Not enough Relics to consecrate during funeral (requires 1 Relic).',
-    };
+  let faithSpent = 0;
+  let relicsSpent = 0;
+
+  if (consecrationMethod === 'faith') {
+    const faithCost = getZoneById(zoneId).consecrateFaithCost;
+    if (wallet.faith < faithCost) {
+      return {
+        ok: false,
+        reason: `Not enough Faith to consecrate during funeral (requires ${faithCost} Faith, have ${wallet.faith}).`,
+      };
+    }
+    faithSpent = faithCost;
+  } else if (consecrationMethod === 'relic') {
+    if (wallet.relics < 1) {
+      return {
+        ok: false,
+        reason: 'Not enough Relics to consecrate during funeral (requires 1 Relic).',
+      };
+    }
+    relicsSpent = 1;
   }
 
   const { goldReward, faithReward } = calculateFuneralPayout(zoneId, equippedRareTool);
   const goldSpent = tierConfig.goldCost;
-  const relicsSpent = useRelic ? 1 : 0;
 
   return {
     ok: true,
     wallet: {
       gold: wallet.gold - goldSpent + goldReward,
-      faith: wallet.faith + faithReward,
+      faith: wallet.faith - faithSpent + faithReward,
       relics: wallet.relics - relicsSpent,
     },
     goldSpent,
     goldEarned: goldReward,
+    faithSpent,
     faithEarned: faithReward,
     relicsSpent,
   };

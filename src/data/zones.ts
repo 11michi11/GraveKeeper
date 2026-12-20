@@ -1,4 +1,10 @@
-import type { SmallStructureKind, WallVariant, ZombieArchetypeId, ZoneId } from './types';
+import type {
+  PlotTier,
+  SmallStructureKind,
+  WallVariant,
+  ZombieArchetypeId,
+  ZoneId,
+} from './types';
 
 export interface ZoneThemeConfig {
   wallVariant: WallVariant;
@@ -15,11 +21,13 @@ export interface ZoneDefinition {
   funeralGoldReward: number;
   funeralFaithReward: number;
   consecrateFaithCost: number;
+  unlockedPlotTier: PlotTier;
   spawnWeights: Record<ZombieArchetypeId, number>;
   theme: ZoneThemeConfig;
 }
 
 export const DAY_START_HOUR = 8;
+export const DUSK_START_HOUR = 20;
 export const DAY_END_HOUR = 22;
 export const TOTAL_PLOTS = 100;
 
@@ -34,6 +42,7 @@ export const ZONES: readonly ZoneDefinition[] = [
     funeralGoldReward: 30,
     funeralFaithReward: 15,
     consecrateFaithCost: 35,
+    unlockedPlotTier: 1,
     spawnWeights: {
       shambler: 65,
       ghoul: 25,
@@ -55,6 +64,7 @@ export const ZONES: readonly ZoneDefinition[] = [
     funeralGoldReward: 40,
     funeralFaithReward: 20,
     consecrateFaithCost: 45,
+    unlockedPlotTier: 2,
     spawnWeights: {
       shambler: 45,
       ghoul: 30,
@@ -76,6 +86,7 @@ export const ZONES: readonly ZoneDefinition[] = [
     funeralGoldReward: 50,
     funeralFaithReward: 25,
     consecrateFaithCost: 55,
+    unlockedPlotTier: 3,
     spawnWeights: {
       shambler: 30,
       ghoul: 28,
@@ -97,6 +108,7 @@ export const ZONES: readonly ZoneDefinition[] = [
     funeralGoldReward: 60,
     funeralFaithReward: 30,
     consecrateFaithCost: 65,
+    unlockedPlotTier: 4,
     spawnWeights: {
       shambler: 20,
       ghoul: 25,
@@ -118,6 +130,7 @@ export const ZONES: readonly ZoneDefinition[] = [
     funeralGoldReward: 70,
     funeralFaithReward: 35,
     consecrateFaithCost: 75,
+    unlockedPlotTier: 5,
     spawnWeights: {
       shambler: 15,
       ghoul: 25,

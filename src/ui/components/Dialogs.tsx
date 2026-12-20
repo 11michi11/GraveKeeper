@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ActiveDialog, BridgeState, GameBridge } from '../../bridge';
-import type { PlotTier } from '../../data';
+import type { ConsecrationMethod, PlotTier } from '../../data';
 
 interface DialogsProps {
   state: BridgeState;
@@ -20,27 +20,41 @@ function formatClock(hours: number): string {
 }
 
 function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: GameBridge }) {
-  const [selectedTier, setSelectedTier] = useState<PlotTier>(1);
-  const [useRelic, setUseRelic] = useState(false);
+  const unlockedTiers = dialog.tiers.filter((option) => option.isUnlocked);
+  const [selectedTier, setSelectedTier] = useState<PlotTier>(
+    unlockedTiers[0]?.tier ?? 1,
+  );
+  const [consecrationMethod, setConsecrationMethod] = useState<ConsecrationMethod>('none');
+
+  const canAffordFaith = dialog.faith >= dialog.consecrateFaithCost;
+  const canAffordRelic = dialog.relics >= 1;
 
   useEffect(() => {
-    setSelectedTier(1);
-    setUseRelic(false);
+    const firstUnlocked = dialog.tiers.find((option) => option.isUnlocked);
+    setSelectedTier(firstUnlocked?.tier ?? 1);
+    setConsecrationMethod('none');
   }, [dialog.plotId, dialog.tileX, dialog.tileY]);
 
   useEffect(() => {
-    if (dialog.relics < 1 && useRelic) {
-      setUseRelic(false);
+    if (consecrationMethod === 'faith' && !canAffordFaith) {
+      setConsecrationMethod('none');
+    } else if (consecrationMethod === 'relic' && !canAffordRelic) {
+      setConsecrationMethod('none');
     }
-  }, [dialog.relics, useRelic]);
+  }, [consecrationMethod, canAffordFaith, canAffordRelic]);
 
-  const selectedOption = dialog.tiers.find((option) => option.tier === selectedTier);
+  const selectedOption = unlockedTiers.find((option) => option.tier === selectedTier);
+  const canAffordConsecration =
+    consecrationMethod === 'none' ||
+    (consecrationMethod === 'faith' && canAffordFaith) ||
+    (consecrationMethod === 'relic' && canAffordRelic);
+
   const canConfirm =
     dialog.canFitDaylight &&
     selectedOption !== undefined &&
     selectedOption.isUnlocked &&
     selectedOption.canAfford &&
-    (!useRelic || dialog.relics >= 1);
+    canAffordConsecration;
 
   return (
     <div
@@ -56,9 +70,7 @@ function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: 
     >
       <div class="gothic-panel dialog-card dialog-card-wide">
         <h2 class="dialog-title">Perform Funeral</h2>
-        <p class="dialog-subtitle">
-          {dialog.zoneName} · Plot ({dialog.tileX}, {dialog.tileY})
-        </p>
+        <p class="dialog-subtitle">{dialog.zoneName}</p>
 
         <div class="funeral-summary">
           <div class={`funeral-preview-row${dialog.canFitDaylight ? '' : ' is-warning'}`}>
@@ -82,13 +94,9 @@ function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: 
         </div>
 
         <div class="tier-list" role="radiogroup" aria-label="Plot Tier">
-          {dialog.tiers.map((option) => {
-            const disabled = !option.isUnlocked || !option.canAfford;
+          {unlockedTiers.map((option) => {
+            const disabled = !option.canAfford;
             const isSelected = selectedTier === option.tier;
-            const weakeningText =
-              option.hpWeakeningPct > 0 || option.dmgWeakeningPct > 0
-                ? `-${option.hpWeakeningPct}% HP / -${option.dmgWeakeningPct}% DMG`
-                : 'Standard';
 
             return (
               <button
@@ -107,29 +115,60 @@ function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: 
                   </span>
                 </div>
                 <div class="tier-desc">
-                  <span>{weakeningText}</span>
-                  {!option.isUnlocked && (
-                    <span class="tier-status-note">Unlocks in Zone {option.unlockZone}</span>
-                  )}
-                  {option.isUnlocked && !option.canAfford && (
-                    <span class="tier-status-note">Need {option.goldCost} Gold upfront</span>
-                  )}
+                  <span>{option.weakeningLabel}</span>
                 </div>
               </button>
             );
           })}
         </div>
 
-        <label class={`relic-toggle-row${dialog.relics < 1 ? ' is-disabled' : ''}`}>
-          <input
-            type="checkbox"
-            checked={useRelic && dialog.relics >= 1}
-            disabled={dialog.relics < 1}
-            onChange={(e) => setUseRelic((e.target as HTMLInputElement).checked)}
-          />
-          <span class="relic-toggle-label">Consecrate with 1 Relic (0 zombies rise)</span>
-          <span class="relic-owned-count">Relics: {dialog.relics}</span>
-        </label>
+        {dialog.unlockedZone < 5 && (
+          <p class="funeral-unlock-hint">Unlock more zones to see better options.</p>
+        )}
+
+        <div class="consecration-section">
+          <div class="consecration-header">Consecration</div>
+          <div class="consecration-options" role="radiogroup" aria-label="Consecration">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={consecrationMethod === 'none'}
+              class={`consecration-pill${consecrationMethod === 'none' ? ' is-selected' : ''}`}
+              onClick={() => setConsecrationMethod('none')}
+            >
+              None
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={consecrationMethod === 'faith'}
+              class={`consecration-pill is-faith${
+                consecrationMethod === 'faith' ? ' is-selected' : ''
+              }`}
+              disabled={!canAffordFaith}
+              onClick={() => setConsecrationMethod('faith')}
+            >
+              Consecrate ({dialog.consecrateFaithCost} Faith)
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={consecrationMethod === 'relic'}
+              class={`consecration-pill is-relic${
+                consecrationMethod === 'relic' ? ' is-selected' : ''
+              }`}
+              disabled={!canAffordRelic}
+              onClick={() => setConsecrationMethod('relic')}
+            >
+              Consecrate (1 Relic)
+            </button>
+          </div>
+          {consecrationMethod !== 'none' && (
+            <p class="consecration-note">
+              Permanently seals this grave so it never rises at night.
+            </p>
+          )}
+        </div>
 
         <div class="dialog-footer">
           <button
@@ -149,7 +188,7 @@ function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: 
                 tileX: dialog.tileX,
                 tileY: dialog.tileY,
                 plotTier: selectedTier,
-                useRelic: useRelic && dialog.relics >= 1,
+                consecrationMethod,
               })
             }
           >
@@ -191,7 +230,7 @@ function OccupiedGraveDialog({
             class={`grave-status-badge ${dialog.consecrated ? 'is-consecrated' : 'is-active'}`}
           >
             {dialog.consecrated
-              ? 'Consecrated — Hallowed (0 Zombies)'
+              ? 'Consecrated — Peaceful'
               : 'Unconsecrated — Rises at Night'}
           </span>
         </div>
@@ -259,8 +298,6 @@ function TilePickerDialog({
   dialog: TilePickerDialogData;
   bridge: GameBridge;
 }) {
-  const spikesOwned = dialog.spikesOwned ?? 0;
-  const lanternsOwned = dialog.lanternsOwned ?? 0;
   const canStartNight = Boolean(dialog.canStartNight);
 
   return (
@@ -302,52 +339,6 @@ function TilePickerDialog({
             )}
           </div>
         )}
-
-        {dialog.actionMode === 'alley_defenses' && (
-          <div class="dialog-action-list">
-            <button
-              type="button"
-              class="btn btn-secondary defense-action-btn"
-              disabled={spikesOwned <= 0}
-              onClick={() =>
-                bridge.dispatchIntent({
-                  type: 'PLACE_DEFENSE',
-                  tileX: dialog.tileX,
-                  tileY: dialog.tileY,
-                  defenseType: 'iron_spikes',
-                })
-              }
-            >
-              <span>Place Iron Spikes ({spikesOwned})</span>
-              {spikesOwned <= 0 && (
-                <span class="action-btn-hint">Buy at Blacksmith (Milestone 5–6)</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              class="btn btn-secondary defense-action-btn"
-              disabled={lanternsOwned <= 0}
-              onClick={() =>
-                bridge.dispatchIntent({
-                  type: 'PLACE_DEFENSE',
-                  tileX: dialog.tileX,
-                  tileY: dialog.tileY,
-                  defenseType: 'lantern_post',
-                })
-              }
-            >
-              <span>Place Lantern Post ({lanternsOwned})</span>
-              {lanternsOwned <= 0 && (
-                <span class="action-btn-hint">Buy at Blacksmith (Milestone 5–6)</span>
-              )}
-            </button>
-          </div>
-        )}
-
-        <div class="dialog-meta">
-          Square ({dialog.tileX}, {dialog.tileY}) · {dialog.tileType}
-        </div>
 
         <div class="dialog-footer">
           <button

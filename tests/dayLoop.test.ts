@@ -4,6 +4,7 @@ import {
   advanceClockForFuneral,
   canFitFuneralInDaylight,
   canStartNight,
+  DUSK_START_HOUR,
   formatClockHours,
   getFuneralDurationHours,
   INTERACTION_RANGE_TILES,
@@ -46,12 +47,20 @@ describe('daylight clock, tool duration, dusk, and interaction range', () => {
     expect(() => advanceClockForFuneral(18.5, 4.0)).toThrow();
   });
 
-  it('detects Dusk accurately based on remaining daylight vs current funeral duration', () => {
+  it('triggers Dusk at 20:00 or when another funeral cannot fit before 22:00, while keeping Night manual', () => {
+    expect(DUSK_START_HOUR).toBe(20);
+    expect(isDuskReached(19 + 59 / 60, 0)).toBe(false);
+    expect(isDuskReached(19 + 59 / 60, 2.0)).toBe(false);
+    expect(isDuskReached(20, 0)).toBe(true);
+    expect(isDuskReached(20, 2.0)).toBe(true);
     expect(isDuskReached(18, 4.0)).toBe(false);
-    expect(isDuskReached(20, 4.0)).toBe(true);
     expect(isDuskReached(18.5, 3.5)).toBe(false);
     expect(isDuskReached(19.0, 3.5)).toBe(true);
     expect(isDuskReached(22.0, 1.5)).toBe(true);
+
+    // Reaching Dusk does NOT waive the manual Night start gate
+    expect(canStartNight(0, 0)).toBe(false);
+    expect(canStartNight(1, 1)).toBe(true);
   });
 
   it('enforces mandatory 1-funeral check and waives it automatically at 100/100 filled plots', () => {
@@ -89,22 +98,15 @@ describe('daylight clock, tool duration, dusk, and interaction range', () => {
     expect(INTERACTION_RANGE_TILES).toBe(2.5);
     const maxPx = INTERACTION_RANGE_TILES * TILE_SIZE; // 160 px
 
-    // 1x1 plot at (10, 10) -> world rect [640..704, 640..704]
-    // Standing inside plot rect (dist 0)
     expect(isWithinInteractionRange(10.5 * TILE_SIZE, 10.5 * TILE_SIZE, 10, 10)).toBe(true);
-    // Standing right at 2.5 tiles east of east edge (704 + 160 = 864)
     expect(isWithinInteractionRange(11 * TILE_SIZE + maxPx, 10.5 * TILE_SIZE, 10, 10)).toBe(true);
-    // Standing slightly beyond 2.5 tiles east
     expect(isWithinInteractionRange(11 * TILE_SIZE + maxPx + 2, 10.5 * TILE_SIZE, 10, 10)).toBe(
       false,
     );
 
-    // 3x2 Blacksmith station at (39, 42) -> world rect [2496..2688, 2688..2816]
-    // Adjacent to far right edge at x = 42 * 64 + 160, y = 43 * 64 -> dist = 160 <= 160
     expect(
       isWithinInteractionRange(42 * TILE_SIZE + maxPx, 43 * TILE_SIZE, 39, 42, 3, 2),
     ).toBe(true);
-    // Diagonal corner check: (dx = 2 tiles, dy = 2 tiles) -> hypot = 2.828 tiles > 2.5 tiles
     expect(
       isWithinInteractionRange(
         42 * TILE_SIZE + 2 * TILE_SIZE,
@@ -115,7 +117,6 @@ describe('daylight clock, tool duration, dusk, and interaction range', () => {
         2,
       ),
     ).toBe(false);
-    // Diagonal corner inside: (dx = 1.5 tiles, dy = 2.0 tiles) -> hypot = 2.5 tiles exact
     expect(
       isWithinInteractionRange(
         42 * TILE_SIZE + 1.5 * TILE_SIZE,
@@ -127,7 +128,6 @@ describe('daylight clock, tool duration, dusk, and interaction range', () => {
       ),
     ).toBe(true);
 
-    // 2x2 Chapel Bell station at (55, 52) -> world rect [3520..3648, 3328..3456]
     expect(
       isWithinInteractionRange(55 * TILE_SIZE - maxPx, 53 * TILE_SIZE, 55, 52, 2, 2),
     ).toBe(true);
@@ -141,6 +141,7 @@ describe('daylight clock, tool duration, dusk, and interaction range', () => {
     expect(formatClockHours(9.5)).toBe('09:30');
     expect(formatClockHours(11.5)).toBe('11:30');
     expect(formatClockHours(18)).toBe('18:00');
+    expect(formatClockHours(20)).toBe('20:00');
     expect(formatClockHours(22)).toBe('22:00');
   });
 });

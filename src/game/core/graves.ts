@@ -1,7 +1,11 @@
 import {
   DAY_START_HOUR,
+  DEFENSES,
   getZoneById,
   RARE_ITEMS,
+  type ConsecrationMethod,
+  type DefenseType,
+  type GraveyardMapData,
   type PlotPlacement,
   type PlotTier,
   type RareItemId,
@@ -32,6 +36,15 @@ export interface GraveRecord {
   readonly toolWeakeningPct: number;
 }
 
+export interface PlacedDefenseState {
+  readonly key: string;
+  readonly tileX: number;
+  readonly tileY: number;
+  readonly type: DefenseType;
+  readonly durability: number;
+  readonly maxDurability: number;
+}
+
 export interface DaySimulationState {
   readonly dayNumber: number;
   readonly nightsSurvived: number;
@@ -42,11 +55,14 @@ export interface DaySimulationState {
   readonly funeralToolLevel: number;
   readonly equippedRareTool: RareItemId | null;
   readonly graves: ReadonlyMap<string, GraveRecord>;
+  readonly defenseInventory: Readonly<Record<DefenseType, number>>;
+  readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
 }
 
 export interface PerformFuneralOptions {
   readonly plotTier: PlotTier;
-  readonly useRelic: boolean;
+  readonly consecrationMethod: ConsecrationMethod;
+  readonly effectiveUnlockedZone?: ZoneId;
   readonly rng?: () => number;
 }
 
@@ -57,6 +73,7 @@ export type PerformFuneralResult =
       readonly grave: GraveRecord;
       readonly goldSpent: number;
       readonly goldEarned: number;
+      readonly faithSpent: number;
       readonly faithEarned: number;
       readonly relicsSpent: number;
       readonly durationHours: number;
@@ -81,12 +98,27 @@ export type ConsecrateGraveResult =
       readonly reason: string;
     };
 
+export type PlaceDefenseResult =
+  | {
+      readonly ok: true;
+      readonly state: DaySimulationState;
+      readonly defense: PlacedDefenseState;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: string;
+    };
+
 const ARCHETYPE_ORDER: readonly ZombieArchetypeId[] = [
   'shambler',
   'ghoul',
   'blight_spitter',
   'dread_brute',
 ];
+
+export function defenseTileKey(tileX: number, tileY: number): string {
+  return `${tileX},${tileY}`;
+}
 
 export function createInitialDayState(): DaySimulationState {
   return {
@@ -99,6 +131,8 @@ export function createInitialDayState(): DaySimulationState {
     funeralToolLevel: 0,
     equippedRareTool: null,
     graves: new Map(),
+    defenseInventory: { iron_spikes: 0, lantern_post: 0 },
+    placedDefenses: new Map(),
   };
 }
 
@@ -173,7 +207,9 @@ export function performFuneral(
   plot: PlotPlacement,
   options: PerformFuneralOptions,
 ): PerformFuneralResult {
-  if (plot.zoneId > state.unlockedZone) {
+  const effectiveUnlockedZone = options.effectiveUnlockedZone ?? state.unlockedZone;
+
+  if (plot.zoneId > effectiveUnlockedZone) {
     return {
       ok: false,
       reason: `Plot ${plot.plotId} is in locked Zone ${plot.zoneId}.`,
@@ -188,7 +224,7 @@ export function performFuneral(
   }
 
   const tierConfig = getPlotTierConfig(options.plotTier);
-  if (tierConfig.unlockZone > state.unlockedZone) {
+  if (tierConfig.unlockZone > effectiveUnlockedZone) {
     return {
       ok: false,
       reason: `${tierConfig.name} (Tier ${options.plotTier}) requires Zone ${tierConfig.unlockZone}.`,
@@ -210,7 +246,7 @@ export function performFuneral(
     state.wallet,
     plot.zoneId,
     options.plotTier,
-    options.useRelic,
+    options.consecrationMethod,
     state.equippedRareTool,
   );
   if (!econ.ok) {
@@ -227,7 +263,7 @@ export function performFuneral(
     tileX: plot.x,
     tileY: plot.y,
     plotTier: options.plotTier,
-    consecrated: options.useRelic,
+    consecrated: options.consecrationMethod !== 'none',
     zombieArchetype: rollZoneZombieArchetype(plot.zoneId, options.rng),
     toolWeakeningPct,
   };
@@ -267,6 +303,7 @@ export function performFuneral(
     grave,
     goldSpent: econ.goldSpent,
     goldEarned: econ.goldEarned,
+    faithSpent: econ.faithSpent,
     faithEarned: econ.faithEarned,
     relicsSpent: econ.relicsSpent,
     durationHours,
@@ -320,5 +357,104 @@ export function consecrateGrave(
     grave: updatedGrave,
     faithSpent: econ.faithSpent,
     relicsSpent: econ.relicsSpent,
+  };
+}
+
+export function canPlaceDefenseAt(
+  state: DaySimulationState,
+  map: GraveyardMapData,
+  tileX: number,
+  tileY: number,
+  defenseType: DefenseType,
+  unlockedZones?: ReadonlySet<ZoneId>,
+): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
+  const stock = state.defenseInventory[defenseType] ?? 0;
+  if (stock < 1) {
+    return {
+      ok: false,
+      reason: `No ${DEFENSES[defenseType].name} in inventory.`,
+    };
+  }
+
+  if (tileX < 0 || tileY < 0 || tileX >= map.width || tileY >= map.height) {
+    return {
+      ok: false,
+      reason: 'Target tile is out of bounds.',
+    };
+  }
+
+  const tile = map.tiles[tileY * map.width + tileX];
+  if (!tile || tile.type !== 'ALLEY') {
+    return {
+      ok: false,
+      reason: 'Defenses can only be placed on walkable alley tiles.',
+    };
+  }
+
+  if (tile.zoneId !== undefined) {
+    const zoneUnlocked = unlockedZones
+      ? unlockedZones.has(tile.zoneId)
+      : tile.zoneId <= state.unlockedZone;
+    if (!zoneUnlocked) {
+      return {
+        ok: false,
+        reason: `Zone ${tile.zoneId} is still locked.`,
+      };
+    }
+  }
+
+  const key = defenseTileKey(tileX, tileY);
+  if (state.placedDefenses.has(key)) {
+    return {
+      ok: false,
+      reason: 'A defense is already placed on this tile.',
+    };
+  }
+
+  return { ok: true };
+}
+
+export function placeDefense(
+  state: DaySimulationState,
+  map: GraveyardMapData,
+  tileX: number,
+  tileY: number,
+  defenseType: DefenseType,
+  unlockedZones?: ReadonlySet<ZoneId>,
+): PlaceDefenseResult {
+  const check = canPlaceDefenseAt(state, map, tileX, tileY, defenseType, unlockedZones);
+  if (!check.ok) {
+    return check;
+  }
+
+  const key = defenseTileKey(tileX, tileY);
+  const maxDurability = DEFENSES[defenseType].baseDurability;
+  const defense: PlacedDefenseState = {
+    key,
+    tileX,
+    tileY,
+    type: defenseType,
+    durability: maxDurability,
+    maxDurability,
+  };
+
+  const nextPlaced = new Map(state.placedDefenses);
+  nextPlaced.set(key, defense);
+
+  const nextInventory: Record<DefenseType, number> = {
+    ...state.defenseInventory,
+    [defenseType]: state.defenseInventory[defenseType] - 1,
+  };
+
+  const nextState: DaySimulationState = {
+    ...state,
+    defenseInventory: nextInventory,
+    placedDefenses: nextPlaced,
+  };
+
+  return {
+    ok: true,
+    state: nextState,
+    defense,
   };
 }

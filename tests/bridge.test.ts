@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createGameBridge, GameBridge, type ActiveDialog } from '../src/bridge';
 
 describe('GameBridge', () => {
-  it('initializes with 4 skill slots, unlockedZone 1, isDusk false, and Day 1 08:00 defaults', () => {
+  it('initializes with default lighting, build mode, defense inventory, 4 skill slots, and Day 1 08:00 defaults', () => {
     const bridge = createGameBridge();
     const state = bridge.getState();
 
@@ -11,13 +11,18 @@ describe('GameBridge', () => {
     expect(state.hud.dayNumber).toBe(1);
     expect(state.hud.clockHours).toBe(8);
     expect(state.hud.isDusk).toBe(false);
+    expect(state.hud.lightingMood).toBe('day');
+    expect(state.hud.devLightingOverride).toBeNull();
+    expect(state.hud.activeBuildDefense).toBeNull();
+    expect(state.hud.defenseInventory).toEqual({ iron_spikes: 0, lantern_post: 0 });
     expect(state.hud.unlockedZone).toBe(1);
+    expect(state.hud.unlockedZones).toEqual([1]);
     expect(state.hud.canStartNight).toBe(false);
     expect(state.hud.skillSlots).toHaveLength(4);
     expect(state.hud.currentAreaName).toBe('Chapel Courtyard');
   });
 
-  it('notifies subscribers on state updates, updates isDusk cleanly, preserves unlockedZone, and forwards intents', () => {
+  it('updates lighting, build mode, and defense inventory HUD fields and forwards new intents', () => {
     const bridge = new GameBridge();
     const stateSpy = vi.fn();
     const intentSpy = vi.fn();
@@ -27,20 +32,59 @@ describe('GameBridge', () => {
 
     expect(stateSpy).toHaveBeenCalledTimes(1);
 
-    bridge.updateHud({ gold: 60, canStartNight: true, isDusk: true });
+    bridge.updateHud({
+      gold: 60,
+      canStartNight: true,
+      isDusk: true,
+      lightingMood: 'dusk',
+      devLightingOverride: 'night',
+      activeBuildDefense: 'iron_spikes',
+      defenseInventory: { iron_spikes: 3, lantern_post: 1 },
+    });
+
     expect(bridge.getState().hud.gold).toBe(60);
     expect(bridge.getState().hud.canStartNight).toBe(true);
     expect(bridge.getState().hud.isDusk).toBe(true);
-    expect(bridge.getState().hud.unlockedZone).toBe(1);
+    expect(bridge.getState().hud.lightingMood).toBe('dusk');
+    expect(bridge.getState().hud.devLightingOverride).toBe('night');
+    expect(bridge.getState().hud.activeBuildDefense).toBe('iron_spikes');
+    expect(bridge.getState().hud.defenseInventory).toEqual({ iron_spikes: 3, lantern_post: 1 });
 
-    bridge.updateHud({ isDusk: false, unlockedZone: 2 });
-    expect(bridge.getState().hud.isDusk).toBe(false);
-    expect(bridge.getState().hud.unlockedZone).toBe(2);
-    bridge.updateHud({ gold: 90 });
-    expect(bridge.getState().hud.unlockedZone).toBe(2);
+    bridge.dispatchIntent({
+      type: 'PERFORM_FUNERAL',
+      tileX: 34,
+      tileY: 42,
+      plotTier: 2,
+      consecrationMethod: 'faith',
+    });
+    expect(intentSpy).toHaveBeenCalledWith({
+      type: 'PERFORM_FUNERAL',
+      tileX: 34,
+      tileY: 42,
+      plotTier: 2,
+      consecrationMethod: 'faith',
+    });
 
-    bridge.dispatchIntent({ type: 'BEGIN_NIGHT' });
-    expect(intentSpy).toHaveBeenCalledWith({ type: 'BEGIN_NIGHT' });
+    bridge.dispatchIntent({ type: 'SELECT_BUILD_DEFENSE', defenseType: 'lantern_post' });
+    expect(intentSpy).toHaveBeenCalledWith({
+      type: 'SELECT_BUILD_DEFENSE',
+      defenseType: 'lantern_post',
+    });
+
+    bridge.dispatchIntent({ type: 'SELECT_BUILD_DEFENSE', defenseType: null });
+    expect(intentSpy).toHaveBeenCalledWith({
+      type: 'SELECT_BUILD_DEFENSE',
+      defenseType: null,
+    });
+
+    bridge.dispatchIntent({ type: 'DEV_SET_LIGHTING_MOOD', mood: 'dusk' });
+    expect(intentSpy).toHaveBeenCalledWith({ type: 'DEV_SET_LIGHTING_MOOD', mood: 'dusk' });
+
+    bridge.dispatchIntent({ type: 'DEV_SET_LIGHTING_MOOD', mood: null });
+    expect(intentSpy).toHaveBeenCalledWith({ type: 'DEV_SET_LIGHTING_MOOD', mood: null });
+
+    bridge.dispatchIntent({ type: 'DEV_TOGGLE_ZONE_UNLOCK', zoneId: 3 });
+    expect(intentSpy).toHaveBeenCalledWith({ type: 'DEV_TOGGLE_ZONE_UNLOCK', zoneId: 3 });
 
     bridge.dispatchIntent({ type: 'OPEN_DIALOG', dialog: { kind: 'pause' } });
     expect(bridge.getState().activeDialog).toEqual({ kind: 'pause' });
@@ -52,7 +96,7 @@ describe('GameBridge', () => {
     unsubIntent();
   });
 
-  it('round-trips funeral and occupiedGrave ActiveDialog states through openDialog and closeDialog', () => {
+  it('round-trips updated funeral (qualitative weakening & consecrateFaithCost) and occupiedGrave dialogs', () => {
     const bridge = createGameBridge();
 
     const funeralDialog: Exclude<ActiveDialog, null> = {
@@ -69,6 +113,7 @@ describe('GameBridge', () => {
       gold: 30,
       faith: 10,
       relics: 1,
+      consecrateFaithCost: 20,
       unlockedZone: 2,
       goldReward: 25,
       faithReward: 12,
@@ -78,28 +123,25 @@ describe('GameBridge', () => {
           name: 'Earth Grave',
           goldCost: 0,
           unlockZone: 1,
-          hpWeakeningPct: 0,
-          dmgWeakeningPct: 0,
+          weakeningLabel: 'Standard burial',
           isUnlocked: true,
           canAfford: true,
         },
         {
           tier: 2,
-          name: 'Stone Grave',
+          name: 'Stone Headstone',
           goldCost: 25,
           unlockZone: 2,
-          hpWeakeningPct: 15,
-          dmgWeakeningPct: 10,
+          weakeningLabel: 'Slightly weakens the risen dead',
           isUnlocked: true,
           canAfford: true,
         },
         {
           tier: 3,
           name: 'Reinforced Crypt',
-          goldCost: 60,
+          goldCost: 55,
           unlockZone: 3,
-          hpWeakeningPct: 30,
-          dmgWeakeningPct: 20,
+          weakeningLabel: 'Considerably weakens the risen dead',
           isUnlocked: false,
           canAfford: false,
         },

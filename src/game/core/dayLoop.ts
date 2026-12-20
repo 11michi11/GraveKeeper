@@ -1,12 +1,15 @@
 import {
   DAY_END_HOUR,
   DAY_START_HOUR,
+  DUSK_START_HOUR,
   FUNERAL_TOOLS,
   RARE_ITEMS,
   TILE_SIZE,
   TOTAL_PLOTS,
   type RareItemId,
 } from '../../data';
+
+export { DUSK_START_HOUR };
 
 export const INTERACTION_RANGE_TILES = 2.5;
 
@@ -41,8 +44,13 @@ export function canFitFuneralInDaylight(
   return clockHours + durationHours <= DAY_END_HOUR;
 }
 
-export function isDuskReached(clockHours: number, durationHours: number): boolean {
-  return !canFitFuneralInDaylight(clockHours, durationHours);
+/**
+ * Dusk begins at 20:00 (DUSK_START_HOUR) or whenever remaining daylight is
+ * insufficient to fit another funeral before 22:00.
+ * Night itself is never triggered automatically.
+ */
+export function isDuskReached(clockHours: number, durationHours = 0): boolean {
+  return clockHours >= DUSK_START_HOUR || !canFitFuneralInDaylight(clockHours, durationHours);
 }
 
 export function advanceClockForFuneral(

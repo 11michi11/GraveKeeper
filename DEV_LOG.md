@@ -12,17 +12,76 @@ Chronological log of implementation progress, architectural & art-direction deci
 | :--- | :--- | :--- |
 | **M1 — Scaffold, Data & Bridge** | Done | Vite + TypeScript + Phaser 3 + Preact + Vitest + PWA scaffold, static data, typed bridge. |
 | **M2 — Radial Map, Camera & Unified Input** | Done | `96×96` radial graveyard, `8×6` Chapel, 5 multi-square stations, 100 plots across 5 Zones, camera & desktop/mobile input. |
-| **M2.5 — Hi-Bit PNG Overhaul & Desktop UI Scaling** | **Done** | Option B unified walls + pillars cohesion pass complete (Entry 14): all 6 live single-tile wall families (`wall_stone_wall`, `wall_hedge`, `wall_garden_wall`, `wall_crypt_wall`, `wall_ossuary_wall` + `wall_ossuary_wall_plain`, `wall_catacomb_wall`) regenerated together with their matching `gate_pillars.png` frames in one unified Nano Banana style (`ref_option_b_unified_walls.jpg`), plus 3 multi-tile locked gates, Option B Courtyard, universal floor transitions, Keeper & Shambler sheets, desktop `--u` scaling, single-tile-thick maze, quarter-interior plots, and free-standing graves/monuments. |
-| **M3 — Day Phase Loop, Funerals & Zone Unlocks** | Done | Pure day-loop/economy/graves core, 1-step Funeral & Consecration dialogs, `2.5`-tile proximity gating, live plot texture swaps, automatic Zone gate unlocks, and dusk/Chapel Bell Begin Night hook. |
-| **M4 — Night Combat, BFS, Firearms & Enemies** | **Next Up** | Needs 3 remaining `4×4` zombie spritesheets (`ghoul`, `blight_spitter`, `dread_brute`) via Sample-and-Approve (note: Nano Banana weekly quota hit at end of Entry 14; pure M4 core/combat systems can proceed immediately with Shambler sheet while quota resets). |
+| **M2.5 — Hi-Bit PNG Overhaul & Visual Cohesion** | Done (code complete; 5 remaining Nano Banana sheets queued for Dec 25 reset) | Option B unified walls + 7-frame `gate_pillars.png`, centered Courtyard (`x = 48.0`), locked-zone & permanent outer `VOID` Cold-Slate mist with protruding trees/boulders/monuments, and animated Day → Dusk → Night lighting & glowing light pools complete. *(Tiers 4–5 grave art & 3 M4 zombie sheets queued for Dec 25 Nano Banana quota reset.)* |
+| **M3 — Day Phase Loop, Funerals, Building Bar & Zone Unlocks** | Done (Pass 2 verified, awaiting playtest) | 5 Grave Tiers (1/Zone, unlocked-only simplified `Perform Funeral` dialog, qualitative weakening copy), global upfront resource rule + 3-way Faith/Relic/None consecration during funerals, Dusk at `20:00` with manual Chapel Bell night trigger, coordinate footers removed from all dialogs, and Daytime Building Bar (replacing combat skill bar/potions during Day, reach-gated ghost preview, single-placement auto-exit). |
+| **M4 — Night Combat, BFS, Firearms & Enemies** | Next Up | BFS flow-field, staggered grave cluster spawner, firearms combat, loot drops, Dawn loop, Game Over; 3 zombie sheets queued for Dec 25 reset. |
 | **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | Planned | — |
-| **M6 — Defenses, Lighting & Audio** | Planned | — |
+| **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | — |
 
-**Latest Verified Build (Entry 15 — M1 + M2 + M2.5 + M3 Complete):**
+**Latest Verified Build (Entry 17 — M3 Pass 2 Refinement, Permanent `VOID` Mist & Day/Dusk/Night Lighting):**
 - `npm run typecheck` (`tsc --noEmit`): **0 errors**
-- `npm test` (`vitest run`): **12 test files, 100/100 tests passing**
+- `npm test` (`vitest run`): **14 test files, 120/120 tests passing**
 - `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 17 — 2026-12-20 · Milestone 3 Pass 2 Refinement, Permanent `VOID` Mist & Day/Dusk/Night Lighting (DONE)
+
+Completed the full Milestone 3 Pass 2 refinement & visual atmosphere iteration cleanly from scratch across specs, pure core systems, bridge/UI, Phaser renderers, and unit tests.
+
+### What Changed
+- **Specs Synchronized (0 Temporary/QA Mentions Verified):**
+  - Updated `DATA_AND_BALANCE_SPEC.md`, `GAME_DESIGN_SPEC.md`, `UI_AND_CONTROLS_SPEC.md`, `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, and `IMPLEMENTATION_PLAN.md` with 5 Plot Tiers (`1–5`), global upfront resource validation, Faith/Relic consecration during funerals, Dusk `>= 20:00` + manual Chapel Bell night start, 3 animated lighting moods, permanent `VOID` mist + protruding outer tops, zero coordinate footers, and the Daytime Building Bar with single-placement auto-exit.
+- **Pure Core Systems Rebuilt/Created:**
+  - Rebuilt `src/data/types.ts`, `src/data/defenses.ts`, and `src/data/zones.ts` with 5 `PlotTier`s (`Earth Grave` Free / `Stone Headstone` 25g / `Stone Tomb` 55g / `Reinforced Crypt` 95g / `Hallowed Vault` 150g + qualitative `weakeningLabel` scaling `Standard` → `Slightly` → `Considerably` → `Significantly` → `Massively`), `ConsecrationMethod`, `LightingMood`, and `DUSK_START_HOUR = 20`.
+  - Rebuilt `src/game/core/economy.ts`, `src/game/core/dayLoop.ts`, and `src/game/core/graves.ts` enforcing the global upfront resource rule (funeral rewards never offset same-action costs), 3-way consecration (`none` / `faith` / `relic`) during `performFuneral`, Dusk `>= 20:00` with strictly manual `canStartNight`, and pure `canPlaceDefenseAt` / `placeDefense` defense placement state.
+  - Rebuilt `src/game/core/zoneMist.ts` with an exact `O(W * H)` Felzenszwalb 2D Euclidean Distance Transform and permanent `extractVoidMistRegion` / `sampleVoidSignedDist` (`+18` world-unit edge bias ensuring 100% opaque fog on all `VOID` turf + seamless out-of-bounds coverage + all `map.envProps` protruding).
+  - Created `src/game/core/lighting.ts` (`LIGHTING_PRESETS`, `resolveTargetLightingMood`, smooth `1.5 s` `stepLightingState` crossfades, deterministic `evaluateLightFlicker`, `collectStaticMapLightSources` for Chapel windows, 6 Courtyard lanterns, and unlocked Zone braziers, plus Keeper lantern, consecrated grave candle, and Lantern Post light factories).
+- **Bridge, Dialogs & Daytime Building Bar UI Rebuilt:**
+  - Rebuilt `src/bridge/types.ts` and `src/bridge/gameBridge.ts` with `lightingMood`, `devLightingOverride` (temporary QA), `activeBuildDefense`, `defenseInventory`, `weakeningLabel`, `consecrateFaithCost`, `SELECT_BUILD_DEFENSE`, and `DEV_SET_LIGHTING_MOOD`.
+  - Rebuilt `src/ui/components/Dialogs.tsx`: removed ALL debug coordinate/tile-type footers (`Square (x, y) · TYPE`) from every dialog; simplified `FuneralDialog` to show only unlocked tiers + *"Unlock more zones to see better options."* when `unlockedZone < 5`, clean prices with no `"Need X gold upfront"` label, qualitative weakening wording only (no raw percentages), and 3-way upfront consecration pills (`None` / `Faith` / `Relic`).
+  - Rebuilt `src/ui/components/HudOverlay.tsx` and `src/ui/styles.css` (preserving `--u` desktop scaling and mobile landscape `@media` untouched): Day keeps HP/Mana Vitals, hides combat potions & 4 skill slots, and shows the Daytime Building Bar (`Iron Spikes` `1`, `Lantern Post` `2`, `Cancel` `Esc` + placement hint); Night restores `[HP Pot] [S1–S4] [MP Pot]`. Added temporary right-side `DEV QA` lighting mood preview toggles (`Auto / Day / Dusk / Night`) alongside `Unlock/Lock Z2–Z5`.
+- **Phaser Renderers & `GameplayScene` Rebuilt/Created:**
+  - Created `src/game/map/DayNightLightingRenderer.ts` (half-res camera-pinned `CanvasTexture` darkness layer with soft `destination-out` radial cutouts at `depth 25000` + warm `ADD` bloom & flickering candle/lantern flame cores at `depth 25001`).
+  - Rebuilt `src/game/map/ZoneMistRenderer.ts` combining permanent `VOID` mist seamlessly with locked Zones `2–5`, baking soft bottom-faded protruding outer `prop_oak_tree`, `prop_cypress_tree`, and `prop_boulder` tops at `depth 20010`, and preserving permanent `VOID` motes.
+  - Rebuilt `src/game/map/GraveyardRenderer.ts` for 5 Plot Tiers (`T4–T5` reusing approved `tile_grave_t3.png` until Dec 25 Nano Banana reset), placed `defense_spikes` / `defense_lantern` rendering, and reach+validity Build Mode ghost preview.
+  - Rebuilt `src/game/scenes/GameplayScene.ts` integrating animated Day/Dusk/Night lighting, 5-tier 3-way upfront funerals, Daytime Building Bar + single-placement auto-exit (`1`/`2`/`Esc`/right-click, silent empty `ALLEY` clicks outside Build Mode, durability toast on placed defenses), and temporary QA starting stock (`5` Iron Spikes, `5` Lantern Posts) + `DEV_SET_LIGHTING_MOOD`.
+
+### Verification
+- `npm.cmd run typecheck` (`tsc --noEmit`): **0 errors**
+- `npm.cmd test` (`vitest run`): **14 test files, 120/120 tests passing** (`data.test.ts`, `economy.test.ts`, `dayLoop.test.ts`, `graves.test.ts`, `zoneMist.test.ts`, `lighting.test.ts`, `bridge.test.ts`, plus all 7 existing suites)
+- `npm.cmd run build` (`vite build` + PWA): **Clean production & PWA build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Audited all 6 specs (`*_SPEC.md`, `IMPLEMENTATION_PLAN.md`) via `Select-String`: **0 forbidden QA/debug mentions**.
+
+### Next Steps
+- Playtest the Milestone 3 Pass 2 build (5-tier simplified Funeral dialog + upfront Faith/Relic consecration, Daytime Building Bar single-placement auto-exit with temporary QA stock, permanent `VOID` mist + protruding outer trees/boulders, and Day/Dusk/Night animated lantern/candle lighting via both natural Dusk at `20:00` and temporary `DEV QA` lighting toggles).
+- Once approved, remove temporary `DEV QA` buttons/stock when instructed, commit & push to `main`, and begin **Milestone 4** (Night Combat, BFS pathfinding, staggered grave cluster spawner, firearms, enemies & Dawn loop).
+
+---
+
+## Entry 16 — 2026-12-20 · Locked-Zone Animated Cold-Slate Mist & Protruding Tops (DONE)
+
+User approved the interactive locked-zone mist prototype (**Cold Slate** tint, **`2 px`** pixel grid, **Light Bayer 4×4 Dither**, **`1.5×`** drift speed, **3 opposing sweeping fog layers**, **100% obscured ground/plots**, **real map protruding monument & wall tops**, **upper translucent vapor veil**, **drifting pixel motes**, and smooth **organic wisp-dissolve on unlock**), plus requested temporary right-side Zone unlock buttons for QA testing (excluded from specs).
+
+### What Changed
+- **Specs Synchronized (No Temporary Buttons Included):**
+  - Updated `ART_DIRECTION_SPEC.md` (Section 3.3), `TECHNICAL_SPEC.md` (Sections 4.4 & 4.6), `GAME_DESIGN_SPEC.md` (Section 3.2), and `IMPLEMENTATION_PLAN.md` (marked completed) with the locked-zone animated Cold Slate mist spec.
+- **Pure Core Module & Tests:**
+  - Created `src/game/core/zoneMist.ts` and `tests/zoneMist.test.ts` (7 new tests): locked Cold Slate palette & `BAYER_4X4`, deterministic `128×128` tileable domain-warped noise fields (`deep`, `mid`, `upper`), per-Zone exact Euclidean half-tile signed distance fields (`extractZoneMistRegions`, `sampleZoneSignedDist`), protruding monument & interior wall crest lists, and immutable dissolve/relock state machine (`createZoneMistLevels`, `stepZoneMistLevels`, `isZoneUnlocked`).
+- **Phaser 4-Pass Mist Renderer & Clean From-Scratch Scene/Bridge/HUD Integration (Rule #8):**
+  - Created `src/game/map/ZoneMistRenderer.ts`: world-locked camera-scoped `NEAREST` `CanvasTexture`s (`depth 20000` 100%-opaque lower Cold Slate fog sea + `depth 20020` upper opposing vapor veil, `8×8`-cell coarse spatial culling, 30 Hz cadence, zero work when all Zones unlocked), `<= 2048px` baked WebGL-safe real protruding monument (`struct_*`) & interior wall crest (`wall_*`) chunks with soft vertical base-fade (`depth 20010`), and world-grid-snapped drifting spectral pixel motes (`depth 20025`).
+  - Rebuilt `src/game/core/collision.ts`, `src/game/map/GraveyardRenderer.ts`, `src/game/scenes/GameplayScene.ts`, `src/bridge/types.ts`, `src/bridge/gameBridge.ts`, `src/ui/components/HudOverlay.tsx`, `src/ui/styles.css`, and `tests/bridge.test.ts` cleanly from scratch to wire `ZoneMistRenderer` and the **temporary** right-side `DEV QA` Zone unlock/lock toggle buttons (`Unlock Z2`–`Z5` / `Lock Z2`–`Z5`, opening gates, updating collision, and triggering the live mist dissolve/relock animation).
+
+### Verification
+- `npm run typecheck`: **0 errors**
+- `npm test`: **13 test files, 107/107 tests passing** (7 new tests in `tests/zoneMist.test.ts`)
+- `npm run build`: **Clean production & PWA build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Confirmed 0 mentions of temporary/debug unlock buttons in any `*_SPEC.md` file.
+
+### Next Steps
+- Playtest the live mist & unlock/relock transitions across Zones 2–5 using the temporary right-side `DEV QA` buttons.
+- Once verified, remove the temporary `DEV QA` buttons (when instructed), commit & push to `main`, and start **Milestone 4**.
 
 ---
 

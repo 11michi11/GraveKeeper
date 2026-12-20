@@ -19,10 +19,36 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | — |
 
-**Latest Verified Build (Entry 17 — M3 Pass 2 Refinement, Permanent `VOID` Mist & Day/Dusk/Night Lighting):**
+**Latest Verified Build (Entry 18 — Mobile PWA Installability, Fullscreen Button & Mobile Debug Drawer):**
 - `npm run typecheck` (`tsc --noEmit`): **0 errors**
 - `npm test` (`vitest run`): **14 test files, 120/120 tests passing**
-- `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest` with `192×192`, `512×512`, `maskable` icons & `display: "fullscreen"`)
+
+---
+
+## Entry 18 — 2026-12-20 · Mobile PWA Installability, Fullscreen Button & Mobile Collapsible Debug Menu (DONE)
+
+User tested on Android Brave and requested fixing PWA installability, adding a top-right Fullscreen toggle button next to the Pause burger (`☰`) button, and collapsing the temporary right-side `DEV QA` options behind a mobile-only **Debug** button.
+
+### What Changed
+- **Specs Synchronized (0 Temporary/Debug Mentions Verified):**
+  - Updated `UI_AND_CONTROLS_SPEC.md`, `TECHNICAL_SPEC.md`, and `IMPLEMENTATION_PLAN.md` with the top-right Fullscreen toggle (`src/ui/fullscreen.ts`), Chromium/Android/Brave PWA installability requirements (`192×192`, `512×512`, `maskable` icons, `id`/`start_url`/`scope` aligned to `base`, `display: 'fullscreen'`), iOS standalone meta tags, and `100dvh` + `env(safe-area-inset-*)` mobile landscape fullscreen framing.
+- **PWA Installability & Placeholder Icons:**
+  - Generated placeholder PWA icons (`public/pwa-icon-192.png`, `public/pwa-icon-512.png`, `public/pwa-icon-maskable-512.png`) composited cleanly from approved `public/assets/tiles/chapel_medallion.png` on `#0e0f14` gothic backdrop (`chapel_medallion.png` untouched; bespoke Nano Banana app icon queued with Dec 25 asset batch).
+  - Updated `vite.config.ts` (`includeAssets`, `manifest.id`, `start_url`, `scope`, `display: 'fullscreen'`, `display_override: ['fullscreen', 'standalone']`, `orientation: 'landscape'`, and all 3 icon entries) and `index.html` (`mobile-web-app-capable`, `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-mobile-web-app-title`, `<link rel="icon">`, `<link rel="apple-touch-icon">`).
+- **Top-Right Fullscreen Toggle & Mobile-Only `Debug` Button:**
+  - Created `src/ui/fullscreen.ts` (`isFullscreenSupported`, `isDocumentFullscreen`, `toggleDocumentFullscreen` with silent `screen.orientation.lock('landscape')`, `subscribeFullscreenChange`).
+  - Rebuilt `src/ui/components/HudOverlay.tsx` and `src/ui/styles.css` cleanly from scratch: added crisp corner-bracket Fullscreen toggle icon button immediately left of Pause (`☰`) when supported; on mobile (`hud.inputMode === 'touch'` or coarse/compact viewport), collapsed temporary `DEV QA` options behind a compact top-right **Debug** button opening a 2-column floating drawer (`Unlock/Lock Z2–Z5`, `Auto/Day/Dusk/Night`, `✕`), leaving desktop's right-side `DEV QA` strip unchanged; added `100dvh` and `env(safe-area-inset-*)` mobile fullscreen support.
+
+### Verification
+- `npm.cmd run typecheck`: **0 errors**
+- `npm.cmd test`: **14 test files, 120/120 tests passing**
+- `npm.cmd run build` (both `/` and `VITE_BASE_PATH="/GraveKeeper/"`): **Clean production & PWA build** (`dist/manifest.webmanifest` verified with `id`, `start_url`, `scope`, `display: "fullscreen"`, and all 3 PNG icons)
+- Audited all specs via `Select-String`: **0 forbidden Debug/QA mentions**.
+
+### Next Steps
+- Playtest PWA installation, Fullscreen toggle, and mobile **Debug** button on Android Brave via GitHub Pages.
+- Begin **Milestone 4** (Night Combat, BFS pathfinding, staggered grave cluster spawner, firearms, enemies & Dawn loop) once verified.
 
 ---
 

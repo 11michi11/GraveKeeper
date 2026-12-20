@@ -32,6 +32,7 @@ body {
   margin: 0;
   padding: 0;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--bg-night);
@@ -45,12 +46,16 @@ body {
 #game-root {
   position: fixed;
   inset: 0;
+  height: 100vh;
+  height: 100dvh;
   z-index: 0;
 }
 
 #ui-root {
   position: fixed;
   inset: 0;
+  height: 100vh;
+  height: 100dvh;
   z-index: 10;
   pointer-events: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
@@ -148,8 +153,36 @@ body {
 }
 
 .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: calc(6 * var(--u)) calc(12 * var(--u));
   font-size: calc(18 * var(--u));
+  line-height: 1;
+}
+
+.hud-fullscreen-btn {
+  padding: calc(6 * var(--u));
+}
+
+.hud-fullscreen-btn svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  display: block;
+}
+
+.hud-fullscreen-btn.is-active {
+  background: linear-gradient(180deg, #2b3a52 0%, #1e2839 100%);
+  border-color: var(--accent-faith);
+  color: #dff4ff;
+  box-shadow:
+    inset 0 0 0 1px rgba(133, 199, 235, 0.28),
+    0 0 calc(8 * var(--u)) rgba(133, 199, 235, 0.35);
+}
+
+.hud-fullscreen-btn.is-active:hover:not(:disabled) {
+  background: linear-gradient(180deg, #354764 0%, #253247 100%);
+  border-color: #a7d9f4;
 }
 
 @keyframes duskReadyPulse {
@@ -255,7 +288,11 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(10 * var(--u)) calc(12 * var(--u));
+  padding:
+    max(calc(10 * var(--u)), env(safe-area-inset-top))
+    max(calc(12 * var(--u)), env(safe-area-inset-right))
+    max(calc(10 * var(--u)), env(safe-area-inset-bottom))
+    max(calc(12 * var(--u)), env(safe-area-inset-left));
 }
 
 .hud-top {
@@ -437,6 +474,96 @@ body {
   border-color: var(--accent-faith);
   color: #dff4ff;
   box-shadow: inset 0 0 0 1px rgba(133, 199, 235, 0.28);
+}
+
+/* TEMPORARY QA: mobile collapsible Debug toggle & floating drawer */
+.dev-debug-toggle {
+  min-height: calc(36 * var(--u));
+  min-width: calc(56 * var(--u));
+  padding: calc(5 * var(--u)) calc(10 * var(--u));
+  font-size: calc(11 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(24, 28, 40, 0.9);
+  border-color: rgba(156, 138, 107, 0.72);
+  color: var(--text-muted);
+}
+
+.dev-debug-toggle.is-open {
+  background: linear-gradient(180deg, #3c3222 0%, #2a241b 100%);
+  border-color: var(--accent-gold);
+  color: #f7e4b4;
+}
+
+.dev-debug-drawer {
+  position: fixed;
+  top: max(54px, calc(env(safe-area-inset-top) + 52px));
+  right: max(8px, env(safe-area-inset-right));
+  width: min(260px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: rgba(14, 16, 24, 0.96);
+  border: 2px solid var(--panel-border);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(236, 228, 212, 0.08),
+    0 10px 26px rgba(0, 0, 0, 0.72);
+  pointer-events: auto;
+  z-index: 30;
+}
+
+.dev-debug-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(99, 88, 70, 0.55);
+}
+
+.dev-debug-drawer-header .dev-zone-header {
+  padding-bottom: 0;
+  border-bottom: none;
+  text-align: left;
+}
+
+.dev-debug-close-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.dev-debug-zones-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.dev-debug-drawer .dev-zone-btn {
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 6px;
+  font-size: 11px;
+}
+
+.dev-debug-light-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.dev-debug-drawer .dev-light-btn {
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 2px;
+  font-size: 10px;
 }
 
 .hud-bottom {
@@ -1148,7 +1275,33 @@ body {
 
 @media (max-height: 440px), (max-width: 900px) and (max-height: 500px) {
   .hud-layer {
-    padding: 6px 8px;
+    padding:
+      max(6px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  .hud-top-right {
+    gap: 6px;
+  }
+
+  .hud-fullscreen-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 6px;
+  }
+
+  .hud-fullscreen-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dev-debug-toggle {
+    min-height: 36px;
+    min-width: 52px;
+    padding: 4px 8px;
+    font-size: 11px;
   }
 
   .hud-bottom-stack {

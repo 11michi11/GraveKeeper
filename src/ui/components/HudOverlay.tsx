@@ -1,5 +1,12 @@
+import { useEffect, useState } from 'preact/hooks';
 import type { GameBridge, HudSnapshot } from '../../bridge';
 import type { DefenseType, LightingMood } from '../../data';
+import {
+  isDocumentFullscreen,
+  isFullscreenSupported,
+  subscribeFullscreenChange,
+  toggleDocumentFullscreen,
+} from '../fullscreen';
 
 interface HudOverlayProps {
   hud: HudSnapshot;
@@ -27,7 +34,73 @@ function formatClock(hours: number): string {
   return `${hh}:${mm}`;
 }
 
+function readCompactViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hasCoarsePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  return hasCoarsePointer || window.innerHeight <= 540;
+}
+
+function FullscreenIcon({ active }: { active: boolean }) {
+  if (active) {
+    // Four inward corner brackets (exit fullscreen)
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  // Four outward corner brackets (enter fullscreen)
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M3 9V3h6M15 3h6v6M3 15v6h6M21 15v6h-6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function HudOverlay({ hud, bridge }: HudOverlayProps) {
+  const [fullscreenSupported] = useState(() => isFullscreenSupported());
+  const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
+  const [isCompactViewport, setIsCompactViewport] = useState(() => readCompactViewport());
+  const [isDebugOpen, setIsDebugOpen] = useState(false);
+
+  useEffect(() => {
+    setIsFullscreen(isDocumentFullscreen());
+    return subscribeFullscreenChange(setIsFullscreen);
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsCompactViewport(readCompactViewport());
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const isMobileCompact = hud.inputMode === 'touch' || isCompactViewport;
+
+  useEffect(() => {
+    if (!isMobileCompact && isDebugOpen) {
+      setIsDebugOpen(false);
+    }
+  }, [isMobileCompact, isDebugOpen]);
+
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
   const manaPct = Math.max(0, Math.min(100, (hud.mana / Math.max(1, hud.maxMana)) * 100));
   const isDesktop = hud.inputMode === 'desktop';
@@ -75,6 +148,19 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
         </div>
 
         <div class="hud-top-right">
+          {/* TEMPORARY QA: collapsible Debug toggle on mobile */}
+          {isMobileCompact && (
+            <button
+              type="button"
+              class={`btn dev-debug-toggle${isDebugOpen ? ' is-open' : ''}`}
+              aria-expanded={isDebugOpen}
+              aria-controls="dev-debug-drawer"
+              onClick={() => setIsDebugOpen((open) => !open)}
+            >
+              Debug
+            </button>
+          )}
+
           {hud.phase === 'day' && (
             <button
               type="button"
@@ -92,6 +178,22 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
               Begin Night
             </button>
           )}
+
+          {fullscreenSupported && (
+            <button
+              type="button"
+              class={`btn btn-icon hud-fullscreen-btn${isFullscreen ? ' is-active' : ''}`}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              aria-pressed={isFullscreen}
+              onClick={() => {
+                void toggleDocumentFullscreen();
+              }}
+            >
+              <FullscreenIcon active={isFullscreen} />
+            </button>
+          )}
+
           <button
             type="button"
             class="btn btn-icon"
@@ -104,45 +206,107 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
       </header>
 
       {/* TEMPORARY QA: remove after zone mist & lighting mood testing */}
-      <aside class="dev-zone-panel" aria-label="Temporary QA Controls">
-        <span class="dev-zone-header">DEV QA</span>
-        {DEV_QA_ZONES.map((zoneId) => {
-          const isUnlocked = hud.unlockedZones.includes(zoneId);
-          return (
-            <button
-              key={zoneId}
-              type="button"
-              class={`btn dev-zone-btn${isUnlocked ? ' is-unlocked' : ''}`}
-              onClick={() =>
-                bridge.dispatchIntent({ type: 'DEV_TOGGLE_ZONE_UNLOCK', zoneId })
-              }
-            >
-              {isUnlocked ? `Lock Z${zoneId}` : `Unlock Z${zoneId}`}
-            </button>
-          );
-        })}
-
-        <div class="dev-qa-divider" />
-
-        <div class="dev-light-row" role="group" aria-label="Lighting Mood Preview">
-          {DEV_QA_LIGHT_MODES.map(({ label, mood }) => {
-            const isActive = activeLightOverride === mood;
+      {!isMobileCompact && (
+        <aside class="dev-zone-panel" aria-label="Temporary QA Controls">
+          <span class="dev-zone-header">DEV QA</span>
+          {DEV_QA_ZONES.map((zoneId) => {
+            const isUnlocked = hud.unlockedZones.includes(zoneId);
             return (
               <button
-                key={label}
+                key={zoneId}
                 type="button"
-                class={`btn dev-light-btn${isActive ? ' is-active' : ''}`}
-                aria-pressed={isActive}
+                class={`btn dev-zone-btn${isUnlocked ? ' is-unlocked' : ''}`}
                 onClick={() =>
-                  bridge.dispatchIntent({ type: 'DEV_SET_LIGHTING_MOOD', mood })
+                  bridge.dispatchIntent({ type: 'DEV_TOGGLE_ZONE_UNLOCK', zoneId })
                 }
               >
-                {label}
+                {isUnlocked ? `Lock Z${zoneId}` : `Unlock Z${zoneId}`}
               </button>
             );
           })}
-        </div>
-      </aside>
+
+          <div class="dev-qa-divider" />
+
+          <div class="dev-light-row" role="group" aria-label="Lighting Mood Preview">
+            {DEV_QA_LIGHT_MODES.map(({ label, mood }) => {
+              const isActive = activeLightOverride === mood;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  class={`btn dev-light-btn${isActive ? ' is-active' : ''}`}
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    bridge.dispatchIntent({ type: 'DEV_SET_LIGHTING_MOOD', mood })
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
+
+      {/* TEMPORARY QA: mobile collapsible drawer */}
+      {isMobileCompact && isDebugOpen && (
+        <aside
+          id="dev-debug-drawer"
+          class="dev-debug-drawer"
+          aria-label="Temporary QA Controls"
+        >
+          <div class="dev-debug-drawer-header">
+            <span class="dev-zone-header">DEV QA</span>
+            <button
+              type="button"
+              class="btn dev-debug-close-btn"
+              aria-label="Close Debug Panel"
+              onClick={() => setIsDebugOpen(false)}
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="dev-debug-zones-grid">
+            {DEV_QA_ZONES.map((zoneId) => {
+              const isUnlocked = hud.unlockedZones.includes(zoneId);
+              return (
+                <button
+                  key={zoneId}
+                  type="button"
+                  class={`btn dev-zone-btn${isUnlocked ? ' is-unlocked' : ''}`}
+                  onClick={() =>
+                    bridge.dispatchIntent({ type: 'DEV_TOGGLE_ZONE_UNLOCK', zoneId })
+                  }
+                >
+                  {isUnlocked ? `Lock Z${zoneId}` : `Unlock Z${zoneId}`}
+                </button>
+              );
+            })}
+          </div>
+
+          <div class="dev-qa-divider" />
+
+          <div class="dev-debug-light-row" role="group" aria-label="Lighting Mood Preview">
+            {DEV_QA_LIGHT_MODES.map(({ label, mood }) => {
+              const isActive = activeLightOverride === mood;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  class={`btn dev-light-btn${isActive ? ' is-active' : ''}`}
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    bridge.dispatchIntent({ type: 'DEV_SET_LIGHTING_MOOD', mood })
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
 
       <footer class="hud-bottom">
         <div class="hud-bottom-stack">

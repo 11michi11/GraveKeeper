@@ -207,7 +207,8 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
   - **Continue Run** on Title Screen; active run save automatically cleared on Game Over while preserving High Score & Settings.
   - Safe schema validation & graceful fallback if `localStorage` is corrupted or unavailable.
 - **PWA & Production Packaging:**
-  - Complete Web App Manifest (`display: "fullscreen"` / `"standalone"`, `orientation: "landscape"`), pixel-art app icons, and `vite-plugin-pwa` service worker for offline play.
+  - [x] **Mobile PWA Installability & Fullscreen Toggle:** Complete Web App Manifest in `vite.config.ts` (`id`, `start_url`, and `scope` aligned to `base`, `display: "fullscreen"`, `orientation: "landscape"`), `192×192` / `512×512` / `512×512` `maskable` placeholder PNG icons in `public/` (derived from approved `chapel_medallion.png`), iOS standalone meta tags in `index.html` (`apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-touch-icon`), `vite-plugin-pwa` service worker for offline play, and top-right Fullscreen toggle button (`src/ui/fullscreen.ts`).
+  - [ ] **Bespoke Nano Banana App Icon:** Replace placeholder PWA icons once a bespoke icon is sampled and approved (queued with the Dec 25 asset batch).
 - **QA, Performance & Balance Pass:**
   - Verify stable 60 FPS under heavy Zone 3–5 zombie counts (pool sizing, zero per-frame allocations).
   - Touch ergonomics audit (`>= 44×44 px` hit targets, zero thumb-stick / bottom-bar overlap, safe-area inset checks).

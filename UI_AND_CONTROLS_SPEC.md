@@ -25,13 +25,13 @@
 - Mobile play **enforces Landscape orientation**.
 - If a touch/mobile viewport is detected in Portrait (`height > width`), the UI overlay renders a full-screen **"Rotate Device to Landscape"** modal:
   - During Night combat, entering Portrait immediately **pauses** the simulation until the device returns to Landscape.
-  - Safe-area insets (`env(safe-area-inset-left/right/top/bottom)`) are applied to all edge-anchored HUD panels so notches and OS gesture bars never obscure controls.
+  - Safe-area insets (`env(safe-area-inset-left/right/top/bottom)`) and dynamic viewport sizing (`100dvh`) are applied to all edge-anchored HUD panels and the canvas container so notches, camera cutouts, and OS gesture bars never obscure controls—including in mobile landscape fullscreen mode.
 
 ### 2.2 Screen Zones (Desktop & Mobile Landscape)
 
 ```text
 +-------------------------------------------------------------------------+
-| [Day 3 | 12:00]  [Gold] [Faith] [Relics]    [Nights: 2] [Begin Night] [=]|
+| [Day 3 | 12:00]  [Gold] [Faith] [Relics] [Nights: 2] [Begin Night] [FS][☰]|
 |                                                                         |
 |                                                                         |
 |            ( Full-Viewport Phaser 3 Tile-Grid Graveyard )               |
@@ -46,7 +46,8 @@
 - **UI Overlay Root (`z-index: 10`):** `pointer-events: none` by default; only interactive HUD elements and open dialogs enable `pointer-events: auto`.
 - **HUD Elements:**
   - **Top-Left:** Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`) and current area/Zone badge.
-  - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; visually highlights/pulses once Dusk is reached and no further funerals fit before `22:00`; hidden at night), and **Pause / Save (`=`)** button.
+  - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; visually highlights/pulses once Dusk is reached and no further funerals fit before `22:00`; hidden at night), **Fullscreen toggle icon button**, and **Pause / Save (`☰`)** button.
+    - **Fullscreen Toggle Button (immediately next to Pause `☰`):** Uses the standard Fullscreen API (`requestFullscreen()` / `exitFullscreen()`) with a best-effort landscape orientation lock on mobile, updates its icon and active state on `fullscreenchange`, and is hidden automatically when unsupported (e.g., iPhone Safari browser tabs). Safe-area insets (`env(safe-area-inset-*)`) and dynamic viewport height (`100dvh`) keep the HUD and playfield properly framed in landscape fullscreen on mobile devices.
   - **Bottom-Center Vitals & Action Bar Stack:**
     - **HP & Mana Bar Row (directly above the action bar):** Centered horizontally and **matched to the exact total width of the bottom bar** — never stretched across the full screen. **HP Bar on the left**, **Mana Bar on the right** (equal 50/50 split with a small center gap), standard left-to-right fill with crisp centered numeric labels (`HP 100/100`, `MP 60/60`). Sized prominently for combat readability (**`26 px` baseline**, scaling smoothly with desktop `--u` up to ~`35 px` at 1080p and ~`44 px` at 1440p; compact **`19 px`** tall on mobile landscape so they don't crowd the vertical playfield). Remains visible during both Day and Night.
     - **Daytime Building Bar (Day Phase):** Hides the combat **Potion buttons** and **4 Combat Skill Slots**, transforming the bottom bar into selectable defense slots (**Iron Spikes**, **Lantern Post** with inventory counts). Selecting a structure enters reach-gated Build Mode (`<= 2.5` tiles) on empty `ALLEY` squares with a translucent ghost preview; placing **one** structure immediately **exits Build Mode** (ergonomic on mobile so the player can immediately pick their next action). Clicking empty `ALLEY` tiles outside Build Mode does not open a dialog.

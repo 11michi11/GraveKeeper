@@ -136,7 +136,7 @@ GraveKeeper uses a strict **Mundane vs. Spiritual** resource split so every curr
 
 ## 5. Daytime Interactive Stations
 
-Located around the central **Chapel** inside the **Chapel Courtyard**, open **only during the Day**. Each station is a detailed **multi-square structure** (`2×2` or `3×2` squares); clicking/tapping any square within a station's footprint while within **`2.5` tiles** (measured to the closest edge/square of the footprint) opens its **Action Dialog** (clicking from farther away displays `"Move closer to interact"`):
+Located around the central **Chapel** inside the **Chapel Courtyard**, open **only during the Day**. Each station is a detailed **multi-square structure** (`2×2` or `3×2` squares); clicking/tapping any square within a station's footprint while within **`2.5` tiles** (measured to the closest edge/square of the footprint) opens its **Action Dialog** (clicking from farther away displays `"Move closer to interact"`): **Walk Behind, Not Through:** only the front row (`STATION_BASE_ROWS = 1`) of each station footprint, its base, is solid for movement and projectiles. The row behind it is roof, arch, or altar top and stays walkable, like the back of the Chapel; the station turns translucent while the Keeper stands behind it. The whole footprint can still be clicked/tapped. This rule applies to every future multi-square structure.
 
 | Station | Currency | Responsibilities |
 | :--- | :--- | :--- |

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   HI_RES_TILE_PX,
+  STATION_BASE_ROWS,
   TILE_SIZE,
   type DefenseType,
   type GraveyardMapData,
@@ -41,8 +42,28 @@ const BUILD_PREVIEW_VALID_COLOR = 0x7ce692;
 const BUILD_PREVIEW_INVALID_COLOR = 0xe05862;
 const BUILD_PREVIEW_ALPHA = 0.65;
 
-const CHAPEL_OCCLUDED_ALPHA = 0.46;
-const CHAPEL_OCCLUSION_LERP_SPEED = 10;
+const OCCLUDED_ALPHA = 0.46;
+const OCCLUSION_LERP_SPEED = 10;
+/** Half of the Keeper's body width: how far beside a structure the Keeper still overlaps it. */
+const KEEPER_BODY_MARGIN_PX = 14;
+
+/** One pre-painted square of static ground, covering tiles `start` (inclusive) to `end`. */
+interface TerrainChunk {
+  readonly rt: Phaser.GameObjects.RenderTexture;
+  readonly startX: number;
+  readonly startY: number;
+  readonly endX: number;
+  readonly endY: number;
+}
+
+/** A structure that turns translucent while the Keeper's feet are inside the given area. */
+interface Occluder {
+  readonly sprite: Phaser.GameObjects.Image;
+  readonly leftX: number;
+  readonly rightX: number;
+  readonly topY: number;
+  readonly bottomY: number;
+}
 
 const UNDERLAY_BASE_TEXTURE_KEYS: readonly string[] = [
   'tile_chapel_floor',
@@ -183,15 +204,17 @@ export class GraveyardRenderer {
   private readonly buildPreviewOutline: Phaser.GameObjects.Graphics;
   private readonly buildPreviewSprite: Phaser.GameObjects.Image;
 
-  private chapelSprite: Phaser.GameObjects.Image | null = null;
-  private chapelAlpha = 1;
+  private readonly occluders: Occluder[] = [];
+  private readonly terrainChunks: readonly TerrainChunk[];
 
   constructor(scene: Phaser.Scene, map: GraveyardMapData, unlockedZone: ZoneId) {
     this.scene = scene;
     this.map = map;
 
     this.registerFloorQuadrantFrames();
-    this.buildStaticTerrainChunks();
+    this.terrainChunks = this.createTerrainChunks();
+    this.paintTerrainChunks();
+    this.repaintTerrainWhenGraphicsReturn();
     this.buildCourtyardMedallion();
     this.buildLandmarksAndStations();
     this.gates = this.buildGates();
@@ -222,39 +245,20 @@ export class GraveyardRenderer {
   }
 
   /**
-   * Smoothly fades the Chapel roofline/spire translucent when the Keeper walks behind
-   * the building's solid north wall so the player never disappears behind the spire.
+   * Smoothly fades the Chapel or a station translucent while the Keeper walks behind it, so the
+   * player never disappears behind a roof, spire or arch.
    */
-  updateChapelRoofOcclusion(playerX: number, playerY: number, dtSec: number): void {
-    if (!this.chapelSprite) {
-      return;
-    }
-
-    const ch = this.map.chapelBuilding;
-    const leftX = (ch.x - 0.35) * TILE_SIZE;
-    const rightX = (ch.x + ch.width + 0.35) * TILE_SIZE;
-    const topY = (ch.y - 2.65) * TILE_SIZE;
-    const bottomY = (ch.y + 0.35) * TILE_SIZE;
-
-    const behindRoof =
-      playerX >= leftX && playerX <= rightX && playerY >= topY && playerY <= bottomY;
-    const targetAlpha = behindRoof ? CHAPEL_OCCLUDED_ALPHA : 1.0;
-    const delta = targetAlpha - this.chapelAlpha;
-
-    if (Math.abs(delta) <= 0.002) {
-      if (this.chapelAlpha !== targetAlpha) {
-        this.chapelAlpha = targetAlpha;
-        this.chapelSprite.setAlpha(this.chapelAlpha);
+  updateStructureOcclusion(playerX: number, playerY: number, dtSec: number): void {
+    const blend = Math.min(1, Math.max(0, dtSec) * OCCLUSION_LERP_SPEED);
+    for (const { sprite, leftX, rightX, topY, bottomY } of this.occluders) {
+      const isBehind =
+        playerX >= leftX && playerX <= rightX && playerY >= topY && playerY <= bottomY;
+      const targetAlpha = isBehind ? OCCLUDED_ALPHA : 1;
+      if (sprite.alpha === targetAlpha) {
+        continue;
       }
-      return;
-    }
-
-    const blend = Math.min(1, Math.max(0, dtSec) * CHAPEL_OCCLUSION_LERP_SPEED);
-    const nextAlpha = this.chapelAlpha + delta * blend;
-    if (Math.abs(nextAlpha - this.chapelAlpha) > 0.002) {
-      this.chapelAlpha =
-        Math.abs(targetAlpha - nextAlpha) <= 0.002 ? targetAlpha : nextAlpha;
-      this.chapelSprite.setAlpha(this.chapelAlpha);
+      const nextAlpha = sprite.alpha + (targetAlpha - sprite.alpha) * blend;
+      sprite.setAlpha(Math.abs(targetAlpha - nextAlpha) <= 0.002 ? targetAlpha : nextAlpha);
     }
   }
 
@@ -427,22 +431,23 @@ export class GraveyardRenderer {
     }
   }
 
-  private buildStaticTerrainChunks(): void {
-    const chunksX = Math.ceil(this.map.width / CHUNK_TILES);
-    const chunksY = Math.ceil(this.map.height / CHUNK_TILES);
-
-    const stamp = this.scene.make.image({
-      x: 0,
-      y: 0,
-      key: 'tile_turf_0',
-      frame: '__BASE',
-      add: false,
+  /**
+   * Browsers (mostly on phones) may drop all graphics memory, e.g. after switching apps. Phaser
+   * reloads image textures by itself, but the painted ground comes back empty (black).
+   */
+  private repaintTerrainWhenGraphicsReturn(): void {
+    const { renderer } = this.scene.game;
+    const repaint = (): void => this.paintTerrainChunks();
+    renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, repaint);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, repaint);
     });
-    stamp.setOrigin(0, 0);
-    stamp.setScale(TILE_TEX_SCALE);
+  }
 
-    for (let cy = 0; cy < chunksY; cy++) {
-      for (let cx = 0; cx < chunksX; cx++) {
+  private createTerrainChunks(): readonly TerrainChunk[] {
+    const chunks: TerrainChunk[] = [];
+    for (let cy = 0; cy < Math.ceil(this.map.height / CHUNK_TILES); cy++) {
+      for (let cx = 0; cx < Math.ceil(this.map.width / CHUNK_TILES); cx++) {
         const startX = cx * CHUNK_TILES;
         const startY = cy * CHUNK_TILES;
         const endX = Math.min(this.map.width, startX + CHUNK_TILES);
@@ -458,108 +463,126 @@ export class GraveyardRenderer {
         );
         rt.setOrigin(0, 0);
         rt.setDepth(0);
+        chunks.push({ rt, startX, startY, endX, endY });
+      }
+    }
+    return chunks;
+  }
 
-        rt.beginDraw();
-        for (let y = startY; y < endY; y++) {
-          for (let x = startX; x < endX; x++) {
-            const tile = this.map.tiles[y * this.map.width + x];
-            if (!tile) {
-              continue;
-            }
+  /** Paints the whole static ground; safe to call again to repaint it from scratch. */
+  private paintTerrainChunks(): void {
+    const stamp = this.scene.make.image({
+      x: 0,
+      y: 0,
+      key: 'tile_turf_0',
+      frame: '__BASE',
+      add: false,
+    });
+    stamp.setOrigin(0, 0);
+    stamp.setScale(TILE_TEX_SCALE);
 
-            const localX = (x - startX) * TILE_SIZE;
-            const localY = (y - startY) * TILE_SIZE;
-            const variant = hash2D(x, y) & 1;
+    for (const { rt, startX, startY, endX, endY } of this.terrainChunks) {
+      rt.clear();
+      rt.beginDraw();
+      for (let y = startY; y < endY; y++) {
+        for (let x = startX; x < endX; x++) {
+          const tile = this.map.tiles[y * this.map.width + x];
+          if (!tile) {
+            continue;
+          }
 
-            if (tile.type === 'VOID') {
-              stamp.setTexture(`tile_turf_${variant}`, '__BASE');
-              rt.batchDraw(stamp, localX, localY);
-            } else if (
-              tile.type === 'CHAPEL_FLOOR' ||
-              tile.type === 'CHAPEL_BUILDING' ||
-              tile.type === 'STATION'
-            ) {
-              stamp.setTexture('tile_chapel_floor', '__BASE');
-              rt.batchDraw(stamp, localX, localY);
+          const localX = (x - startX) * TILE_SIZE;
+          const localY = (y - startY) * TILE_SIZE;
+          const variant = hash2D(x, y) & 1;
 
-              if (tile.type === 'CHAPEL_FLOOR') {
-                const walkwayMask = getCourtyardWalkwayMask(x, y);
-                if (walkwayMask !== null) {
-                  stamp.setTexture('tile_chapel_walkway', walkwayMask);
-                  rt.batchDraw(stamp, localX, localY);
-                } else {
-                  const cosmetic = getCourtyardCosmetic(x, y);
-                  if (cosmetic === 'drain') {
-                    stamp.setTexture('decal_courtyard_drain');
-                    rt.batchDraw(stamp, localX, localY);
-                  } else if (cosmetic === 'leaves') {
-                    stamp.setTexture('decal_courtyard_leaves');
-                    rt.batchDraw(stamp, localX, localY);
-                  }
-                }
+          if (tile.type === 'VOID') {
+            stamp.setTexture(`tile_turf_${variant}`, '__BASE');
+            rt.batchDraw(stamp, localX, localY);
+          } else if (
+            tile.type === 'CHAPEL_FLOOR' ||
+            tile.type === 'CHAPEL_BUILDING' ||
+            tile.type === 'STATION'
+          ) {
+            stamp.setTexture('tile_chapel_floor', '__BASE');
+            rt.batchDraw(stamp, localX, localY);
 
-                for (const edgeDir of getCourtyardEdgeDirections(this.map, x, y)) {
-                  stamp.setTexture('tile_courtyard_edge', edgeDir);
-                  rt.batchDraw(stamp, localX, localY);
-                }
-              }
-            } else if (tile.type === 'WALL' && !tile.smallStructure) {
-              const underlay = resolveWallSplitUnderlay(this.map, x, y);
-              if (
-                underlay.topLeft === underlay.topRight &&
-                underlay.topLeft === underlay.bottomLeft &&
-                underlay.topLeft === underlay.bottomRight
-              ) {
-                stamp.setTexture(resolveUnderlayTextureKey(underlay.topLeft, variant), '__BASE');
+            if (tile.type === 'CHAPEL_FLOOR') {
+              const walkwayMask = getCourtyardWalkwayMask(x, y);
+              if (walkwayMask !== null) {
+                stamp.setTexture('tile_chapel_walkway', walkwayMask);
                 rt.batchDraw(stamp, localX, localY);
               } else {
-                stamp.setTexture(resolveUnderlayTextureKey(underlay.topLeft, variant), 'qTL');
-                rt.batchDraw(stamp, localX, localY);
-
-                stamp.setTexture(resolveUnderlayTextureKey(underlay.topRight, variant), 'qTR');
-                rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY);
-
-                stamp.setTexture(resolveUnderlayTextureKey(underlay.bottomLeft, variant), 'qBL');
-                rt.batchDraw(stamp, localX, localY + HALF_TILE_SIZE);
-
-                stamp.setTexture(resolveUnderlayTextureKey(underlay.bottomRight, variant), 'qBR');
-                rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY + HALF_TILE_SIZE);
+                const cosmetic = getCourtyardCosmetic(x, y);
+                if (cosmetic === 'drain') {
+                  stamp.setTexture('decal_courtyard_drain');
+                  rt.batchDraw(stamp, localX, localY);
+                } else if (cosmetic === 'leaves') {
+                  stamp.setTexture('decal_courtyard_leaves');
+                  rt.batchDraw(stamp, localX, localY);
+                }
               }
 
-              const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
-              const wallFrame = computeWallBlobIndex(this.map, x, y);
-              stamp.setTexture(wallKey, wallFrame);
+              for (const edgeDir of getCourtyardEdgeDirections(this.map, x, y)) {
+                stamp.setTexture('tile_courtyard_edge', edgeDir);
+                rt.batchDraw(stamp, localX, localY);
+              }
+            }
+          } else if (tile.type === 'WALL' && !tile.smallStructure) {
+            const underlay = resolveWallSplitUnderlay(this.map, x, y);
+            if (
+              underlay.topLeft === underlay.topRight &&
+              underlay.topLeft === underlay.bottomLeft &&
+              underlay.topLeft === underlay.bottomRight
+            ) {
+              stamp.setTexture(resolveUnderlayTextureKey(underlay.topLeft, variant), '__BASE');
               rt.batchDraw(stamp, localX, localY);
             } else {
-              stamp.setTexture(`tile_dirt_${variant}`, '__BASE');
+              stamp.setTexture(resolveUnderlayTextureKey(underlay.topLeft, variant), 'qTL');
               rt.batchDraw(stamp, localX, localY);
 
-              if (tile.floorKind === 'path') {
-                const pathFrame = computePathBlobIndex(this.map, x, y);
-                stamp.setTexture('tile_path_blob', pathFrame);
-                rt.batchDraw(stamp, localX, localY);
-              }
+              stamp.setTexture(resolveUnderlayTextureKey(underlay.topRight, variant), 'qTR');
+              rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY);
 
-              const threshDir = getCourtyardThresholdDirection(this.map, x, y);
-              if (threshDir !== null) {
-                stamp.setTexture('tile_courtyard_threshold', threshDir);
-                rt.batchDraw(stamp, localX, localY);
-              }
+              stamp.setTexture(resolveUnderlayTextureKey(underlay.bottomLeft, variant), 'qBL');
+              rt.batchDraw(stamp, localX, localY + HALF_TILE_SIZE);
 
-              if (tile.type === 'ALLEY' && tile.floorDecal) {
-                stamp.setTexture(`decal_${tile.floorDecal}`);
-                rt.batchDraw(stamp, localX, localY);
-              }
+              stamp.setTexture(resolveUnderlayTextureKey(underlay.bottomRight, variant), 'qBR');
+              rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY + HALF_TILE_SIZE);
+            }
 
-              if (tile.type === 'WALL' && tile.smallStructure) {
-                stamp.setTexture(`struct_${tile.smallStructure}`);
-                rt.batchDraw(stamp, localX, localY);
-              }
+            const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
+            const wallFrame = computeWallBlobIndex(this.map, x, y);
+            stamp.setTexture(wallKey, wallFrame);
+            rt.batchDraw(stamp, localX, localY);
+          } else {
+            stamp.setTexture(`tile_dirt_${variant}`, '__BASE');
+            rt.batchDraw(stamp, localX, localY);
+
+            if (tile.floorKind === 'path') {
+              const pathFrame = computePathBlobIndex(this.map, x, y);
+              stamp.setTexture('tile_path_blob', pathFrame);
+              rt.batchDraw(stamp, localX, localY);
+            }
+
+            const threshDir = getCourtyardThresholdDirection(this.map, x, y);
+            if (threshDir !== null) {
+              stamp.setTexture('tile_courtyard_threshold', threshDir);
+              rt.batchDraw(stamp, localX, localY);
+            }
+
+            if (tile.type === 'ALLEY' && tile.floorDecal) {
+              stamp.setTexture(`decal_${tile.floorDecal}`);
+              rt.batchDraw(stamp, localX, localY);
+            }
+
+            if (tile.type === 'WALL' && tile.smallStructure) {
+              stamp.setTexture(`struct_${tile.smallStructure}`);
+              rt.batchDraw(stamp, localX, localY);
             }
           }
         }
-        rt.endDraw();
       }
+      rt.endDraw();
     }
 
     stamp.destroy();
@@ -586,8 +609,13 @@ export class GraveyardRenderer {
     const chapelTargetW = ch.width * TILE_SIZE + 24;
     chapel.setScale(chapelTargetW / chapel.width);
     chapel.setDepth(chapelBottomY);
-    this.chapelSprite = chapel;
-    this.chapelAlpha = 1;
+    this.occluders.push({
+      sprite: chapel,
+      leftX: (ch.x - 0.35) * TILE_SIZE,
+      rightX: (ch.x + ch.width + 0.35) * TILE_SIZE,
+      topY: (ch.y - 2.65) * TILE_SIZE,
+      bottomY: (ch.y + 0.35) * TILE_SIZE,
+    });
 
     for (const st of this.map.stations) {
       const cx = (st.x + st.width / 2) * TILE_SIZE;
@@ -603,6 +631,15 @@ export class GraveyardRenderer {
       );
       sprite.setScale(fitScale);
       sprite.setDepth(bottomY);
+
+      const halfW = sprite.displayWidth / 2 + KEEPER_BODY_MARGIN_PX;
+      this.occluders.push({
+        sprite,
+        leftX: cx - halfW,
+        rightX: cx + halfW,
+        topY: bottomY - sprite.displayHeight,
+        bottomY: (st.y + st.height - STATION_BASE_ROWS) * TILE_SIZE,
+      });
     }
   }
 

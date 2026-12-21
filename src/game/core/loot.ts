@@ -26,6 +26,20 @@ export const ALL_RARE_ITEM_IDS: readonly RareItemId[] = [
   'sanctified_crossbow',
 ];
 
+/** Rare items that must not drop again: already owned, or still lying on the ground. */
+export function getUnavailableRareItems(
+  ownedRareItems: ReadonlySet<RareItemId>,
+  groundDrops: readonly LootDropSpec[],
+): ReadonlySet<RareItemId> {
+  const unavailable = new Set(ownedRareItems);
+  for (const drop of groundDrops) {
+    if (drop.rareItemId !== undefined) {
+      unavailable.add(drop.rareItemId);
+    }
+  }
+  return unavailable;
+}
+
 export function rollZombieLootDrops(
   archetypeId: ZombieArchetypeId,
   ownedRareItems: ReadonlySet<RareItemId>,

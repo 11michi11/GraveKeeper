@@ -14,7 +14,7 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M2 — Radial Map, Camera & Unified Input** | Done | `96×96` radial graveyard, `8×6` Chapel, 5 multi-square stations, 100 plots across 5 Zones, camera & desktop/mobile input. |
 | **M2.5 — Hi-Bit PNG Overhaul & Visual Cohesion** | Done (code complete; 5 remaining Nano Banana sheets queued for Dec 25 reset) | Option B unified walls + 7-frame `gate_pillars.png`, centered Courtyard (`x = 48.0`), locked-zone & permanent outer `VOID` Cold-Slate mist with protruding trees/boulders/monuments, and animated Day → Dusk → Night lighting & glowing light pools complete. *(Tiers 4–5 grave art & 3 M4 zombie sheets queued for Dec 25 Nano Banana quota reset.)* |
 | **M3 — Day Phase Loop, Funerals, Building Bar & Zone Unlocks** | Done | 5 Grave Tiers (1/Zone, unlocked-only simplified `Perform Funeral` dialog, qualitative weakening copy), global upfront resource rule + 3-way Faith/Relic/None consecration during funerals, Dusk at `20:00` with manual Chapel Bell night trigger, coordinate footers removed from all dialogs, and Daytime Building Bar (replacing combat skill bar/potions during Day, reach-gated ghost preview, single-placement auto-exit). |
-| **M4 — Night Combat, BFS, Firearms & Enemies** | Done (verified, awaiting playtest) | BFS flow-field, staggered grave cluster spawner, 4 zombie archetypes (Option A tinted/scaled Shambler placeholders until Dec 25), starter Revolver twin-stick combat (no auto-aim), `0.6 s` i-frames, always-visible HP bars, `1.0 s` floating damage numbers, last-zombie edge indicator, loot + Dawn magnet, Dawn loop, Game Over + `localStorage` best record, Chapel Bell Night start fix, and `0 Gold` Tier 1 label. |
+| **M4 — Night Combat, BFS, Firearms & Enemies** | Done (full loop confirmed by playtest) | BFS flow-field, staggered grave cluster spawner, 4 zombie archetypes (Option A tinted/scaled Shambler placeholders until Dec 25), starter Revolver twin-stick combat (no auto-aim), `0.6 s` i-frames, always-visible HP bars, `1.0 s` floating damage numbers, last-zombie edge indicator, loot + Dawn magnet, Dawn loop, Game Over + `localStorage` best record, Chapel Bell Night start fix, and `0 Gold` Tier 1 label. |
 | **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | Next Up | Blacksmith (Blunderbuss, Crossbow, tools, potions, defenses), Weapons Master, Chapel Altar, Sacrificial Altar, 10 progressive skills, 4-slot loadout & Pause-to-Aim targeting. |
 | **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | Run save/continue (`localStorage`), final polish *(PWA installability & fullscreen completed early in Entry 18)*. |
@@ -23,6 +23,31 @@ Chronological log of implementation progress, architectural & art-direction deci
 - `tsc --noEmit`: **0 errors**
 - `vitest run`: **19 test files, 168/168 tests passing**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 28 — 2026-12-21 · Ground Returns After a Graphics Loss (DONE)
+
+- **Bug:** when the browser drops the graphics memory (mostly phones, e.g. after switching apps), the pre-painted ground stayed black.
+- **Fix:** `GraveyardRenderer.ts` now separates creating the ground pictures (`createTerrainChunks`) from painting them (`paintTerrainChunks`) and repaints on Phaser's `RESTORE_WEBGL` event.
+- **Verification:** forced graphics loss in headless Chrome: without the fix the ground is black; with it the picture is identical to before, also after a second loss (~0.2 s to recover). Also checked in the built game with mist and lighting. `vitest run` 170/170, typecheck and build clean. Not tested on a real phone.
+- **Milestone 4:** the user tested the full loop: "works great". Only the Nano Banana art (after Dec 25) is still open. Next: Milestone 5.
+
+---
+
+## Entry 27 — 2026-12-21 · Walk Behind Stations, No Duplicate Rare Drops (DONE)
+
+User request: walking behind the 5 stations like behind the Chapel (only the base is solid), and the two small Milestone 4 leftovers: duplicate rare drops and the wrong pooling note in the plan.
+
+### What Changed
+- **Walk behind stations:** only the front row of each station (`STATION_BASE_ROWS = 1`) is solid; the row behind is walkable `CHAPEL_FLOOR` that keeps its `stationId`, so the whole station can still be clicked. Zombies and shots can pass there too, as behind the Chapel.
+- **Fading:** `updateStructureOcclusion` in `GraveyardRenderer.ts` replaces the Chapel-only version and also covers the 5 stations. Zombies alone do not trigger it (same as the Chapel).
+- **Rare drops:** `getUnavailableRareItems` in `loot.ts`; an item still on the ground cannot drop again.
+- **Pooling:** plan and `TECHNICAL_SPEC.md` now say that zombies, pickups and floating text are not pooled; only build it if crowded nights stutter.
+- 1x1 monuments need no change (their art is one square tall). Courtyard lantern posts can still be walked through.
+
+### Verification
+- `tsc --noEmit` 0 errors; `vitest run` 19 test files, 170/170 passing (2 new); `vite build` clean. Headless renders of the Keeper behind all 5 stations; the Courtyard picture is unchanged. Not play-tested.
 
 ---
 
@@ -41,10 +66,14 @@ User feedback from phone testing: the `Perform Funeral` dialog does not fit a ph
 - Headless Chrome, 10 dialog states at 832x354, 750x319, 667x331, 568x320, 1280x720 and 3440x1277: none needs scrolling, including all 5 grave tiers. Touch taps: opening tap and double tap perform no funeral, a deliberate tap performs one with the chosen consecration, the X closes. No automated tests for this in the repo (no browser test setup).
 - Not tested on a real phone yet.
 
+### Follow-up After Phone Test
+- User: the dialog was stretched too wide on the phone. Back to the previous 440 px width; graves stand in a small grid (1-3 in one row, 2+2, 3+2). Heading shortened to `Choose a grave`.
+- Backdrop now covers the strip beside the camera cutout (seen in the user's screenshot).
+- Checked again at the same 6 sizes with 1-5 graves: no scrolling. Cutout fix not checked on a real phone. Tests 168/168, build clean.
+
 ### Still Open From Milestone 4 (found when checking the plan against the code)
-- Rare items: a second copy can drop while the first is still on the ground.
-- The plan says zombies, bullets and effects are pooled; the code creates and destroys them. Correct the plan, build pooling only if crowded nights stutter.
-- Ground stays black after the phone drops the graphics context (see Entry 25).
+- Rare item duplicates and the pooling note: fixed in Entry 27.
+- Ground stays black after the phone drops the graphics context: fixed in Entry 28.
 - Crowded, multi-night playtest on desktop and phone.
 
 ---

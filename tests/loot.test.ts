@@ -5,6 +5,7 @@ import {
   RECORDS_STORAGE_KEY,
   loadRecords,
   recordRunOutcome,
+  getUnavailableRareItems,
   rollZombieLootDrops,
 } from '../src/game/core/loot';
 
@@ -64,6 +65,21 @@ describe('rollZombieLootDrops', () => {
     );
 
     expect(drops).toEqual([{ kind: 'rare_item', rareItemId: 'sanctified_crossbow' }]);
+  });
+
+  it('never drops a second copy of a rare item that still lies on the ground', () => {
+    const unavailable = getUnavailableRareItems(new Set(['blessed_spade']), [
+      { kind: 'relic' },
+      { kind: 'rare_item', rareItemId: 'silver_revolver' },
+    ]);
+    expect([...unavailable].sort()).toEqual(['blessed_spade', 'silver_revolver']);
+
+    for (let i = 0; i < 100; i++) {
+      const rolls = [0.99, 0.99, 0, i / 100];
+      const drops = rollZombieLootDrops('dread_brute', unavailable, () => rolls.shift() ?? 0.99);
+      expect(drops).toHaveLength(1);
+      expect(['blessed_spade', 'silver_revolver']).not.toContain(drops[0]!.rareItemId);
+    }
   });
 
   it('falls back to a guaranteed relic when all 5 rare items are already owned', () => {

@@ -276,7 +276,7 @@ export class GameplayScene extends Phaser.Scene {
       this.lightingState,
       createKeeperLanternSource(this.playerX, this.playerY),
     );
-    this.mapRenderer.updateChapelRoofOcclusion(this.playerX, this.playerY, 1);
+    this.mapRenderer.updateStructureOcclusion(this.playerX, this.playerY, 1);
 
     this.inputManager = new InputManager(this, {
       onSquareClickOrTap: (wx, wy) => this.handleSquareInteract(wx, wy),
@@ -348,7 +348,7 @@ export class GameplayScene extends Phaser.Scene {
       );
     }
 
-    this.mapRenderer.updateChapelRoofOcclusion(this.playerX, this.playerY, dt);
+    this.mapRenderer.updateStructureOcclusion(this.playerX, this.playerY, dt);
 
     if (this.simPaused || state.screen !== 'playing' || state.activeDialog !== null) {
       this.aimIndicator.clear();
@@ -745,7 +745,7 @@ export class GameplayScene extends Phaser.Scene {
 
     this.mapRenderer.clearBuildPreview();
 
-    if (tile.type === 'STATION') {
+    if (tile.stationId !== undefined) {
       const station = this.mapRenderer.findStationAt(tx, ty);
       if (station) {
         const inRange = isWithinInteractionRange(
@@ -895,14 +895,14 @@ export class GameplayScene extends Phaser.Scene {
       tile.type === 'VOID' ||
       tile.type === 'WALL' ||
       tile.type === 'CHAPEL_BUILDING' ||
-      tile.type === 'CHAPEL_FLOOR'
+      (tile.type === 'CHAPEL_FLOOR' && tile.stationId === undefined)
     ) {
       return;
     }
 
     const effectiveUnlockedZone = this.getEffectiveMaxUnlockedZone();
 
-    if (tile.type === 'STATION') {
+    if (tile.stationId !== undefined) {
       const station = this.mapRenderer.findStationAt(tx, ty);
       if (!station) {
         return;
@@ -1340,7 +1340,7 @@ export class GameplayScene extends Phaser.Scene {
         this.playerY = this.map.spawnTile.y * TILE_SIZE + TILE_SIZE / 2;
         this.syncKeeperTransform();
         this.playKeeperAnim(false);
-        this.mapRenderer.updateChapelRoofOcclusion(this.playerX, this.playerY, 1);
+        this.mapRenderer.updateStructureOcclusion(this.playerX, this.playerY, 1);
         this.lastAreaName = 'Chapel Courtyard';
         this.bridge.updateHud(createInitialHudSnapshot());
         this.syncHudFromState();

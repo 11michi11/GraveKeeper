@@ -103,7 +103,7 @@ function FuneralDialog({ dialog, bridge }: { dialog: FuneralDialogData; bridge: 
       <div class="funeral-section">
         {dialog.canFitDaylight ? (
           <div class="funeral-section-header">
-            <span class="funeral-section-title">Choose a grave to perform the funeral</span>
+            <span class="funeral-section-title">Choose a grave</span>
             {dialog.unlockedZone < 5 && (
               <span class="funeral-hint">Unlock more zones to see better options.</span>
             )}

@@ -223,7 +223,7 @@ describe('hasProjectileLineOfSight', () => {
       ),
     ).toBe(false);
 
-    const stationPt = tileCenter(station!.x, station!.y);
+    const stationPt = tileCenter(station!.x, station!.y + station!.height - 1);
     expect(
       hasProjectileLineOfSight(
         map,

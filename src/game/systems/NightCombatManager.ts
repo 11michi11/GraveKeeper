@@ -39,6 +39,7 @@ import {
   HEALING_SOUL_HP,
   LOOT_MAGNET_SPEED_PX,
   LOOT_PICKUP_RADIUS_PX,
+  getUnavailableRareItems,
   rollZombieLootDrops,
   type LootDropKind,
 } from '../core/loot';
@@ -1006,7 +1007,10 @@ export class NightCombatManager {
 
     this.spawnSparks(z.x, z.y - 12, 0xd9434b, 8, 130, 0.28);
 
-    const drops = rollZombieLootDrops(z.stats.archetypeId, ownedRareItems);
+    const drops = rollZombieLootDrops(
+      z.stats.archetypeId,
+      getUnavailableRareItems(ownedRareItems, this.lootDrops),
+    );
     for (let i = 0; i < drops.length; i++) {
       const spec = drops[i]!;
       const spreadAngle = i * 2.1 + Math.random() * Math.PI * 2;

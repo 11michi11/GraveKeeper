@@ -191,7 +191,10 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
       for (let dy = 0; dy < st.height; dy++) {
         for (let dx = 0; dx < st.width; dx++) {
           const tile = getTileAt(map, st.x + dx, st.y + dy);
-          expect(tile?.type).toBe('STATION');
+          // Only the front row is the solid base; the row behind is roof and can be walked behind
+          const isBase = dy === st.height - 1;
+          expect(tile?.type).toBe(isBase ? 'STATION' : 'CHAPEL_FLOOR');
+          expect(isTileWalkable(tile, 1)).toBe(!isBase);
           expect(tile?.stationId).toBe(st.id);
         }
       }
@@ -464,7 +467,11 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
       (t) => t.type === 'WALL' && t.smallStructure !== undefined,
     );
     const chapelBuilding = getTileAt(map, map.chapelBuilding.x, map.chapelBuilding.y);
-    const stationTile = getTileAt(map, map.stations[0]!.x, map.stations[0]!.y);
+    const stationTile = getTileAt(
+      map,
+      map.stations[0]!.x,
+      map.stations[0]!.y + map.stations[0]!.height - 1,
+    );
     const gateZ2 = getTileAt(map, 58, 48);
     const alleyTile = map.tiles.find((t) => t.type === 'ALLEY' && t.zoneId === 1);
     const chapelFloor = getTileAt(map, map.spawnTile.x, map.spawnTile.y);

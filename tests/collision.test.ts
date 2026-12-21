@@ -37,6 +37,29 @@ describe('tile-grid movement and projectile collision', () => {
     expect(passed.x).toBeGreaterThan(58 * TILE_SIZE);
   });
 
+  it('lets the Keeper walk all the way behind every station but never into its base', () => {
+    for (const st of map.stations) {
+      const baseTopY = (st.y + st.height - 1) * TILE_SIZE;
+      const backY = st.y * TILE_SIZE + TILE_SIZE / 2;
+      const startX = (st.x - 0.5) * TILE_SIZE;
+      const endX = (st.x + st.width + 0.5) * TILE_SIZE;
+
+      let x = startX;
+      for (let step = 0; step < 100 && x < endX; step++) {
+        x = moveWithTileCollision(map, x, backY, 8, 0, 18, 16, 1).x;
+      }
+      expect(x, `${st.id}: crosses behind`).toBeGreaterThanOrEqual(endX);
+
+      const middleX = (st.x + st.width / 2) * TILE_SIZE;
+      let y = backY;
+      for (let step = 0; step < 40; step++) {
+        y = moveWithTileCollision(map, middleX, y, 0, 8, 18, 16, 1).y;
+      }
+      expect(y, `${st.id}: stops at the base`).toBeLessThanOrEqual(baseTopY - 16);
+      expect(y, `${st.id}: reaches the base`).toBeGreaterThan(baseTopY - 17);
+    }
+  });
+
   it('slides cleanly along walls when moving diagonally', () => {
     const altar = map.stations.find((s) => s.id === 'chapel_altar');
     expect(altar).toBeDefined();
@@ -70,7 +93,7 @@ describe('tile-grid movement and projectile collision', () => {
     const plainWallPt = tileCenter(plainWall!.x, plainWall!.y);
     const structureWallPt = tileCenter(structureWall!.x, structureWall!.y);
     const chapelBuildingPt = tileCenter(map.chapelBuilding.x, map.chapelBuilding.y);
-    const stationPt = tileCenter(station!.x, station!.y);
+    const stationPt = tileCenter(station!.x, station!.y + station!.height - 1);
     const gateZ2Pt = tileCenter(58, 48);
     const alleyPt = tileCenter(alley!.x, alley!.y);
     const spawnPt = tileCenter(map.spawnTile.x, map.spawnTile.y);

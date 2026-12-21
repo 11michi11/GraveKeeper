@@ -140,8 +140,8 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
 - **Staggered Cluster Spawner (`src/game/core/spawner.ts`):**
   - Groups active unconsecrated graves into nearby clusters (3–6 graves/burst), releases bursts every `4.5 s` (or early when < 3 zombies remain), and plays a `1.5 s` rumble/glow telegraph before eruption.
   - Immediate Dawn resolution if `0` active graves exist.
-- **Combat, Object Pooling & 4 Enemy Archetypes (`src/game/core/combat.ts`, `src/game/core/loot.ts`, `src/game/systems/NightCombatManager.ts`):**
-  - Pooled projectiles, hit particles, floating damage numbers (`1.0 s` rise & fade), always-visible crisp pixel HP bars above all living zombies, and zombies. All solid structures (`WALL`, `CHAPEL_BUILDING`, `STATION`, locked `GATE`, and 1×1 small structures) **block projectiles** (firearms and Blight Spitter bile); low grave `PLOT` tiles allow projectiles to pass over.
+- **Combat & 4 Enemy Archetypes (`src/game/core/combat.ts`, `src/game/core/loot.ts`, `src/game/systems/NightCombatManager.ts`):**
+  - Projectiles, hit particles, floating damage numbers (`1.0 s` rise & fade), always-visible crisp pixel HP bars above all living zombies, and zombies. All solid structures (`WALL`, `CHAPEL_BUILDING`, `STATION`, locked `GATE`, and 1×1 small structures) **block projectiles** (firearms and Blight Spitter bile); low grave `PLOT` tiles allow projectiles to pass over.
   - **Twin-Stick Firing (No Auto-Aim):** Desktop holds Left Mouse Button to fire continuously toward the mouse cursor; mobile drags the right thumb stick past its outer deadzone/fire threshold to auto-fire continuously in the stick's aim direction.
   - **Firearms:** Starter **Revolver** active for M4 (continuous infinite firing). **Blunderbuss** & **Crossbow** unlock in Milestone 5 Blacksmith; defense combat ticks remain in Milestone 6.
   - **Keeper Hit Feedback:** **`0.6 s` post-hit invulnerability frames** (brief hit flash + subtle screen shake) so alley zombie packs cannot instant-kill in one frame.
@@ -162,7 +162,10 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
 - [x] Pure `src/game/core/spawner.ts` (spatial clusters 3–6 graves, `4.5 s` cadence / early `< 3` trigger, `1.5 s` telegraph, 0-grave immediate Dawn) + unit tests.
 - [x] Pure `src/game/core/combat.ts` (`Base × Zone × Plot × Tool` formula with `0.35×` floor, projectile blocking, `0.6 s` i-frames, knockback) + unit tests.
 - [x] Pure `src/game/core/loot.ts` (Relics, Healing Souls, rare gear, zero Gold drops, duplicate-prevention reroll → Relic fallback) + unit tests.
-- [x] `src/game/systems/NightCombatManager.ts` (pooled projectiles/enemies/particles/floating damage numbers `1.0 s`, always-visible zombie HP bars, Option A placeholder variants for Ghoul/Spitter/Brute, off-screen last-zombie directional indicator, Revolver continuous twin-stick firing without auto-aim, Dawn loot magnet & restore, Game Over flow).
+- [x] `src/game/systems/NightCombatManager.ts` (projectiles/enemies/particles/floating damage numbers `1.0 s`, always-visible zombie HP bars, Option A placeholder variants for Ghoul/Spitter/Brute, off-screen last-zombie directional indicator, Revolver continuous twin-stick firing without auto-aim, Dawn loot magnet & restore, Game Over flow).
+- [ ] Object pooling for zombies, pickups, and floating text: not built; only needed if crowded nights stutter.
+- [x] No duplicate rare drops: an item still lying on the ground cannot drop again.
+- [x] Walk behind stations: only the front base row of each station is solid, like the Chapel.
 - [x] Wire live Night Combat launch from Chapel Bell / **Begin Night** in `GameplayScene` and update HUD (`Night N — X Remaining`, `0 Gold` label for Tier 1 Earth Grave).
 - [x] Full verification: `vitest`, `tsc --noEmit`, `vite build`.
 

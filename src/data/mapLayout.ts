@@ -21,6 +21,10 @@ export interface MultiTileFootprint {
   height: number;
 }
 
+/**
+ * The footprint covers the whole drawn station and can be clicked anywhere. Only its front
+ * `STATION_BASE_ROWS` rows are solid; the rows behind are roof or arch and can be walked behind.
+ */
 export interface StationPlacement extends MultiTileFootprint {
   id: StationId;
   name: string;
@@ -66,6 +70,9 @@ export interface GraveyardMapData {
   courtyardLanterns: readonly TileCoord[];
   envProps: readonly EnvPropPlacement[];
 }
+
+/** Solid rows at the front (south) of every station footprint. */
+export const STATION_BASE_ROWS = 1;
 
 interface Rect {
   x0: number;
@@ -328,7 +335,8 @@ export function createGraveyardMap(): GraveyardMapData {
   for (const st of stations) {
     for (let dy = 0; dy < st.height; dy++) {
       for (let dx = 0; dx < st.width; dx++) {
-        setTile(st.x + dx, st.y + dy, 'STATION', { stationId: st.id });
+        const isBase = dy >= st.height - STATION_BASE_ROWS;
+        setTile(st.x + dx, st.y + dy, isBase ? 'STATION' : 'CHAPEL_FLOOR', { stationId: st.id });
       }
     }
   }

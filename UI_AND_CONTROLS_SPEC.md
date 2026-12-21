@@ -161,7 +161,7 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen .
 **Dialog Design Rules (desktop and mobile, all current and future dialogs):**
 - **Red X, No Cancel/Close Buttons:** Every dialog that can be dismissed has a red **X** button in the top right corner (at least `44×44 px`, always visible). Dialogs never have a separate Cancel or Close button. `Esc` does the same as the X. Exception: Game Over has no X, because the player must pick an option.
 - **One Tap Confirms:** Picking the main option performs the action at once, without a separate confirm button. Settings that affect it (such as consecration) come first, and each option shows its full cost.
-- **No Scrolling on Phones:** Every dialog fits a landscape phone screen (down to `568×320`) without scrolling. Short screens use the width: options stand side by side instead of in a list. Content that cannot fit (such as large station shops) is split into tabs.
+- **No Scrolling on Phones:** Every dialog fits a landscape phone screen (down to `568×320`) without scrolling. Dialogs stay compact and never stretch across a phone screen (at most `440 px` wide); options stand in a small grid instead of a list (graves: 1–3 in one row, 4 as 2+2, 5 as 3+2). The dark backdrop covers the whole screen, including beside a camera cutout. Content that cannot fit (such as large station shops) is split into tabs.
 - **No Accidental Picks:** The tap or double tap that opens a dialog never presses anything inside it.
 - All dialogs use the shared `DialogFrame` component (`src/ui/components/DialogFrame.tsx`).
 

@@ -90,6 +90,48 @@ export function isPointInZombieHitbox(
   );
 }
 
+/** Height above the Keeper's ground position where the weapon is held: aim line and bullets start here. */
+export const KEEPER_MUZZLE_HEIGHT_PX = 45;
+
+/** Vertical tolerance for a bullet whose ground point passes through a zombie's feet. */
+const BULLET_GROUND_TOLERANCE_PX = 20;
+
+/**
+ * Bullets are drawn at weapon height above the ground. One hits when it visibly touches the body,
+ * or when the ground below it passes through the zombie, so level shots never skim over short ones.
+ */
+export function isBulletHittingZombie(
+  bulletX: number,
+  bulletY: number,
+  zombieX: number,
+  zombieY: number,
+  archetypeId: ZombieArchetypeId,
+  paddingPx = 6,
+): boolean {
+  return (
+    isPointInZombieHitbox(bulletX, bulletY, zombieX, zombieY, archetypeId, paddingPx) ||
+    (Math.abs(bulletX - zombieX) <= ZOMBIE_HITBOX_BOUNDS[archetypeId].halfWidthPx + paddingPx &&
+      Math.abs(bulletY + KEEPER_MUZZLE_HEIGHT_PX - zombieY) <= BULLET_GROUND_TOLERANCE_PX)
+  );
+}
+
+/**
+ * Solid cover stops a bullet only when both the drawn bullet and the ground below it are inside
+ * solid tiles. A wall merely standing behind the target's upper body, or below its feet, does not;
+ * crossing a wall always does, as a wall tile is deeper than the bullet's height.
+ */
+export function isBulletBlockedByCover(
+  map: GraveyardMapData,
+  bulletX: number,
+  bulletY: number,
+  unlockedZone: ZoneId,
+  unlockedZones?: ReadonlySet<ZoneId>,
+): boolean {
+  return [bulletY, bulletY + KEEPER_MUZZLE_HEIGHT_PX].every((y) =>
+    isPointBlockedForProjectile(map, bulletX, y, unlockedZone, unlockedZones),
+  );
+}
+
 export function applySpeedModifiers(
   effectiveBaseSpeedPx: number,
   slowMultipliers: readonly number[],

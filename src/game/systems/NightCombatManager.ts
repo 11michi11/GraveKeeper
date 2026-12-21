@@ -19,7 +19,9 @@ import {
   computeWeaponShotSpecs,
   FLOATING_DAMAGE_DURATION_SEC,
   hasProjectileLineOfSight,
-  isPointInZombieHitbox,
+  isBulletBlockedByCover,
+  isBulletHittingZombie,
+  KEEPER_MUZZLE_HEIGHT_PX,
   KEEPER_COLLISION_RADIUS_PX,
   KEEPER_HIT_IFRAMES_SEC,
   type EffectiveZombieStats,
@@ -260,7 +262,7 @@ function buildUnlockedZonesKey(
  * Self-contained Milestone 4 Night Combat simulation and Phaser visual manager.
  * Drives flow-field pathing, staggered grave eruption telegraphs, all 4 zombie
  * archetypes (Option A placeholders), full-silhouette bullet hit detection fired
- * from Keeper torso height, enemy bile projectiles, floating damage numbers,
+ * from the Keeper's chest, enemy bile projectiles, floating damage numbers,
  * loot drops with Dawn auto-magnetization, and the off-screen last-zombie chevron.
  */
 export class NightCombatManager {
@@ -374,7 +376,7 @@ export class NightCombatManager {
     }
     this.renderGraveTelegraphs();
 
-    // 3. Resolve twin-stick aim angle from Keeper torso height (NO auto-aim).
+    // 3. Resolve twin-stick aim angle from the Keeper's chest (NO auto-aim).
     const aimAngleRad = this.resolveAimAngle(ctx.input, ctx.playerX, ctx.playerY);
     if (ctx.input.isFiring && aimAngleRad !== null && this.fireCooldownSec <= 0) {
       this.firePlayerWeapon(
@@ -676,7 +678,7 @@ export class NightCombatManager {
   ): number | null {
     if (input.inputMode === 'desktop' && input.aimWorld !== null) {
       const dx = input.aimWorld.x - playerX;
-      const dy = input.aimWorld.y - (playerY + KEEPER_TORSO_OFFSET_Y);
+      const dy = input.aimWorld.y - (playerY - KEEPER_MUZZLE_HEIGHT_PX);
       if (Math.hypot(dx, dy) > 2) {
         return Math.atan2(dy, dx);
       }
@@ -698,10 +700,10 @@ export class NightCombatManager {
     const firearmDef = FIREARMS[firearmId];
     this.fireCooldownSec = 1 / firearmDef.fireRatePerSec;
 
-    // Fire bullets straight from Keeper's torso height so shots align across body silhouettes
-    // and never spawn behind point-blank zombies.
+    // Fire from the Keeper's chest, where the weapon is held, exactly along the aim line; starting
+    // at the body's center line means shots never spawn behind point-blank zombies.
     const fireOriginX = playerX;
-    const fireOriginY = playerY + KEEPER_TORSO_OFFSET_Y;
+    const fireOriginY = playerY - KEEPER_MUZZLE_HEIGHT_PX;
     const muzzleX = fireOriginX + Math.cos(aimAngleRad) * 26;
     const muzzleY = fireOriginY + Math.sin(aimAngleRad) * 26;
 
@@ -922,7 +924,7 @@ export class NightCombatManager {
         b.y += subDy;
         b.remainingRangePx -= subDist;
 
-        if (isPointBlockedForProjectile(this.map, b.x, b.y, unlockedZone, unlockedZones)) {
+        if (isBulletBlockedByCover(this.map, b.x, b.y, unlockedZone, unlockedZones)) {
           this.spawnSparks(b.x, b.y, 0xf2d079, 4, 120, 0.18);
           removeBullet = true;
           break;
@@ -935,7 +937,7 @@ export class NightCombatManager {
             continue;
           }
           if (
-            !isPointInZombieHitbox(
+            !isBulletHittingZombie(
               b.x,
               b.y,
               z.x,

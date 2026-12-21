@@ -160,7 +160,7 @@ export class InputManager {
     return { x: worldPoint.x, y: worldPoint.y };
   }
 
-  sample(playerWorldX: number, playerWorldY: number): InputState {
+  sample(aimOriginX: number, aimOriginY: number): InputState {
     if (!this.enabled) {
       return {
         move: { x: 0, y: 0 },
@@ -207,8 +207,8 @@ export class InputManager {
       const worldPtr = this.getPointerWorldPosition();
       if (worldPtr) {
         aimWorld = worldPtr;
-        const dx = worldPtr.x - playerWorldX;
-        const dy = worldPtr.y - playerWorldY;
+        const dx = worldPtr.x - aimOriginX;
+        const dy = worldPtr.y - aimOriginY;
         const dist = Math.hypot(dx, dy);
         if (dist > 4) {
           aim = { x: dx / dist, y: dy / dist };

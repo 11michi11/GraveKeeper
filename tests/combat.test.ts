@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGraveyardMap, TILE_SIZE, ZOMBIE_ARCHETYPES } from '../src/data';
+import { createGraveyardMap, TILE_SIZE, ZOMBIE_ARCHETYPES, type GraveyardMapData } from '../src/data';
 import {
   DREAD_BRUTE_COLLISION_RADIUS_PX,
   ZOMBIE_COLLISION_RADIUS_PX,
@@ -11,7 +11,10 @@ import {
   computeWeaponShotSpecs,
   getZombieHitboxBounds,
   hasProjectileLineOfSight,
+  isBulletBlockedByCover,
+  isBulletHittingZombie,
   isPointInZombieHitbox,
+  KEEPER_MUZZLE_HEIGHT_PX,
 } from '../src/game/core/combat';
 
 function tileCenter(tx: number, ty: number): { x: number; y: number } {
@@ -280,5 +283,49 @@ describe('computeScreenEdgeIndicator', () => {
     expect(up.screenX).toBeCloseTo(viewWidth / 2, 4);
     expect(up.screenY).toBeCloseTo(margin, 4);
     expect(up.angleRad).toBeCloseTo(-Math.PI / 2, 6);
+  });
+});
+
+describe('chest-height bullets', () => {
+  const archetypes = ['shambler', 'ghoul', 'blight_spitter', 'dread_brute'] as const;
+  // Rows: open ground (0-1), one horizontal wall (2), open ground (3-4)
+  const map = {
+    width: 5,
+    height: 5,
+    tiles: Array.from({ length: 25 }, (_, i) => ({
+      x: i % 5,
+      y: Math.floor(i / 5),
+      type: Math.floor(i / 5) === 2 ? 'WALL' : 'ALLEY',
+    })),
+  } as unknown as GraveyardMapData;
+  const x = 2.5 * TILE_SIZE;
+  const wallTop = 2 * TILE_SIZE;
+  const wallBottom = 3 * TILE_SIZE;
+
+  it('hits every zombie type with a level shot, also when it stands slightly higher or lower', () => {
+    for (const id of archetypes) {
+      for (const dy of [-20, 0, 20]) {
+        expect(isBulletHittingZombie(x, 300 - KEEPER_MUZZLE_HEIGHT_PX, x, 300 + dy, id), id).toBe(true);
+      }
+      expect(isBulletHittingZombie(x + 60, 300 - KEEPER_MUZZLE_HEIGHT_PX, x, 300, id), id).toBe(false);
+    }
+  });
+
+  it('is not stopped by a wall behind the upper body or below the feet', () => {
+    const belowWall = wallBottom + 20;
+    expect(isBulletBlockedByCover(map, x, belowWall - KEEPER_MUZZLE_HEIGHT_PX, 1)).toBe(false);
+    expect(isBulletBlockedByCover(map, x, wallTop - 14, 1)).toBe(false);
+  });
+
+  it('never crosses a wall, from any side or bullet phase', () => {
+    for (let phase = 0; phase < 14; phase++) {
+      for (const dir of [1, -1]) {
+        let blocked = false;
+        for (let y = dir > 0 ? phase : 5 * TILE_SIZE - phase; y >= 0 && y <= 5 * TILE_SIZE; y += dir * 14) {
+          blocked ||= isBulletBlockedByCover(map, x, y, 1);
+        }
+        expect(blocked, `phase ${phase} dir ${dir}`).toBe(true);
+      }
+    }
   });
 });

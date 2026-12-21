@@ -81,6 +81,7 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 - **Right Aim & Fire Stick:** Touching the lower-right zone spawns the **Aim Stick**.
   - Inner deadzone (`0.0 – 0.15`): no rotation change.
   - Mid ring (`0.15 – 0.65`): aims weapon without firing (optional precision positioning).
+  - The aim line and all shots start at the Keeper's chest, where the weapon is held, on every input device, and bullets follow the aim line exactly.
   - Outer ring (`> 0.65`): aims **and** auto-fires continuously in the stick's aim direction (**no auto-aim**).
 - **Multi-Touch Isolation:** Each stick locks to its own `pointerId`; tapping a skill or potion button uses a separate pointer and never drops active stick movement.
 - **Daytime Simplification:** During Day, the Right Aim/Fire stick is disabled so tapping anywhere on the map cleanly selects squares without accidental firing. The Left Move stick remains available for walking around the graveyard (or players can tap squares directly).

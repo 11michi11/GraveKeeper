@@ -45,6 +45,7 @@ import {
   placeDefense,
   type DaySimulationState,
 } from '../core/graves';
+import { KEEPER_MUZZLE_HEIGHT_PX } from '../core/combat';
 import {
   collectStaticMapLightSources,
   createConsecratedGraveLightSource,
@@ -346,7 +347,10 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    const input = this.inputManager.sample(this.playerX, this.playerY);
+    const input = this.inputManager.sample(
+      this.playerX,
+      this.playerY - KEEPER_MUZZLE_HEIGHT_PX,
+    );
 
     // Daytime Build Mode desktop hotkeys: 1 = Iron Spikes, 2 = Lantern Post.
     if (this.phase === 'day') {
@@ -625,9 +629,10 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
     const startX = this.playerX + aimX * 28;
-    const startY = this.playerY - 14 + aimY * 28;
+    const originY = this.playerY - KEEPER_MUZZLE_HEIGHT_PX;
+    const startY = originY + aimY * 28;
     const endX = this.playerX + aimX * (isCombat ? 54 : 46);
-    const endY = this.playerY - 14 + aimY * (isCombat ? 54 : 46);
+    const endY = originY + aimY * (isCombat ? 54 : 46);
 
     this.aimIndicator.lineStyle(isCombat ? 2.5 : 2, isCombat ? 0xf7dc92 : 0xd9ae54, 0.85);
     this.aimIndicator.beginPath();

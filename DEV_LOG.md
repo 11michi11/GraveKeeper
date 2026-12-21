@@ -19,14 +19,29 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | Run save/continue (`localStorage`), final polish *(PWA installability & fullscreen completed early in Entry 18)*. |
 
-**Latest Verified Build (Entry 23 — 1x2 and 2x2 Graves Adopted, not committed):**
+**Latest Verified Build (Entry 24 — Shooting Fixes, confirmed by playtest):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **18 test files, 161/161 tests passing**
+- `vitest run`: **18 test files, 164/164 tests passing**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
 
 ---
 
-## Entry 23 — 2026-12-21 · 1x2 Standard and 2x2 Large Graves Adopted (DONE, not committed)
+## Entry 24 — 2026-12-21 · Shooting Fixes: Chest-Height Shots, Matching Aim Line, Walls Behind Zombies (DONE, confirmed by playtest)
+
+Two bugs reported after Entry 20 that were never logged: bullets missing the upper body from the side, and shots starting too low on the Keeper. (Map work from Entries 21-23 is now committed and pushed.)
+
+- **Shot origin:** aim direction, aim line, and bullets all start at chest height (`KEEPER_MUZZLE_HEIGHT_PX = 45` in `src/game/core/combat.ts`; was 14 px, around the knees).
+- **Aim mismatch:** with a mouse, the aim line was computed from the Keeper's feet and bullets from 14 px higher, so shots did not follow the line. Both now share one origin.
+- **Walls behind zombies:** a wall behind a zombie's upper body used to absorb the shot. `isBulletBlockedByCover` now needs both the drawn bullet and the ground below it to be inside solid tiles; shots still never cross a wall.
+- **Short zombies:** `isBulletHittingZombie` also counts a bullet whose ground point passes through the zombie, so level shots do not skim over Ghouls.
+- Specs updated: `TECHNICAL_SPEC.md`, `UI_AND_CONTROLS_SPEC.md`.
+- **Verification:** `tsc --noEmit` 0 errors; `vitest run` 18 test files, 164/164 tests passing (3 new); `vite build` clean. Live test in headless Chrome: bullets from both sides at all body heights of all 4 types, in the open, just below, and just above a wall: all hit, except the top ~6 px of a Dread Brute's head when it stands right below a wall.
+- The exact "flies through the upper body" report was not reproduced on open ground before the fix; the user confirmed in a playtest that hitboxes and shooting work well.
+- **Next:** finish checking Milestone 4 against the plan, then Milestone 5.
+
+---
+
+## Entry 23 — 2026-12-21 · 1x2 Standard and 2x2 Large Graves Adopted (DONE)
 
 - User accepted the experiment: `1x2` is the standard grave and `2x2` large graves stay (74 / 26 of 100 graves). Layout unchanged from the tested build.
 - `src/data/zonePlans.ts` now holds this layout as the only one. Removed `zonePlansLargeGraves.ts`, the old `1x1` plans, and the `?graves=small` switch.

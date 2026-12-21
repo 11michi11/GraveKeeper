@@ -29,6 +29,8 @@ export interface HudSnapshot {
   phase: Phase;
   lightingMood: LightingMood;
   devLightingOverride: LightingMood | null; // TEMPORARY QA
+  devPerfRecording: boolean; // TEMPORARY QA
+  devPerfReport: string | null; // TEMPORARY QA
   fps: number;
   dayNumber: number;
   nightsSurvived: number;
@@ -185,4 +187,5 @@ export type GameIntent =
   | { type: 'OPEN_DIALOG'; dialog: Exclude<ActiveDialog, null> }
   | { type: 'CLOSE_DIALOG' }
   | { type: 'DEV_TOGGLE_ZONE_UNLOCK'; zoneId: ZoneId } // TEMPORARY QA: remove after mist testing
-  | { type: 'DEV_SET_LIGHTING_MOOD'; mood: LightingMood | null }; // TEMPORARY QA: remove after lighting testing
+  | { type: 'DEV_SET_LIGHTING_MOOD'; mood: LightingMood | null } // TEMPORARY QA: remove after lighting testing
+  | { type: 'DEV_TOGGLE_PERF_RECORDING' }; // TEMPORARY QA: remove after performance work

@@ -607,6 +607,73 @@ export function sampleVoidSignedDist(
   );
 }
 
+export interface MistTexturePixels {
+  readonly width: number;
+  readonly height: number;
+  /** Opaque RGBA bytes. */
+  readonly pixels: Uint8ClampedArray;
+}
+
+function packOpaquePixels(
+  width: number,
+  height: number,
+  channel: (index: 0 | 1 | 2, x: number, y: number) => number,
+): MistTexturePixels {
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      pixels[i] = channel(0, x, y);
+      pixels[i + 1] = channel(1, x, y);
+      pixels[i + 2] = channel(2, x, y);
+      pixels[i + 3] = 255;
+    }
+  }
+  return { width, height, pixels };
+}
+
+/** Packs the three noise layers into one texture: `R` deep, `G` mid, `B` upper. */
+export function packMistNoise(noise: MistNoiseFields): MistTexturePixels {
+  const layers = [noise.deep, noise.mid, noise.upper] as const;
+  return packOpaquePixels(noise.size, noise.size, (c, x, y) => layers[c][y * noise.size + x]! * 255);
+}
+
+/**
+ * Packs all signed distance fields onto the map-wide half-tile grid as `distance + 128` bytes
+ * (clamped to `-128..127` world units; the mist only depends on `-96..14`):
+ * `zones234` holds Zones 2, 3, 4 and `voidZone5` holds the unbiased `VOID` field and Zone 5.
+ */
+export function packMistDistanceFields(
+  voidRegion: VoidMistRegion,
+  zoneRegions: ReadonlyMap<LockableZoneId, ZoneMistRegion>,
+): { readonly zones234: MistTexturePixels; readonly voidZone5: MistTexturePixels } {
+  const { sdfWidth, sdfHeight } = voidRegion;
+  const zoneDistance = (zoneId: LockableZoneId, x: number, y: number): number => {
+    const region = zoneRegions.get(zoneId);
+    if (!region) {
+      return SDF_OUTSIDE_SENTINEL;
+    }
+    const gx = x - region.sdfOriginTileX * SDF_SUBDIV;
+    const gy = y - region.sdfOriginTileY * SDF_SUBDIV;
+    if (gx < 0 || gy < 0 || gx >= region.sdfWidth || gy >= region.sdfHeight) {
+      return SDF_OUTSIDE_SENTINEL;
+    }
+    return region.signedDistWorld[gy * region.sdfWidth + gx]!;
+  };
+
+  return {
+    zones234: packOpaquePixels(
+      sdfWidth,
+      sdfHeight,
+      (c, x, y) => zoneDistance(LOCKABLE_ZONE_IDS[c], x, y) + 128,
+    ),
+    voidZone5: packOpaquePixels(sdfWidth, sdfHeight, (c, x, y) => {
+      if (c === 0) return voidRegion.signedDistWorld[y * sdfWidth + x]! + 128;
+      return c === 1 ? zoneDistance(5, x, y) + 128 : 0;
+    }),
+  };
+}
+
 /**
  * Returns whether `zoneId` is currently unlocked. Zone 1 is always unlocked; Zones 2-5 unlock
  * progressively up to `baseUnlockedZone` or individually via `devUnlockedZones`.

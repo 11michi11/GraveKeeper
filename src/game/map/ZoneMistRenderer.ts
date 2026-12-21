@@ -8,27 +8,30 @@ import {
   type ZoneId,
 } from '../../data';
 import {
-  BAYER_4X4,
   buildMistNoiseFields,
   createZoneMistLevels,
   extractVoidMistRegion,
   extractZoneMistRegions,
   LOCKABLE_ZONE_IDS,
+  packMistDistanceFields,
+  packMistNoise,
   sampleVoidSignedDist,
   sampleZoneSignedDist,
   stepZoneMistLevels,
   ZONE_MIST_CONFIG,
   type LockableZoneId,
-  type MistNoiseFields,
+  type MistTexturePixels,
   type ProtrudingMonument,
   type ProtrudingWallCrest,
   type VoidMistRegion,
   type ZoneMistLevels,
   type ZoneMistRegion,
 } from '../core/zoneMist';
+import { createMistFragmentShader, MIST_VERTEX_SHADER, type MistPass } from './mistShader';
 
-const LOWER_TEX_KEY = 'mist_lower_view';
-const UPPER_TEX_KEY = 'mist_upper_view';
+const NOISE_TEX_KEY = 'mist_noise';
+const ZONES_234_TEX_KEY = 'mist_zones_234';
+const VOID_ZONE_5_TEX_KEY = 'mist_void_zone_5';
 const PROTRUDE_STRUCT_PREFIX = 'mist_protrude_struct_';
 const PROTRUDE_PROP_PREFIX = 'mist_protrude_prop_';
 const PROTRUDE_CHUNK_PREFIX = 'mist_protrude_zone_';
@@ -40,14 +43,17 @@ const DEPTH_SPECTRAL_MOTES = 20025;
 
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5
 const PROTRUDE_CHUNK_TILES = 16; // 16 * 128 = 2048px max WebGL-safe canvas chunk
-const COARSE_BLOCK_CELLS = 8;
 const ZONE_BOUNDS_PAD_WORLD = 84;
 const MIST_VISIBLE_EPSILON = 0.004;
-// 24 Hz mist refresh + small world-locked overscan margin eliminates 60 Hz CPU redraw spikes during smooth panning.
-const TARGET_STEP_SEC = 1 / 24;
-const BUFFER_PAN_MARGIN_CELLS = 12;
-const DISSOLVE_SOFTNESS = 0.35;
-const UPPER_VEIL_MAX_ALPHA = 0.66;
+// The mist is redrawn at 24 Hz, independent of the frame rate.
+const ANIMATION_STEPS_PER_SEC = 24;
+// Extra cells around the view, so the camera can move between two redraws.
+const VIEW_MARGIN_CELLS = 12;
+// The cell size grows with the view, so one mist texture never needs more cells than this.
+const MAX_VIEW_CELLS_X = 900;
+const MAX_VIEW_CELLS_Y = 520;
+const MIST_TEXTURE_WIDTH = MAX_VIEW_CELLS_X + VIEW_MARGIN_CELLS * 2 + 2;
+const MIST_TEXTURE_HEIGHT = MAX_VIEW_CELLS_Y + VIEW_MARGIN_CELLS * 2 + 2;
 const VOID_MOTE_COUNT = 48;
 
 const PROP_TEXTURE_BY_KIND: Readonly<Record<EnvPropKind, string>> = {
@@ -57,103 +63,19 @@ const PROP_TEXTURE_BY_KIND: Readonly<Record<EnvPropKind, string>> = {
 };
 
 // Opposing domain-warped drift velocities (noise units/sec before driftSpeed multiplier)
-const DEEP_SCALE = 0.2;
 const DEEP_VX = 5.5; // NE (+X, -Y)
 const DEEP_VY = -2.2;
 
-const MID_SCALE = 0.28;
 const MID_VX = -9.0; // SW (-X, +Y)
 const MID_VY = 3.4;
 
-const UPPER_SCALE = 0.24;
 const UPPER_VX = -6.0; // NW (-X, -Y)
 const UPPER_VY = -7.5;
 
-const IS_LITTLE_ENDIAN =
-  new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
-
-function packRgba(r: number, g: number, b: number, a: number): number {
-  if (IS_LITTLE_ENDIAN) {
-    return ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
-  }
-  return ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
-}
-
-function lerpRgb(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t),
-  ];
-}
-
-function buildLowerLut(): Uint32Array {
-  const { deep, mid, bright } = ZONE_MIST_CONFIG.palette;
-  const bands: ReadonlyArray<readonly [number, number, number]> = [
-    deep,
-    lerpRgb(deep, mid, 0.65),
-    lerpRgb(mid, bright, 0.35),
-    bright,
-  ];
-  const lut = new Uint32Array(4 * 8);
-  for (let band = 0; band < 4; band++) {
-    const rgb = bands[band]!;
-    for (let step = 1; step <= 6; step++) {
-      const alpha = step === 6 ? 255 : Math.round((step / 6) * 255);
-      lut[(band << 3) | step] = packRgba(rgb[0], rgb[1], rgb[2], alpha);
-    }
-  }
-  return lut;
-}
-
-function buildUpperLut(): Uint32Array {
-  const { bright, crest } = ZONE_MIST_CONFIG.palette;
-  const bands: ReadonlyArray<readonly [number, number, number]> = [
-    bright,
-    lerpRgb(bright, crest, 0.5),
-    crest,
-  ];
-  const lut = new Uint32Array(3 * 8);
-  for (let band = 0; band < 3; band++) {
-    const rgb = bands[band]!;
-    for (let step = 1; step <= 5; step++) {
-      const alpha = Math.round((step / 5) * UPPER_VEIL_MAX_ALPHA * 255);
-      lut[(band << 3) | step] = packRgba(rgb[0], rgb[1], rgb[2], alpha);
-    }
-  }
-  return lut;
-}
-
-const LOWER_LUT = buildLowerLut();
-const UPPER_LUT = buildUpperLut();
 const MOTE_COLOR_HEX =
   (ZONE_MIST_CONFIG.palette.mote[0] << 16) |
   (ZONE_MIST_CONFIG.palette.mote[1] << 8) |
   ZONE_MIST_CONFIG.palette.mote[2];
-
-function sampleNoiseBilinear(field: Float32Array, u: number, v: number): number {
-  const x0 = Math.floor(u);
-  const y0 = Math.floor(v);
-  const fx = u - x0;
-  const fy = v - y0;
-  const ix0 = x0 & 127;
-  const iy0 = y0 & 127;
-  const ix1 = (ix0 + 1) & 127;
-  const iy1 = (iy0 + 1) & 127;
-  const r0 = iy0 << 7;
-  const r1 = iy1 << 7;
-  const v00 = field[r0 | ix0]!;
-  const v10 = field[r0 | ix1]!;
-  const v01 = field[r1 | ix0]!;
-  const v11 = field[r1 | ix1]!;
-  const top = v00 + (v10 - v00) * fx;
-  const bot = v01 + (v11 - v01) * fx;
-  return top + (bot - top) * fy;
-}
 
 function deterministicFloat(seed: number): number {
   let h = (seed ^ 0x9e3779b9) >>> 0;
@@ -166,19 +88,6 @@ function deterministicFloat(seed: number): number {
 function positiveModulo(value: number, span: number): number {
   const r = value % span;
   return r < 0 ? r + span : r;
-}
-
-function evaluateShoreAlpha(sd: number, waveShift: number): number {
-  if (sd >= 14) {
-    return 1;
-  }
-  const waveEdge = (sd + waveShift + 54) * (1 / 40);
-  const clampedWave = waveEdge <= 0 ? 0 : waveEdge >= 1 ? 1 : waveEdge;
-  if (sd <= 4) {
-    return clampedWave;
-  }
-  const coreFloor = (sd - 4) * 0.1;
-  return clampedWave > coreFloor ? clampedWave : coreFloor;
 }
 
 interface SpectralMote {
@@ -216,9 +125,21 @@ interface ZoneRuntime {
   readonly motes: readonly SpectralMote[];
 }
 
-interface ActiveZoneSlice {
-  readonly runtime: ZoneRuntime;
-  readonly mistLevel: number;
+interface MistLayer {
+  /** Draws one pixel per mist cell into its own small texture. */
+  readonly shader: Phaser.GameObjects.Shader;
+  /** Shows that texture, smoothly enlarged to world size. */
+  readonly image: Phaser.GameObjects.Image;
+}
+
+/** What the mist textures currently hold, in mist cells. */
+interface DrawnMist {
+  readonly step: number;
+  readonly cellSize: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 interface ProtrudingBucket {
@@ -237,45 +158,26 @@ interface ProtrudingBucket {
  * - Permanent outer `VOID` perimeter (never dissolves, merges seamlessly with locked Zones,
  *   and displays soft base-faded protruding outer tree crowns and boulders above the fog sea).
  *
- * Updates at 24 Hz with world-locked overscan margins so camera panning stays silky and
- * zero-jitter without triggering synchronous 60 Hz full-frame CPU redraw spikes.
+ * The mist is computed on the GPU (see `mistShader.ts`): zone shapes and noise are uploaded once, and
+ * 24 times a second two small textures are redrawn from the view position, time, and Zone mist
+ * levels, then smoothly enlarged. Without WebGL a plain, still mist covers the same area instead.
  */
 export class ZoneMistRenderer {
   private readonly scene: Phaser.Scene;
-  private readonly noise: MistNoiseFields;
   private readonly voidRegion: VoidMistRegion;
   private readonly zones: readonly ZoneRuntime[];
   private readonly voidProtrudingImages: readonly Phaser.GameObjects.Image[];
   private readonly voidMotes: readonly VoidViewportMote[];
   private readonly ownedTextureKeys: string[] = [];
 
-  private readonly lowerImage: Phaser.GameObjects.Image;
-  private readonly upperImage: Phaser.GameObjects.Image;
+  private readonly mistLayers: readonly MistLayer[];
+  private readonly stillMist: ReadonlyMap<LockableZoneId | 'void', Phaser.GameObjects.Graphics>;
   private readonly moteGraphics: Phaser.GameObjects.Graphics;
-
-  private lowerTex: Phaser.Textures.CanvasTexture | null = null;
-  private upperTex: Phaser.Textures.CanvasTexture | null = null;
-  private lowerCtx: CanvasRenderingContext2D | null = null;
-  private upperCtx: CanvasRenderingContext2D | null = null;
-  private lowerImgData: ImageData | null = null;
-  private upperImgData: ImageData | null = null;
-  private lowerU32: Uint32Array | null = null;
-  private upperU32: Uint32Array | null = null;
-
-  private bufW = 0;
-  private bufH = 0;
-  private lastOriginX = Number.NaN;
-  private lastOriginY = Number.NaN;
-  private lastPixelWorldSize = 0;
 
   private mistLevels: ZoneMistLevels;
   private elapsedSec = 0;
-  private renderAccumSec = 0;
-  private needsRedraw = true;
+  private drawnMist: DrawnMist | null = null;
   private destroyed = false;
-
-  private readonly activeViewSlices: ActiveZoneSlice[] = [];
-  private readonly activeBlockSlices: ActiveZoneSlice[] = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -283,7 +185,6 @@ export class ZoneMistRenderer {
     unlockedZones: ReadonlySet<ZoneId>,
   ) {
     this.scene = scene;
-    this.noise = buildMistNoiseFields();
     this.mistLevels = createZoneMistLevels(unlockedZones);
 
     this.voidRegion = extractVoidMistRegion(map);
@@ -296,17 +197,9 @@ export class ZoneMistRenderer {
     this.voidProtrudingImages = this.createVoidProtrudingPropImages(this.voidRegion, propTexKeys);
     this.voidMotes = this.createVoidMotes();
 
-    this.ensureViewBuffers(4, 4);
-
-    this.lowerImage = scene.add.image(0, 0, LOWER_TEX_KEY);
-    this.lowerImage.setOrigin(0, 0);
-    this.lowerImage.setDepth(DEPTH_LOWER_MIST);
-    this.lowerImage.setVisible(false);
-
-    this.upperImage = scene.add.image(0, 0, UPPER_TEX_KEY);
-    this.upperImage.setOrigin(0, 0);
-    this.upperImage.setDepth(DEPTH_UPPER_VEIL);
-    this.upperImage.setVisible(false);
+    const hasWebGl = scene.renderer.type === Phaser.WEBGL;
+    this.mistLayers = hasWebGl ? this.createMistLayers(regions) : [];
+    this.stillMist = hasWebGl ? new Map() : this.createStillMist(map);
 
     this.moteGraphics = scene.add.graphics();
     this.moteGraphics.setDepth(DEPTH_SPECTRAL_MOTES);
@@ -320,10 +213,7 @@ export class ZoneMistRenderer {
     }
     this.mistLevels = createZoneMistLevels(unlockedZones);
     this.elapsedSec = 0;
-    this.renderAccumSec = 0;
-    this.lastOriginX = Number.NaN;
-    this.lastOriginY = Number.NaN;
-    this.needsRedraw = true;
+    this.drawnMist = null;
     this.syncProtrudingVisibility();
   }
 
@@ -339,17 +229,8 @@ export class ZoneMistRenderer {
     const safeDt = dtSec > 0 ? dtSec : 0;
     this.elapsedSec += safeDt;
 
-    const prevLevels = this.mistLevels;
-    const stepped = stepZoneMistLevels(prevLevels, unlockedZones, safeDt);
+    const stepped = stepZoneMistLevels(this.mistLevels, unlockedZones, safeDt);
     this.mistLevels = stepped.levels;
-
-    let isTransitioning = false;
-    for (const zoneId of LOCKABLE_ZONE_IDS) {
-      if (Math.abs(this.mistLevels[zoneId] - prevLevels[zoneId]) > 1e-6) {
-        isTransitioning = true;
-        break;
-      }
-    }
 
     this.syncProtrudingVisibility();
 
@@ -367,81 +248,19 @@ export class ZoneMistRenderer {
     // Never hide mist solely because Zones 2-5 are unlocked: permanent VOID mist may still be visible.
     const voidVisibleInView = this.isVoidMistInViewport(viewX, viewY, viewW, viewH);
     if (!stepped.anyVisible && !voidVisibleInView) {
-      this.lowerImage.setVisible(false);
-      this.upperImage.setVisible(false);
+      for (const { image } of this.mistLayers) {
+        image.setVisible(false);
+      }
       this.moteGraphics.clear();
-      this.renderAccumSec = 0;
-      this.needsRedraw = true;
       return;
     }
 
     const ps = Math.max(
       ZONE_MIST_CONFIG.pixelSize,
-      Math.ceil(Math.max(viewW / 900, viewH / 520)),
+      Math.ceil(Math.max(viewW / MAX_VIEW_CELLS_X, viewH / MAX_VIEW_CELLS_Y)),
     );
-    const padWorld = BUFFER_PAN_MARGIN_CELLS * ps;
-    const desiredOriginX = Math.floor((viewX - padWorld) / ps) * ps;
-    const desiredOriginY = Math.floor((viewY - padWorld) / ps) * ps;
-    const desiredBufW = Math.ceil((viewW + padWorld * 2) / ps) + 2;
-    const desiredBufH = Math.ceil((viewH + padWorld * 2) / ps) + 2;
-
-    const viewOutsideBuffer =
-      !Number.isFinite(this.lastOriginX) ||
-      !Number.isFinite(this.lastOriginY) ||
-      ps !== this.lastPixelWorldSize ||
-      viewX < this.lastOriginX ||
-      viewY < this.lastOriginY ||
-      viewX + viewW > this.lastOriginX + this.bufW * ps ||
-      viewY + viewH > this.lastOriginY + this.bufH * ps;
-
-    const sizeMismatch =
-      Math.abs(desiredBufW - this.bufW) > 16 || Math.abs(desiredBufH - this.bufH) > 16;
-
+    this.updateMistLayers(viewX, viewY, viewW, viewH, ps);
     this.drawSpectralMotes(viewX, viewY, viewW, viewH, ps, voidVisibleInView);
-
-    this.renderAccumSec += safeDt;
-    const shouldRedraw =
-      this.needsRedraw ||
-      viewOutsideBuffer ||
-      sizeMismatch ||
-      isTransitioning ||
-      this.renderAccumSec >= TARGET_STEP_SEC;
-
-    if (!shouldRedraw) {
-      // Keep the baked world-aligned mist sheet locked to its original world origin between ticks.
-      this.lowerImage.setPosition(this.lastOriginX, this.lastOriginY);
-      this.lowerImage.setScale(this.lastPixelWorldSize);
-      this.upperImage.setPosition(this.lastOriginX, this.lastOriginY);
-      this.upperImage.setScale(this.lastPixelWorldSize);
-      return;
-    }
-
-    if (desiredBufW !== this.bufW || desiredBufH !== this.bufH) {
-      this.ensureViewBuffers(desiredBufW, desiredBufH);
-    }
-
-    this.needsRedraw = false;
-    this.lastOriginX = desiredOriginX;
-    this.lastOriginY = desiredOriginY;
-    this.lastPixelWorldSize = ps;
-    this.renderAccumSec =
-      this.renderAccumSec >= TARGET_STEP_SEC
-        ? this.renderAccumSec % TARGET_STEP_SEC
-        : 0;
-
-    this.lowerImage.setPosition(desiredOriginX, desiredOriginY);
-    this.lowerImage.setScale(ps);
-    this.upperImage.setPosition(desiredOriginX, desiredOriginY);
-    this.upperImage.setScale(ps);
-
-    this.renderViewMistBuffers(
-      desiredOriginX,
-      desiredOriginY,
-      this.bufW,
-      this.bufH,
-      ps,
-      voidVisibleInView,
-    );
   }
 
   destroy(): void {
@@ -450,8 +269,13 @@ export class ZoneMistRenderer {
     }
     this.destroyed = true;
 
-    this.lowerImage.destroy();
-    this.upperImage.destroy();
+    for (const { shader, image } of this.mistLayers) {
+      image.destroy();
+      shader.destroy();
+    }
+    for (const layer of this.stillMist.values()) {
+      layer.destroy();
+    }
     this.moteGraphics.destroy();
 
     for (const zone of this.zones) {
@@ -469,22 +293,6 @@ export class ZoneMistRenderer {
       }
     }
     this.ownedTextureKeys.length = 0;
-
-    if (this.scene.textures.exists(LOWER_TEX_KEY)) {
-      this.scene.textures.remove(LOWER_TEX_KEY);
-    }
-    if (this.scene.textures.exists(UPPER_TEX_KEY)) {
-      this.scene.textures.remove(UPPER_TEX_KEY);
-    }
-
-    this.lowerTex = null;
-    this.upperTex = null;
-    this.lowerCtx = null;
-    this.upperCtx = null;
-    this.lowerImgData = null;
-    this.upperImgData = null;
-    this.lowerU32 = null;
-    this.upperU32 = null;
   }
 
   private isVoidMistInViewport(
@@ -512,50 +320,163 @@ export class ZoneMistRenderer {
     return false;
   }
 
-  private ensureViewBuffers(width: number, height: number): void {
-    if (
-      this.bufW === width &&
-      this.bufH === height &&
-      this.lowerTex !== null &&
-      this.upperTex !== null
-    ) {
+  private createMistLayers(
+    regions: ReadonlyMap<LockableZoneId, ZoneMistRegion>,
+  ): readonly MistLayer[] {
+    const { zones234, voidZone5 } = packMistDistanceFields(this.voidRegion, regions);
+    this.addDataTexture(NOISE_TEX_KEY, packMistNoise(buildMistNoiseFields()));
+    this.addDataTexture(ZONES_234_TEX_KEY, zones234);
+    this.addDataTexture(VOID_ZONE_5_TEX_KEY, voidZone5);
+
+    const passes: ReadonlyArray<readonly [MistPass, number]> = [
+      ['lower', DEPTH_LOWER_MIST],
+      ['upper', DEPTH_UPPER_VEIL],
+    ];
+    return passes.map(([pass, depth]) => {
+      const source = new Phaser.Display.BaseShader(
+        `mist_${pass}`,
+        createMistFragmentShader(pass),
+        MIST_VERTEX_SHADER,
+        {
+          uOriginCell: { type: '2f', value: { x: 0, y: 0 } },
+          uCellSize: { type: '1f', value: ZONE_MIST_CONFIG.pixelSize },
+          uGridSize: { type: '2f', value: { x: zones234.width, y: zones234.height } },
+          uZoneLevels: { type: '4f', value: { x: 0, y: 0, z: 0, w: 0 } },
+          uDeepOffset: { type: '2f', value: { x: 0, y: 0 } },
+          uMidOffset: { type: '2f', value: { x: 0, y: 0 } },
+          uUpperOffset: { type: '2f', value: { x: 0, y: 0 } },
+        },
+      );
+      // Kept off the display list: `drawMist` runs it only when the mist actually changes.
+      const shader = new Phaser.GameObjects.Shader(
+        this.scene,
+        source,
+        0,
+        0,
+        MIST_TEXTURE_WIDTH,
+        MIST_TEXTURE_HEIGHT,
+      );
+      const clamped = { wrapS: 'clamp_to_edge', wrapT: 'clamp_to_edge' };
+      shader.setSampler2D('iChannel0', NOISE_TEX_KEY, 0, { repeat: true });
+      shader.setSampler2D('iChannel1', ZONES_234_TEX_KEY, 1, { ...clamped });
+      shader.setSampler2D('iChannel2', VOID_ZONE_5_TEX_KEY, 2, { ...clamped });
+      const textureKey = `mist_view_${pass}`;
+      shader.setRenderToTexture(textureKey);
+      // Images read textures from the top row down, so the first mist row goes to the first texture row.
+      shader.projOrtho(0, MIST_TEXTURE_WIDTH, 0, MIST_TEXTURE_HEIGHT);
+
+      const image = this.scene.add.image(0, 0, textureKey);
+      image.setOrigin(0, 0);
+      image.setDepth(depth);
+      image.setVisible(false);
+      return { shader, image };
+    });
+  }
+
+  private addDataTexture(key: string, data: MistTexturePixels): void {
+    if (this.scene.textures.exists(key)) {
+      this.scene.textures.remove(key);
+    }
+    const texture = this.scene.textures.createCanvas(key, data.width, data.height)!;
+    const context = texture.getContext();
+    const image = context.createImageData(data.width, data.height);
+    image.data.set(data.pixels);
+    context.putImageData(image, 0, 0);
+    texture.refresh();
+    this.ownedTextureKeys.push(key);
+  }
+
+  private updateMistLayers(
+    viewX: number,
+    viewY: number,
+    viewW: number,
+    viewH: number,
+    cellSize: number,
+  ): void {
+    const step = Math.floor(this.elapsedSec * ANIMATION_STEPS_PER_SEC);
+    const drawn = this.drawnMist;
+    const isCurrent =
+      drawn !== null &&
+      drawn.step === step &&
+      drawn.cellSize === cellSize &&
+      viewX >= drawn.originX * cellSize &&
+      viewY >= drawn.originY * cellSize &&
+      viewX + viewW <= (drawn.originX + drawn.width) * cellSize &&
+      viewY + viewH <= (drawn.originY + drawn.height) * cellSize;
+
+    if (!isCurrent) {
+      this.drawMist({
+        step,
+        cellSize,
+        originX: Math.floor(viewX / cellSize) - VIEW_MARGIN_CELLS,
+        originY: Math.floor(viewY / cellSize) - VIEW_MARGIN_CELLS,
+        width: Math.ceil(viewW / cellSize) + VIEW_MARGIN_CELLS * 2 + 2,
+        height: Math.ceil(viewH / cellSize) + VIEW_MARGIN_CELLS * 2 + 2,
+      });
+    }
+    for (const { image } of this.mistLayers) {
+      image.setVisible(true);
+    }
+  }
+
+  private drawMist(mist: DrawnMist): void {
+    const renderer = this.scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    if (this.mistLayers.length === 0 || renderer.contextLost) {
       return;
     }
+    this.drawnMist = mist;
 
-    this.bufW = width;
-    this.bufH = height;
+    const drift = (mist.step / ANIMATION_STEPS_PER_SEC) * ZONE_MIST_CONFIG.driftSpeed;
+    // Noise repeats every `noiseSize` units: wrapping keeps offsets small, so long runs stay precise.
+    const offset = (vx: number, vy: number) => ({
+      x: positiveModulo(drift * vx, ZONE_MIST_CONFIG.noiseSize),
+      y: positiveModulo(drift * vy, ZONE_MIST_CONFIG.noiseSize),
+    });
+    const { 2: x, 3: y, 4: z, 5: w } = this.mistLevels;
+    const { gl } = renderer;
 
-    if (this.scene.textures.exists(LOWER_TEX_KEY)) {
-      this.scene.textures.remove(LOWER_TEX_KEY);
+    renderer.pipelines.clear();
+    renderer.setBlendMode(Phaser.BlendModes.NORMAL);
+    // The scissor still covers the screen, which can be smaller than the mist texture.
+    gl.disable(gl.SCISSOR_TEST);
+    for (const { shader, image } of this.mistLayers) {
+      shader.setSize(mist.width, mist.height);
+      shader.setUniform('uOriginCell.value', { x: mist.originX, y: mist.originY });
+      shader.setUniform('uCellSize.value', mist.cellSize);
+      shader.setUniform('uZoneLevels.value', { x, y, z, w });
+      shader.setUniform('uDeepOffset.value', offset(DEEP_VX, DEEP_VY));
+      shader.setUniform('uMidOffset.value', offset(MID_VX, MID_VY));
+      shader.setUniform('uUpperOffset.value', offset(UPPER_VX, UPPER_VY));
+      shader.load();
+      shader.flush();
+      image.setPosition(mist.originX * mist.cellSize, mist.originY * mist.cellSize);
+      image.setScale(mist.cellSize);
     }
-    if (this.scene.textures.exists(UPPER_TEX_KEY)) {
-      this.scene.textures.remove(UPPER_TEX_KEY);
-    }
+    gl.enable(gl.SCISSOR_TEST);
+    renderer.pipelines.rebind();
+  }
 
-    const lowerTex = this.scene.textures.createCanvas(LOWER_TEX_KEY, width, height);
-    const upperTex = this.scene.textures.createCanvas(UPPER_TEX_KEY, width, height);
-    if (!lowerTex || !upperTex) {
-      return;
+  /** Plain, still mist for browsers without WebGL: one flat layer per locked Zone and for `VOID`. */
+  private createStillMist(
+    map: GraveyardMapData,
+  ): ReadonlyMap<LockableZoneId | 'void', Phaser.GameObjects.Graphics> {
+    const [r, g, b] = ZONE_MIST_CONFIG.palette.mid;
+    const layers = new Map<LockableZoneId | 'void', Phaser.GameObjects.Graphics>();
+    for (const tile of map.tiles) {
+      const key = tile.type === 'VOID' ? 'void' : tile.type === 'GATE' ? undefined : tile.zoneId;
+      if (key === undefined || key === 1) {
+        continue;
+      }
+      let layer = layers.get(key);
+      if (!layer) {
+        layer = this.scene.add.graphics();
+        layer.setDepth(DEPTH_LOWER_MIST);
+        layer.fillStyle((r << 16) | (g << 8) | b, 1);
+        layers.set(key, layer);
+      }
+      layer.fillRect(tile.x * TILE_SIZE, tile.y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
-
-    lowerTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    upperTex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-
-    this.lowerTex = lowerTex;
-    this.upperTex = upperTex;
-    this.lowerCtx = lowerTex.getContext();
-    this.upperCtx = upperTex.getContext();
-    this.lowerImgData = this.lowerCtx.createImageData(width, height);
-    this.upperImgData = this.upperCtx.createImageData(width, height);
-    this.lowerU32 = new Uint32Array(this.lowerImgData.data.buffer);
-    this.upperU32 = new Uint32Array(this.upperImgData.data.buffer);
-
-    if (this.lowerImage) {
-      this.lowerImage.setTexture(LOWER_TEX_KEY);
-    }
-    if (this.upperImage) {
-      this.upperImage.setTexture(UPPER_TEX_KEY);
-    }
+    return layers;
   }
 
   private syncProtrudingVisibility(): void {
@@ -571,6 +492,10 @@ export class ZoneMistRenderer {
       }
     }
 
+    for (const [key, layer] of this.stillMist) {
+      layer.setAlpha(key === 'void' ? 1 : this.mistLevels[key]);
+    }
+
     // Permanent VOID protruding trees & boulders stay visible at full alpha.
     for (let i = 0; i < this.voidProtrudingImages.length; i++) {
       const img = this.voidProtrudingImages[i]!;
@@ -578,246 +503,6 @@ export class ZoneMistRenderer {
         img.setVisible(true);
       }
     }
-  }
-
-  private renderViewMistBuffers(
-    originX: number,
-    originY: number,
-    bufW: number,
-    bufH: number,
-    ps: number,
-    voidVisibleInView: boolean,
-  ): void {
-    if (
-      !this.lowerTex ||
-      !this.upperTex ||
-      !this.lowerCtx ||
-      !this.upperCtx ||
-      !this.lowerImgData ||
-      !this.upperImgData ||
-      !this.lowerU32 ||
-      !this.upperU32
-    ) {
-      return;
-    }
-
-    const viewMaxX = originX + bufW * ps;
-    const viewMaxY = originY + bufH * ps;
-
-    this.activeViewSlices.length = 0;
-    for (let i = 0; i < this.zones.length; i++) {
-      const runtime = this.zones[i]!;
-      const mistLevel = this.mistLevels[runtime.zoneId];
-      if (mistLevel <= MIST_VISIBLE_EPSILON) {
-        continue;
-      }
-      if (
-        runtime.padMaxWorldX < originX ||
-        runtime.padMinWorldX > viewMaxX ||
-        runtime.padMaxWorldY < originY ||
-        runtime.padMinWorldY > viewMaxY
-      ) {
-        continue;
-      }
-      this.activeViewSlices.push({ runtime, mistLevel });
-    }
-
-    if (this.activeViewSlices.length === 0 && !voidVisibleInView) {
-      this.lowerImage.setVisible(false);
-      this.upperImage.setVisible(false);
-      return;
-    }
-
-    this.lowerImage.setVisible(true);
-    this.upperImage.setVisible(true);
-
-    const lowerU32 = this.lowerU32;
-    const upperU32 = this.upperU32;
-    lowerU32.fill(0);
-    upperU32.fill(0);
-
-    const driftTime = this.elapsedSec * ZONE_MIST_CONFIG.driftSpeed;
-    const ditherStrength = ZONE_MIST_CONFIG.ditherStrength;
-    const deepField = this.noise.deep;
-    const midField = this.noise.mid;
-    const upperField = this.noise.upper;
-
-    const deepOffX = driftTime * DEEP_VX;
-    const deepOffY = driftTime * DEEP_VY;
-    const midOffX = driftTime * MID_VX;
-    const midOffY = driftTime * MID_VY;
-    const upperOffX = driftTime * UPPER_VX;
-    const upperOffY = driftTime * UPPER_VY;
-
-    const gridOriginX = Math.round(originX / ps);
-    const gridOriginY = Math.round(originY / ps);
-    const blockSlices = this.activeBlockSlices;
-    const voidRegion = this.voidRegion;
-    const blockHalfDiagWorld = COARSE_BLOCK_CELLS * ps * 0.72;
-    const voidRejectThreshold = -96 - blockHalfDiagWorld;
-
-    for (let by = 0; by < bufH; by += COARSE_BLOCK_CELLS) {
-      const byEnd = by + COARSE_BLOCK_CELLS < bufH ? by + COARSE_BLOCK_CELLS : bufH;
-      const blockMinY = originY + by * ps;
-      const blockMaxY = originY + byEnd * ps;
-      const blockCenterY = (blockMinY + blockMaxY) * 0.5;
-
-      for (let bx = 0; bx < bufW; bx += COARSE_BLOCK_CELLS) {
-        const bxEnd = bx + COARSE_BLOCK_CELLS < bufW ? bx + COARSE_BLOCK_CELLS : bufW;
-        const blockMinX = originX + bx * ps;
-        const blockMaxX = originX + bxEnd * ps;
-        const blockCenterX = (blockMinX + blockMaxX) * 0.5;
-
-        blockSlices.length = 0;
-        for (let i = 0; i < this.activeViewSlices.length; i++) {
-          const slice = this.activeViewSlices[i]!;
-          const rt = slice.runtime;
-          if (
-            rt.padMaxWorldX >= blockMinX &&
-            rt.padMinWorldX <= blockMaxX &&
-            rt.padMaxWorldY >= blockMinY &&
-            rt.padMinWorldY <= blockMaxY
-          ) {
-            blockSlices.push(slice);
-          }
-        }
-
-        const blockMayHaveVoid =
-          voidVisibleInView &&
-          sampleVoidSignedDist(voidRegion, blockCenterX, blockCenterY) > voidRejectThreshold;
-
-        if (blockSlices.length === 0 && !blockMayHaveVoid) {
-          continue;
-        }
-
-        const sliceCount = blockSlices.length;
-
-        for (let cy = by; cy < byEnd; cy++) {
-          const wy = originY + (cy + 0.5) * ps;
-          const gyRow = ((gridOriginY + cy) & 3) << 2;
-          const rowIdx = cy * bufW;
-
-          const deepV = wy * DEEP_SCALE - deepOffY;
-          const midV = wy * MID_SCALE - midOffY;
-          const upperV = wy * UPPER_SCALE - upperOffY;
-
-          for (let cx = bx; cx < bxEnd; cx++) {
-            const wx = originX + (cx + 0.5) * ps;
-
-            const voidSd = blockMayHaveVoid ? sampleVoidSignedDist(voidRegion, wx, wy) : -999;
-            let maxSd = voidSd;
-            for (let s = 0; s < sliceCount; s++) {
-              const sd = sampleZoneSignedDist(blockSlices[s]!.runtime.region, wx, wy);
-              if (sd > maxSd) {
-                maxSd = sd;
-              }
-            }
-            if (maxSd <= -96) {
-              continue;
-            }
-
-            const n1 = sampleNoiseBilinear(deepField, wx * DEEP_SCALE - deepOffX, deepV);
-            const n2 = sampleNoiseBilinear(midField, wx * MID_SCALE - midOffX, midV);
-            const waveShift = (n2 - 0.5) * 52 + (n1 - 0.5) * 28;
-            const wisp = n1 * 0.45 + n2 * 0.55;
-
-            // Combine permanent VOID mist (level 1.0) and all active locked Zones seamlessly.
-            let combinedAlpha = 0;
-            if (voidSd > -96) {
-              combinedAlpha = evaluateShoreAlpha(voidSd, waveShift);
-            }
-
-            if (combinedAlpha < 0.999) {
-              for (let s = 0; s < sliceCount; s++) {
-                const slice = blockSlices[s]!;
-                const sd = sampleZoneSignedDist(slice.runtime.region, wx, wy);
-                if (sd <= -96) {
-                  continue;
-                }
-
-                const shoreAlpha = evaluateShoreAlpha(sd, waveShift);
-                if (shoreAlpha <= 0) {
-                  continue;
-                }
-
-                let zoneAlpha: number;
-                const level = slice.mistLevel;
-                if (level >= 0.999) {
-                  zoneAlpha = shoreAlpha;
-                } else {
-                  const threshold = 1 - level * (1 + DISSOLVE_SOFTNESS);
-                  const rawDissolve = (wisp - threshold) * (1 / DISSOLVE_SOFTNESS);
-                  const dissolveMask =
-                    rawDissolve <= 0 ? 0 : rawDissolve >= 1 ? 1 : rawDissolve;
-                  zoneAlpha = shoreAlpha * dissolveMask;
-                }
-
-                combinedAlpha = 1 - (1 - combinedAlpha) * (1 - zoneAlpha);
-                if (combinedAlpha >= 0.999) {
-                  combinedAlpha = 1;
-                  break;
-                }
-              }
-            }
-
-            if (combinedAlpha <= 0.01) {
-              continue;
-            }
-
-            const gx = (gridOriginX + cx) & 3;
-            const bayer = (BAYER_4X4[gyRow | gx]! * (1 / 16) - 0.5) * ditherStrength;
-
-            // Pass 1: Lower Cold-Slate fog sea (4 cloud bands, 6 feathered boundary alpha steps)
-            let aStep: number;
-            if (combinedAlpha >= 0.999) {
-              aStep = 6;
-            } else {
-              aStep = Math.round(combinedAlpha * 6 + bayer);
-              if (aStep < 0) aStep = 0;
-              else if (aStep > 6) aStep = 6;
-            }
-
-            const pixelIdx = rowIdx + cx;
-            if (aStep > 0) {
-              let cloud = (n1 * 0.48 + n2 * 0.52 - 0.22) * (1 / 0.56);
-              if (cloud < 0) cloud = 0;
-              else if (cloud > 1) cloud = 1;
-              let band = Math.round(cloud * 3 + bayer);
-              if (band < 0) band = 0;
-              else if (band > 3) band = 3;
-              lowerU32[pixelIdx] = LOWER_LUT[(band << 3) | aStep]!;
-            }
-
-            // Pass 3: Upper translucent opposing vapor veil (NW + SW, bright -> crest, max alpha 0.66)
-            if (combinedAlpha > 0.08) {
-              const n3 = sampleNoiseBilinear(
-                upperField,
-                wx * UPPER_SCALE - upperOffX,
-                upperV,
-              );
-              let veilDensity = (n3 * 0.62 + n2 * 0.38 - 0.36) * (1 / 0.42);
-              if (veilDensity > 0) {
-                if (veilDensity > 1) veilDensity = 1;
-                const veilLevel = veilDensity * combinedAlpha;
-                let vStep = Math.round(veilLevel * 5 + bayer);
-                if (vStep > 0) {
-                  if (vStep > 5) vStep = 5;
-                  let vBand = Math.round(veilDensity * 2 + bayer);
-                  if (vBand < 0) vBand = 0;
-                  else if (vBand > 2) vBand = 2;
-                  upperU32[pixelIdx] = UPPER_LUT[(vBand << 3) | vStep]!;
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    this.lowerCtx.putImageData(this.lowerImgData, 0, 0);
-    this.lowerTex.refresh();
-    this.upperCtx.putImageData(this.upperImgData, 0, 0);
-    this.upperTex.refresh();
   }
 
   private drawSpectralMotes(

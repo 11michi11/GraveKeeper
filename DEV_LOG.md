@@ -19,10 +19,33 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | Run save/continue (`localStorage`), final polish *(PWA installability & fullscreen completed early in Entry 18)*. |
 
-**Latest Verified Build (Entry 24 — Shooting Fixes, confirmed by playtest):**
+**Latest Verified Build (Entry 25 — GPU Mist & Performance Recorder, awaiting playtest, not committed):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **18 test files, 164/164 tests passing**
+- `vitest run`: **19 test files, 168/168 tests passing**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 25 — 2026-12-21 · Mist on the GPU + Performance Recorder (DONE, desktop daytime confirmed, phone test pending)
+
+Reason: about 20 FPS on the user's 3440x1440 desktop. Measured cause: computing the mist on the processor (~98 ms per frame).
+
+- **GPU mist:** `ZoneMistRenderer.ts` now draws the mist with a WebGL shader (new `mistShader.ts`). Zone shapes and noise are uploaded once (`packMistNoise`, `packMistDistanceFields` in `zoneMist.ts`); both layers are redrawn 24 times a second into small textures and smoothly enlarged, as before. Without WebGL a plain, still mist is shown.
+- **Performance recorder (temporary, DEV QA panel, desktop and mobile):** `Record perf` / `Stop` / `Copy report`. Off by default. Reports frame rate, slowest frames, processor time for mist / lighting / combat / update / draw, screen, graphics card, area, and zombies left (`src/game/core/perfLog.ts`). It does not measure graphics-card time.
+- `TECHNICAL_SPEC.md` updated.
+
+**Verification**
+- `tsc --noEmit` 0 errors; `vitest run` 19 test files, 168/168 tests passing (4 new); `vite build` clean.
+- Same view before and after (5 places, incl. a half-finished unlock dissolve): 0.06-0.23% of pixels differ by more than 8/255.
+- Headless Chrome on an RTX 3080, same script: 3440x1440 Courtyard 9 -> 209 FPS, 1920x1080 13 -> 215 FPS; mist now ~0.1 ms of processor time per frame.
+- Checked: resizing, phone-sized view, Zone unlock, scene restart, no-WebGL mode, recorder buttons and copied report.
+- **Not tested on a real phone.**
+
+**User report, desktop, daytime (2026-12-21):** 3440x1277 in Brave, Courtyard + Zone 1, 13.4 s, 0 zombies: average 240 FPS, worst frame 4.6 ms, no frame below 60 FPS. Processor time per frame: mist 0.04 ms, lighting 0.71 ms, draw 0.79 ms. The ~20 FPS problem is fixed for daytime. Still to measure: night combat and a phone.
+
+**Found, not fixed (existing):** if the browser drops the graphics context (can happen on phones), the mist recovers but the pre-baked ground stays black until the scene restarts.
+
+**Next:** user playtest and performance reports from desktop and phone; then decide on lighting on the GPU and the ground recovery.
 
 ---
 

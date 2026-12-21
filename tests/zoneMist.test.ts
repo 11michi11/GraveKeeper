@@ -14,6 +14,8 @@ import {
   stepZoneMistLevels,
   VOID_MIST_EDGE_BIAS_WORLD,
   ZONE_MIST_CONFIG,
+  packMistDistanceFields,
+  packMistNoise,
 } from '../src/game/core/zoneMist';
 
 describe('Zone Mist Core Configuration & Constants', () => {
@@ -343,5 +345,46 @@ describe('Zone Unlock Helper & Mist Dissolve / Relock State Machine', () => {
     const settled = stepZoneMistLevels(cur, allUnlocked, 0.05);
     expect(settled.levels).toEqual({ 2: 0, 3: 0, 4: 0, 5: 0 });
     expect(settled.anyVisible).toBe(false);
+  });
+});
+
+describe('mist textures for the GPU', () => {
+  it('keeps every distance the mist depends on within half a world pixel', () => {
+    const map = createGraveyardMap();
+    const voidRegion = extractVoidMistRegion(map);
+    const regions = extractZoneMistRegions(map);
+    const { zones234, voidZone5 } = packMistDistanceFields(voidRegion, regions);
+    expect([zones234.width, zones234.height]).toEqual([voidRegion.sdfWidth, voidRegion.sdfHeight]);
+
+    const clampByte = (v: number) => Math.max(-128, Math.min(127, v));
+    const channels = [
+      [zones234, 0, 2],
+      [zones234, 1, 3],
+      [zones234, 2, 4],
+      [voidZone5, 1, 5],
+    ] as const;
+    let worst = 0;
+    for (let y = 0; y < zones234.height; y++) {
+      for (let x = 0; x < zones234.width; x++) {
+        const i = (y * zones234.width + x) * 4;
+        const voidSd = voidRegion.signedDistWorld[y * zones234.width + x]!;
+        worst = Math.max(worst, Math.abs(voidZone5.pixels[i]! - 128 - clampByte(voidSd)));
+        for (const [texture, channel, zoneId] of channels) {
+          const sd = sampleZoneSignedDist(regions.get(zoneId)!, (x * TILE_SIZE) / 2, (y * TILE_SIZE) / 2);
+          worst = Math.max(worst, Math.abs(texture.pixels[i + channel]! - 128 - clampByte(sd)));
+        }
+      }
+    }
+    expect(worst).toBeLessThanOrEqual(0.5);
+  });
+
+  it('packs the three noise layers into opaque color channels', () => {
+    const noise = buildMistNoiseFields();
+    const { pixels, width } = packMistNoise(noise);
+    const at = 57 * width + 23;
+    expect(Math.abs(pixels[at * 4]! / 255 - noise.deep[at]!)).toBeLessThan(0.003);
+    expect(Math.abs(pixels[at * 4 + 1]! / 255 - noise.mid[at]!)).toBeLessThan(0.003);
+    expect(Math.abs(pixels[at * 4 + 2]! / 255 - noise.upper[at]!)).toBeLessThan(0.003);
+    expect(pixels[at * 4 + 3]).toBe(255);
   });
 });

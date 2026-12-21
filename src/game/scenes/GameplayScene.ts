@@ -46,6 +46,7 @@ import {
   type DaySimulationState,
 } from '../core/graves';
 import { KEEPER_MUZZLE_HEIGHT_PX } from '../core/combat';
+import { PerfRecorder } from '../core/perfLog';
 import {
   collectStaticMapLightSources,
   createConsecratedGraveLightSource,
@@ -168,6 +169,7 @@ export class GameplayScene extends Phaser.Scene {
   private keeperHp: number = KEEPER_BASE_STATS.baseHp;
   private keeperMana: number = KEEPER_BASE_STATS.baseMaxMana;
   private zombiesRemaining = 0;
+  private readonly perf = new PerfRecorder(); // TEMPORARY QA
   private runStats: RunStats = {
     totalFunerals: 0,
     gravesConsecrated: 0,
@@ -225,6 +227,7 @@ export class GameplayScene extends Phaser.Scene {
     this.mapRenderer.updateUnlockedZones(initialUnlockedZones);
     this.mistRenderer = new ZoneMistRenderer(this, this.map, initialUnlockedZones);
     this.lightingRenderer = new DayNightLightingRenderer(this);
+    this.connectPerfRecorder();
     this.nightCombat = new NightCombatManager(this, this.map);
     this.refreshStaticLightSources();
     this.refreshDynamicLightSources();
@@ -301,6 +304,10 @@ export class GameplayScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    this.perf.measure('update', () => this.stepFrame(time, delta));
+  }
+
+  private stepFrame(time: number, delta: number): void {
     this.mapRenderer.updateLanternPulse(time);
     this.syncInputEnablement();
 
@@ -320,7 +327,9 @@ export class GameplayScene extends Phaser.Scene {
     }
 
     if (state.screen === 'playing' && !this.simPaused) {
-      this.mistRenderer.update(dt, this.cameras.main, effectiveUnlockedZones);
+      this.perf.measure('mist', () =>
+        this.mistRenderer.update(dt, this.cameras.main, effectiveUnlockedZones),
+      );
     }
 
     if (state.screen === 'playing') {
@@ -330,10 +339,12 @@ export class GameplayScene extends Phaser.Scene {
         this.devLightingOverride,
       );
       this.lightingState = stepLightingState(this.lightingState, targetMood, dt);
-      this.lightingRenderer.update(
-        this.cameras.main,
-        this.lightingState,
-        createKeeperLanternSource(this.playerX, this.playerY),
+      this.perf.measure('lighting', () =>
+        this.lightingRenderer.update(
+          this.cameras.main,
+          this.lightingState,
+          createKeeperLanternSource(this.playerX, this.playerY),
+        ),
       );
     }
 
@@ -384,20 +395,22 @@ export class GameplayScene extends Phaser.Scene {
 
     let aimAngleOverride: number | null = null;
     if (this.phase === 'night') {
-      const combatResult = this.nightCombat.update({
-        dtSec: dt,
-        playerX: this.playerX,
-        playerY: this.playerY,
-        input,
-        unlockedZone: this.dayState.unlockedZone,
-        unlockedZones: effectiveUnlockedZones,
-        ownedRareItems: this.ownedRareItems,
-        equippedFirearmId: 'revolver',
-        equippedRareFirearm: null,
-        firearmLevel: 1,
-        camera: this.cameras.main,
-        screenShakeEnabled: state.settings.screenShakeEnabled,
-      });
+      const combatResult = this.perf.measure('combat', () =>
+        this.nightCombat.update({
+          dtSec: dt,
+          playerX: this.playerX,
+          playerY: this.playerY,
+          input,
+          unlockedZone: this.dayState.unlockedZone,
+          unlockedZones: effectiveUnlockedZones,
+          ownedRareItems: this.ownedRareItems,
+          equippedFirearmId: 'revolver',
+          equippedRareFirearm: null,
+          firearmLevel: 1,
+          camera: this.cameras.main,
+          screenShakeEnabled: state.settings.screenShakeEnabled,
+        }),
+      );
 
       if (combatResult.isFiring && combatResult.aimAngleRad !== null) {
         aimAngleOverride = combatResult.aimAngleRad;
@@ -1184,6 +1197,54 @@ export class GameplayScene extends Phaser.Scene {
     this.syncHudFromState();
   }
 
+  // TEMPORARY QA: performance recorder
+  private connectPerfRecorder(): void {
+    let drawStart: (() => void) | null = null;
+    const onFrameStart = (): void =>
+      this.perf.nextFrame({
+        phase: this.phase,
+        area: this.bridge.getState().hud.currentAreaName,
+        zombies: this.zombiesRemaining,
+      });
+    const onDrawStart = (): void => {
+      drawStart = this.perf.begin('draw');
+    };
+    const onDrawEnd = (): void => drawStart?.();
+
+    this.game.events.on(Phaser.Core.Events.PRE_STEP, onFrameStart);
+    this.game.events.on(Phaser.Core.Events.PRE_RENDER, onDrawStart);
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, onDrawEnd);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.PRE_STEP, onFrameStart);
+      this.game.events.off(Phaser.Core.Events.PRE_RENDER, onDrawStart);
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, onDrawEnd);
+    });
+  }
+
+  private togglePerfRecording(): void {
+    if (!this.perf.isRecording) {
+      this.perf.start();
+      this.bridge.updateHud({ devPerfRecording: true, devPerfReport: null });
+      return;
+    }
+    const { renderer } = this;
+    let gpu = 'none (no WebGL)';
+    if (renderer.type === Phaser.WEBGL) {
+      const { gl } = renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    }
+    const unlocked = this.getEffectiveUnlockedZones();
+    const locked = ([2, 3, 4, 5] as const).filter((zoneId) => !unlocked.has(zoneId));
+    const report = this.perf.stop([
+      `Screen: ${this.scale.width}x${this.scale.height}, pixel ratio ${window.devicePixelRatio}, zoom ${this.cameras.main.zoom}`,
+      `Graphics: ${gpu}`,
+      `Browser: ${navigator.userAgent}`,
+      `Locked zones: ${locked.join(', ') || 'none'}`,
+    ]);
+    this.bridge.updateHud({ devPerfRecording: false, devPerfReport: report });
+  }
+
   private triggerGameOver(): void {
     this.nightCombat.reset();
     this.keeperSprite.setAlpha(1.0);
@@ -1420,6 +1481,12 @@ export class GameplayScene extends Phaser.Scene {
         this.mapRenderer.updateUnlockedZones(this.getEffectiveUnlockedZones());
         this.refreshStaticLightSources();
         this.syncHudFromState();
+        break;
+      }
+
+      // TEMPORARY QA: record frame times and build a report to copy
+      case 'DEV_TOGGLE_PERF_RECORDING': {
+        this.togglePerfRecording();
         break;
       }
 

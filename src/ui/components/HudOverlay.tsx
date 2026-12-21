@@ -73,6 +73,53 @@ function FullscreenIcon({ active }: { active: boolean }) {
   );
 }
 
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers and plain-HTTP pages have no clipboard access: copy through a hidden field.
+    const field = document.createElement('textarea');
+    field.value = text;
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    return copied;
+  }
+}
+
+// TEMPORARY QA: performance recorder — remove after performance work
+function DevPerfControls({ hud, bridge }: HudOverlayProps) {
+  const [copyLabel, setCopyLabel] = useState('Copy report');
+  useEffect(() => setCopyLabel('Copy report'), [hud.devPerfReport]);
+  return (
+    <>
+      <div class="dev-qa-divider" />
+      <button
+        type="button"
+        class={`btn dev-zone-btn${hud.devPerfRecording ? ' is-unlocked' : ''}`}
+        aria-pressed={hud.devPerfRecording}
+        onClick={() => bridge.dispatchIntent({ type: 'DEV_TOGGLE_PERF_RECORDING' })}
+      >
+        {hud.devPerfRecording ? 'Stop' : 'Record perf'}
+      </button>
+      {hud.devPerfReport !== null && (
+        <button
+          type="button"
+          class="btn dev-zone-btn"
+          onClick={async () => {
+            const copied = await copyText(hud.devPerfReport ?? '');
+            setCopyLabel(copied ? 'Copied' : 'Copy failed');
+          }}
+        >
+          {copyLabel}
+        </button>
+      )}
+    </>
+  );
+}
+
 export function HudOverlay({ hud, bridge }: HudOverlayProps) {
   const [fullscreenSupported] = useState(() => isFullscreenSupported());
   const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
@@ -249,6 +296,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
               );
             })}
           </div>
+          <DevPerfControls hud={hud} bridge={bridge} />
         </aside>
       )}
 
@@ -309,6 +357,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
               );
             })}
           </div>
+          <DevPerfControls hud={hud} bridge={bridge} />
         </aside>
       )}
 

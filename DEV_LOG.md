@@ -6,7 +6,7 @@ Chronological log of implementation progress, architectural & art-direction deci
 
 ---
 
-## Current Snapshot (2026-12-20)
+## Current Snapshot (2026-12-21)
 
 | Milestone | Status | Notes |
 | :--- | :--- | :--- |
@@ -19,10 +19,70 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | Run save/continue (`localStorage`), final polish *(PWA installability & fullscreen completed early in Entry 18)*. |
 
-**Latest Verified Build (Entry 20 — M4 Combat Polish: Hitboxes, Speeds & Plot Slow, Chapel Back-Walkability, FPS Counter & Perf):**
-- `npm run typecheck` (`tsc --noEmit`): **0 errors**
-- `npm test` (`vitest run`): **18 test files, 152/152 tests passing**
-- `npm run build` (`vite build` + PWA): **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+**Latest Verified Build (Entry 23 — 1x2 and 2x2 Graves Adopted, not committed):**
+- `tsc --noEmit`: **0 errors**
+- `vitest run`: **18 test files, 161/161 tests passing**
+- `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 23 — 2026-12-21 · 1x2 Standard and 2x2 Large Graves Adopted (DONE, not committed)
+
+- User accepted the experiment: `1x2` is the standard grave and `2x2` large graves stay (74 / 26 of 100 graves). Layout unchanged from the tested build.
+- `src/data/zonePlans.ts` now holds this layout as the only one. Removed `zonePlansLargeGraves.ts`, the old `1x1` plans, and the `?graves=small` switch.
+- All Zones fit the normal density ranges, so the temporary 5-point allowance is gone from the tests.
+- Specs updated with grave sizes: `DATA_AND_BALANCE_SPEC.md`, `GAME_DESIGN_SPEC.md`, `TECHNICAL_SPEC.md`, `ART_DIRECTION_SPEC.md`, `IMPLEMENTATION_PLAN.md`.
+- **Still placeholder:** grave art is the enlarged `1x1` art. Bespoke `1x2` and `2x2` art needs Nano Banana samples and approval.
+- **Verification:** `tsc --noEmit` 0 errors; `vitest run` 18 test files, 161/161 tests passing; `vite build` clean.
+- **Next:** commit and push to `main` when the user asks; grave art samples; Milestone 5.
+
+---
+
+## Entry 22 — 2026-12-21 · Walls Flush With Avenues (LOCKED IN) + Bigger-Graves Experiment (ACCEPTED, see Entry 23)
+
+### Walls Flush With Avenues — approved by the user
+- `src/data/zonePlans.ts`: section walls in Zone 1 (both sides of the central avenue) and Zone 3 (north avenue) moved up to the cobblestone, so no strip of grass is left between. A few Zone 1 and Zone 3 graves/monuments shifted to avoid open 4x4 fields; Zone 3 gained one brazier.
+- New rule in `DATA_AND_BALANCE_SPEC.md` and `GAME_DESIGN_SPEC.md`, enforced by a new test in `tests/mapLayout.test.ts`.
+
+### Experiment: 1x2 "Long" and 2x2 "Large" Graves — not in the specs until the user decides
+- `src/data/zonePlansLargeGraves.ts`: all 5 Zones redrawn with bigger graves (still 100 graves, same counts per Zone). Several inner walls were removed to make room. Obstacle density may be up to 5 points above the normal range.
+- **This build uses the bigger graves by default; `?graves=small` in the address shows the approved 1x1 layout** (switch in `GameplayScene.ts`).
+- Graves now have a width and height (`PlotPlacement`): collision, highlight, interaction range, candle light, night glow and zombie rising position use the whole grave. Grave size does not affect cost, tier, or zombies.
+- **Placeholder art:** the approved 1x1 grave images are enlarged and stretched in the renderer (`resolveGraveScale`); image files are unchanged. Real 1x2 / 2x2 art needs Nano Banana samples and approval if the sizes are kept.
+
+### Verification
+- `tsc --noEmit`: **0 errors**; `vitest run`: **18 test files, 189/189 tests passing** (layout rules run against both layouts); `vite build`: **clean**.
+- The `zoneMist` speed test (< 150 ms) failed once while a build and two browsers ran in parallel, and passed when the suite was rerun alone.
+- Headless Chrome (dev server): bigger graves in all 5 Zones and the wall fix in Zones 1 and 3 checked by screenshot; 2 funerals plus a night ran, and zombies reached the Keeper.
+
+### Next Steps
+- User decides: keep 1x2, 2x2, both, or neither. If kept: update specs, remove the switch and the unused layout, order art samples. If dropped: delete `zonePlansLargeGraves.ts` and the switch.
+
+---
+
+## Entry 21 — 2026-12-21 · Hand-Drawn Walled Burial-Section Layout for All 5 Zones (DONE, awaiting playtest, not committed)
+
+User approved the final ASCII prototype after raising three problems: walls that looked passable but were not, blocked diagonal gaps beside monuments, and graves scattered without order.
+
+### What Changed
+- **Layout:** New `src/data/zonePlans.ts` holds each Zone as a text plan (one character per square). `src/data/mapLayout.ts` now reads these plans; the seeded maze generator is removed. All 100 plots and all 10 gates are kept.
+- **Zone 3** is 5 rows shorter (hall now `y = 63..81`).
+- **Changes from the approved prototype:** the new test for one-way traps found two bays with a single 1-tile way in. Added a second opening to each: Zone 5 far-west bay `(20..21, 10)` and Zone 4 southwest bay `(8..9, 56)`.
+- **Wall joins:** `src/game/core/wallAutoTile.ts` now joins touching walls of any variant, which removes the false gaps on the outer Zone borders. Existing art only; no new graphics.
+- **Rules changed:** density ranges per Zone (18–24% up to 24–30%), graves at least 2 tiles from the Zone edge (was 3), dead ends no longer required, Zone 1 needs at least 3 monuments (was 8).
+- **Rules added:** no blocked diagonals, no contact between different wall variants inside a Zone, graves lined up with other graves or monuments, no one-way traps, avenues at least 2 tiles wide.
+- **Specs updated:** `DATA_AND_BALANCE_SPEC.md` (full rules), `GAME_DESIGN_SPEC.md`, `TECHNICAL_SPEC.md`, `ART_DIRECTION_SPEC.md`, `IMPLEMENTATION_PLAN.md`.
+- **Tests:** layout and wall tests updated to the new rules, with new tests for each added rule.
+
+### Verification
+- `tsc --noEmit`: **0 errors**
+- `vitest run`: **18 test files, 158/158 tests passing**
+- `vite build`: **clean** (`dist/sw.js`, `dist/manifest.webmanifest`)
+- Headless Chrome: all 5 Zones and the outer wall joins checked by screenshot; 3 funerals plus a night ran, and zombies reached the Keeper in the Courtyard; the production build starts a new run.
+
+### Next Steps
+- User playtests the new layout (navigation, night fights, Zone 3 size).
+- Commit and push to `main` when the user asks, then continue with **Milestone 5**.
 
 ---
 

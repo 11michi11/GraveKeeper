@@ -5,3 +5,4 @@ export * from './skills';
 export * from './enemies';
 export * from './defenses';
 export * from './mapLayout';
+export * from './zonePlans';

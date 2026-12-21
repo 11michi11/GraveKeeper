@@ -300,10 +300,12 @@ export function findSpawnStandTile(
   plotTileY: number,
   unlockedZone: ZoneId,
   unlockedZones?: ReadonlySet<ZoneId>,
+  plotWidth = 1,
+  plotHeight = 1,
 ): TileCoord {
   for (const [dx, dy] of SPAWN_STAND_DIRS) {
-    const nx = plotTileX + dx;
-    const ny = plotTileY + dy;
+    const nx = plotTileX + (dx > 0 ? plotWidth : dx);
+    const ny = plotTileY + (dy > 0 ? plotHeight : dy);
     if (isWalkableForFlow(getTileAt(map, nx, ny), unlockedZone, unlockedZones)) {
       return { x: nx, y: ny };
     }

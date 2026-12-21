@@ -64,22 +64,15 @@ export const WALL_BLOB_MASK_TO_INDEX: ReadonlyMap<number, number> = new Map(
 );
 
 /**
- * Returns true if the given tile participates in structural wall auto-tiling connectivity.
- * Structural walls (`type === 'WALL'` without a `smallStructure`) connect only to adjacent
- * structural walls sharing the exact same `wallVariant` (when `selfVariant` is provided),
- * or to `GATE` tiles. Free-standing 1x1 `smallStructure` monuments never merge into walls.
+ * Returns true if the given tile takes part in structural wall auto-tiling. Structural walls
+ * (`type === 'WALL'` without a `smallStructure`) connect to every adjacent structural wall and to
+ * `GATE` tiles. Different `wallVariant`s only ever touch on the outer Zone borders, where they must
+ * read as one closed wall: an open wall end there would look like a passage the player cannot use.
+ * Free-standing 1x1 `smallStructure` monuments never merge into walls.
  */
-export function isWallConnectableTile(
-  tile: MapTile | null,
-  selfVariant?: WallVariant,
-): boolean {
+export function isWallConnectableTile(tile: MapTile | null): boolean {
   if (!tile) return false;
-  if (tile.type === 'GATE') return true;
-  if (tile.type !== 'WALL' || tile.smallStructure !== undefined) return false;
-  if (selfVariant !== undefined) {
-    return (tile.wallVariant ?? 'stone_wall') === selfVariant;
-  }
-  return true;
+  return tile.type === 'GATE' || (tile.type === 'WALL' && tile.smallStructure === undefined);
 }
 
 /**
@@ -112,9 +105,9 @@ function isArchwayAbutment(
 
 /**
  * Computes the canonical 8-bit neighbor blob mask for a tile at `(x, y)`.
- * Neighbor walls only connect when they share the center tile's exact `wallVariant`
- * (or are `GATE` tiles, or abut the Zone 1 North Archway pillars). Diagonal bits are
- * masked out unless both flanking cardinal neighbors are also connectable.
+ * Walls connect to neighboring structural walls, to `GATE` tiles, and into the Zone 1 North
+ * Archway pillars. Diagonal bits are masked out unless both flanking cardinal neighbors are
+ * also connectable.
  */
 export function computeWallBlobMask(
   map: GraveyardMapData,
@@ -124,13 +117,13 @@ export function computeWallBlobMask(
   const center = getTileAt(map, x, y);
   const selfVariant: WallVariant = center?.wallVariant ?? 'stone_wall';
 
-  const n = isWallConnectableTile(getTileAt(map, x, y - 1), selfVariant);
+  const n = isWallConnectableTile(getTileAt(map, x, y - 1));
   const e =
-    isWallConnectableTile(getTileAt(map, x + 1, y), selfVariant) ||
+    isWallConnectableTile(getTileAt(map, x + 1, y)) ||
     isArchwayAbutment(map, x, y, x + 1, y, selfVariant);
-  const s = isWallConnectableTile(getTileAt(map, x, y + 1), selfVariant);
+  const s = isWallConnectableTile(getTileAt(map, x, y + 1));
   const w =
-    isWallConnectableTile(getTileAt(map, x - 1, y), selfVariant) ||
+    isWallConnectableTile(getTileAt(map, x - 1, y)) ||
     isArchwayAbutment(map, x, y, x - 1, y, selfVariant);
 
   let mask = 0;
@@ -139,16 +132,16 @@ export function computeWallBlobMask(
   if (s) mask |= WALL_BIT_S;
   if (w) mask |= WALL_BIT_W;
 
-  if (n && e && isWallConnectableTile(getTileAt(map, x + 1, y - 1), selfVariant)) {
+  if (n && e && isWallConnectableTile(getTileAt(map, x + 1, y - 1))) {
     mask |= WALL_BIT_NE;
   }
-  if (s && e && isWallConnectableTile(getTileAt(map, x + 1, y + 1), selfVariant)) {
+  if (s && e && isWallConnectableTile(getTileAt(map, x + 1, y + 1))) {
     mask |= WALL_BIT_SE;
   }
-  if (s && w && isWallConnectableTile(getTileAt(map, x - 1, y + 1), selfVariant)) {
+  if (s && w && isWallConnectableTile(getTileAt(map, x - 1, y + 1))) {
     mask |= WALL_BIT_SW;
   }
-  if (n && w && isWallConnectableTile(getTileAt(map, x - 1, y - 1), selfVariant)) {
+  if (n && w && isWallConnectableTile(getTileAt(map, x - 1, y - 1))) {
     mask |= WALL_BIT_NW;
   }
 

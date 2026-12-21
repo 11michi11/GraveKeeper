@@ -89,21 +89,13 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     }
   });
 
-  it('classifies connectable wall tiles properly including same-variant matching', () => {
+  it('classifies connectable wall tiles properly', () => {
     expect(isWallConnectableTile(null)).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'ALLEY' })).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'PLOT' })).toBe(false);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL', wallVariant: 'hedge' })).toBe(true);
-    expect(
-      isWallConnectableTile({ x: 0, y: 0, type: 'WALL', wallVariant: 'hedge' }, 'hedge'),
-    ).toBe(true);
-    expect(
-      isWallConnectableTile({ x: 0, y: 0, type: 'WALL', wallVariant: 'hedge' }, 'stone_wall'),
-    ).toBe(false);
-    expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL' }, 'stone_wall')).toBe(true);
-    expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL' }, 'hedge')).toBe(false);
+    expect(isWallConnectableTile({ x: 0, y: 0, type: 'WALL' })).toBe(true);
     expect(isWallConnectableTile({ x: 0, y: 0, type: 'GATE', zoneId: 2 })).toBe(true);
-    expect(isWallConnectableTile({ x: 0, y: 0, type: 'GATE', zoneId: 2 }, 'hedge')).toBe(true);
     expect(
       isWallConnectableTile({
         x: 0,
@@ -112,18 +104,6 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
         wallVariant: 'stone_wall',
         smallStructure: 'statue',
       }),
-    ).toBe(false);
-    expect(
-      isWallConnectableTile(
-        {
-          x: 0,
-          y: 0,
-          type: 'WALL',
-          wallVariant: 'stone_wall',
-          smallStructure: 'statue',
-        },
-        'stone_wall',
-      ),
     ).toBe(false);
   });
 
@@ -253,64 +233,36 @@ describe('47-tile 8-neighbor Blob Wall Auto-Tiling', () => {
     expect(computeWallBlobIndex(map, 1, 1)).toBe(0);
   });
 
-  it('connects only same-variant structural walls and GATE tiles, never splicing mismatched variants', () => {
-    // Mismatched neighbors ('hedge' surrounded by 'stone_wall' and 'crypt_wall') -> mask 0
-    const mismatched = makeGridMap([
-      '.#.',
-      '#H#',
-      '.C.',
-    ]);
-    expect(computeWallBlobMask(mismatched, 1, 1)).toBe(0);
-    expect(computeWallBlobIndex(mismatched, 1, 1)).toBe(0);
-    // Adjacent stone_wall on west also does not connect east to hedge
-    expect(computeWallBlobMask(mismatched, 0, 1)).toBe(0);
-
-    // Same-variant walls ('hedge' next to 'hedge') and 'hedge' next to GATE connect seamlessly
-    const sameAndGate = makeGridMap([
-      '....',
-      'HHG#',
-      '....',
-    ]);
-    expect(computeWallBlobMask(sameAndGate, 0, 1)).toBe(WALL_BIT_E);
-    expect(computeWallBlobMask(sameAndGate, 1, 1)).toBe(WALL_BIT_W | WALL_BIT_E);
-    expect(computeWallBlobMask(sameAndGate, 3, 1)).toBe(WALL_BIT_W);
-
-    // Diagonal neighbor with a different variant is excluded from solid 2x2 fill
-    const mixedCorner = makeGridMap([
-      '....',
-      '.HH.',
-      '.H#.',
-      '....',
-    ]);
-    expect(computeWallBlobMask(mixedCorner, 1, 1)).toBe(WALL_BIT_E | WALL_BIT_S);
-    expect(computeWallBlobMask(mixedCorner, 2, 2)).toBe(0);
+  it('joins structural walls of different variants so no false gap shows between them', () => {
+    const mixed = makeGridMap(['.H.', '###', '.C.']);
+    expect(computeWallBlobMask(mixed, 1, 0)).toBe(WALL_BIT_S);
+    expect(computeWallBlobMask(mixed, 1, 1)).toBe(
+      WALL_BIT_N | WALL_BIT_E | WALL_BIT_S | WALL_BIT_W,
+    );
+    expect(computeWallBlobMask(mixed, 1, 2)).toBe(WALL_BIT_N);
   });
 
-  it('never splices differently-styled structural walls (e.g. Zone 1 hedges vs the Courtyard stone_wall perimeter) in createGraveyardMap()', () => {
+  it('joins every pair of touching walls in createGraveyardMap(), including the outer Zone borders', () => {
     const map = createGraveyardMap();
-    let checkedBoundaryPairs = 0;
-
-    const isStructural = (t: { type: string; smallStructure?: unknown } | null | undefined) =>
-      t?.type === 'WALL' && !t.smallStructure;
-
-    // Adjacent areas share one boundary wall, so differing-variant structural neighbors only remain
-    // at single-tile corner joins; the blob mask must still never connect across them.
+    const isStructural = (t: MapTile | undefined) => t?.type === 'WALL' && !t.smallStructure;
+    let mixedPairs = 0;
     for (const tile of map.tiles) {
+      if (!isStructural(tile)) continue;
+      const mask = computeWallBlobMask(map, tile.x, tile.y);
       const east = map.tiles[tile.y * map.width + tile.x + 1];
       const south = map.tiles[(tile.y + 1) * map.width + tile.x];
-      if (tile.x + 1 < map.width && isStructural(tile) && isStructural(east) && tile.wallVariant !== east!.wallVariant) {
-        checkedBoundaryPairs += 1;
-        expect(computeWallBlobMask(map, tile.x, tile.y) & WALL_BIT_E).toBe(0);
-        expect(computeWallBlobMask(map, tile.x + 1, tile.y) & WALL_BIT_W).toBe(0);
+      if (tile.x + 1 < map.width && isStructural(east)) {
+        if (east!.wallVariant !== tile.wallVariant) mixedPairs += 1;
+        expect(mask & WALL_BIT_E).toBe(WALL_BIT_E);
+        expect(computeWallBlobMask(map, tile.x + 1, tile.y) & WALL_BIT_W).toBe(WALL_BIT_W);
       }
-      if (tile.y + 1 < map.height && isStructural(tile) && isStructural(south) && tile.wallVariant !== south!.wallVariant) {
-        checkedBoundaryPairs += 1;
-        expect(computeWallBlobMask(map, tile.x, tile.y) & WALL_BIT_S).toBe(0);
-        expect(computeWallBlobMask(map, tile.x, tile.y + 1) & WALL_BIT_N).toBe(0);
+      if (isStructural(south)) {
+        if (south!.wallVariant !== tile.wallVariant) mixedPairs += 1;
+        expect(mask & WALL_BIT_S).toBe(WALL_BIT_S);
+        expect(computeWallBlobMask(map, tile.x, tile.y + 1) & WALL_BIT_N).toBe(WALL_BIT_N);
       }
     }
-
-    expect(checkedBoundaryPairs).toBeGreaterThan(0);
+    expect(mixedPairs).toBeGreaterThan(0);
   });
 
   it('produces valid 0..46 indices for every structural wall in createGraveyardMap(), including vertical runs and never a solid 2x2 cluster', () => {

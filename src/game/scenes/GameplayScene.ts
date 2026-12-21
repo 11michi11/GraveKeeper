@@ -529,8 +529,13 @@ export class GameplayScene extends Phaser.Scene {
 
     for (const grave of this.dayState.graves.values()) {
       if (grave.consecrated) {
+        const plot = this.plotsById.get(grave.plotId);
         sources.push(
-          createConsecratedGraveLightSource(grave.plotId, grave.tileX, grave.tileY),
+          createConsecratedGraveLightSource(
+            grave.plotId,
+            grave.tileX + ((plot?.width ?? 1) - 1) / 2,
+            grave.tileY + ((plot?.height ?? 1) - 1) / 2,
+          ),
         );
       }
     }
@@ -744,31 +749,32 @@ export class GameplayScene extends Phaser.Scene {
       }
     }
 
-    if (tile.type === 'PLOT' && tile.zoneId !== undefined) {
-      const inRange = isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1);
+    if (tile.type === 'PLOT' && tile.zoneId !== undefined && tile.plotId !== undefined) {
+      const { x: px, y: py, width: pw, height: ph } = this.plotsById.get(tile.plotId)!;
+      const inRange = isWithinInteractionRange(this.playerX, this.playerY, px, py, pw, ph);
       if (!inRange) {
-        this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_OUT_OF_RANGE);
+        this.mapRenderer.setHighlightRect(px, py, pw, ph, HIGHLIGHT_OUT_OF_RANGE);
         return;
       }
 
       if (!unlockedZones.has(tile.zoneId)) {
-        this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_LOCKED_GATE);
+        this.mapRenderer.setHighlightRect(px, py, pw, ph, HIGHLIGHT_LOCKED_GATE);
         return;
       }
 
       const grave = tile.plotId ? this.dayState.graves.get(tile.plotId) : undefined;
       if (grave) {
         this.mapRenderer.setHighlightRect(
-          tx,
-          ty,
-          1,
-          1,
+          px,
+          py,
+          pw,
+          ph,
           grave.consecrated ? HIGHLIGHT_CONSECRATED : HIGHLIGHT_OCCUPIED,
         );
         return;
       }
 
-      this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_GOLD);
+      this.mapRenderer.setHighlightRect(px, py, pw, ph, HIGHLIGHT_GOLD);
       return;
     }
 
@@ -901,7 +907,8 @@ export class GameplayScene extends Phaser.Scene {
     }
 
     if (tile.type === 'PLOT' && tile.zoneId !== undefined && tile.plotId !== undefined) {
-      if (!isWithinInteractionRange(this.playerX, this.playerY, tx, ty, 1, 1)) {
+      const { x: px, y: py, width: pw, height: ph } = this.plotsById.get(tile.plotId)!;
+      if (!isWithinInteractionRange(this.playerX, this.playerY, px, py, pw, ph)) {
         this.bridge.pushToast('Move closer to interact.', 'info');
         return;
       }
@@ -913,7 +920,7 @@ export class GameplayScene extends Phaser.Scene {
         );
         const currentZone = getZoneById(this.dayState.unlockedZone);
         const targetZone = getZoneById(tile.zoneId);
-        this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_LOCKED_GATE);
+        this.mapRenderer.setHighlightRect(px, py, pw, ph, HIGHLIGHT_LOCKED_GATE);
         this.bridge.setDialog({
           kind: 'tilePicker',
           tileX: tx,
@@ -938,10 +945,10 @@ export class GameplayScene extends Phaser.Scene {
         const zombieDef = ZOMBIE_ARCHETYPES[existingGrave.zombieArchetype];
 
         this.mapRenderer.setHighlightRect(
-          tx,
-          ty,
-          1,
-          1,
+          px,
+          py,
+          pw,
+          ph,
           existingGrave.consecrated ? HIGHLIGHT_CONSECRATED : HIGHLIGHT_OCCUPIED,
         );
         this.bridge.setDialog({
@@ -988,7 +995,7 @@ export class GameplayScene extends Phaser.Scene {
         };
       });
 
-      this.mapRenderer.setHighlightRect(tx, ty, 1, 1, HIGHLIGHT_GOLD);
+      this.mapRenderer.setHighlightRect(px, py, pw, ph, HIGHLIGHT_GOLD);
       this.bridge.setDialog({
         kind: 'funeral',
         plotId: tile.plotId,

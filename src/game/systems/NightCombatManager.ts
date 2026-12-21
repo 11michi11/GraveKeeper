@@ -552,12 +552,15 @@ export class NightCombatManager {
     unlockedZone: ZoneId,
     unlockedZones: ReadonlySet<ZoneId>,
   ): void {
+    const plot = this.map.plots.find((p) => p.plotId === grave.plotId);
     const standTile = findSpawnStandTile(
       this.map,
       grave.tileX,
       grave.tileY,
       unlockedZone,
       unlockedZones,
+      plot?.width,
+      plot?.height,
     );
     const x = (standTile.x + 0.5) * TILE_SIZE;
     const y = (standTile.y + 0.5) * TILE_SIZE;
@@ -636,8 +639,9 @@ export class NightCombatManager {
     g.clear();
 
     for (const entry of this.spawnerState.activeTelegraphs) {
-      const cx = (entry.grave.tileX + 0.5) * TILE_SIZE;
-      const cy = (entry.grave.tileY + 0.5) * TILE_SIZE;
+      const plot = this.map.plots.find((p) => p.plotId === entry.grave.plotId);
+      const cx = (entry.grave.tileX + (plot?.width ?? 1) / 2) * TILE_SIZE;
+      const cy = (entry.grave.tileY + (plot?.height ?? 1) / 2) * TILE_SIZE;
       const progress = Math.max(0, Math.min(1, 1 - entry.remainingSec / entry.durationSec));
       const pulse = 0.5 + 0.5 * Math.sin(this.animTimeSec * (10 + progress * 14));
       const jitterX = Math.sin(this.animTimeSec * 42 + entry.grave.tileX) * 2.2 * progress;

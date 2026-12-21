@@ -3,13 +3,15 @@ import {
   createGraveyardMap,
   doesTileBlockProjectiles,
   getTileAt,
-  isAlignedWithWall,
   isTileWalkable,
+  ZONE_PLANS,
   ZONES,
   type GraveyardMapData,
   type MapTile,
+  type PlotPlacement,
   type ZoneId,
 } from '../src/data';
+import { findSpawnStandTile } from '../src/game/core/flowField';
 
 const ORTHO_DIRS = [
   [1, 0],
@@ -61,8 +63,95 @@ function isAdjacentToAny(
   );
 }
 
+/** Every square covered by a grave. */
+const plotCells = (plot: PlotPlacement): Array<readonly [number, number]> =>
+  Array.from({ length: plot.width * plot.height }, (_, i) => [
+    plot.x + (i % plot.width),
+    plot.y + Math.floor(i / plot.width),
+  ]);
+const plotTouches = (plot: PlotPlacement, tiles: Set<string>): boolean =>
+  plotCells(plot).some(([x, y]) => isAdjacentToAny(x, y, tiles));
+
+const isStructuralWallTile = (tile: MapTile | null): boolean =>
+  tile !== null && tile.type === 'WALL' && !tile.smallStructure;
+
+/**
+ * True when a grave or monument at (x, y) would read as a missing piece of wall: it sits between
+ * two walls (2 tiles away on both sides) that do not both run across its line. Monuments are
+ * stricter, as they are wall-sized stone: not even a single wall end may point straight at them.
+ */
+function isAlignedWithWall(
+  tileAt: (x: number, y: number) => MapTile | null,
+  x: number,
+  y: number,
+): boolean {
+  const wall = (wx: number, wy: number): boolean => isStructuralWallTile(tileAt(wx, wy));
+  return (
+    [
+      [1, 0],
+      [0, 1],
+    ] as const
+  ).some(([dx, dy]) => {
+    const isMonument = tileAt(x, y)?.smallStructure !== undefined;
+    const sides = [-1, 1].map((dir) => {
+      const wx = x + dx * 2 * dir;
+      const wy = y + dy * 2 * dir;
+      const before = wall(wx + dy, wy + dx);
+      const after = wall(wx - dy, wy - dx);
+      return {
+        wall: wall(wx, wy),
+        pointsHere: wall(wx, wy) && !before && !after && wall(wx + dx * dir, wy + dy * dir),
+        runsAcross: before && after,
+      };
+    });
+    return (
+      (isMonument && sides.some((side) => side.pointsHere)) ||
+      (sides.every((side) => side.wall) && !sides.every((side) => side.runsAcross))
+    );
+  });
+}
+
+/** Obstacle share (walls, graves, monuments) allowed in each Zone; later Zones are tighter. */
+const DENSITY_RANGE: Record<ZoneId, readonly [number, number]> = {
+  1: [0.18, 0.24],
+  2: [0.18, 0.24],
+  3: [0.2, 0.26],
+  4: [0.22, 0.28],
+  5: [0.24, 0.3],
+};
+const MIN_MONUMENTS: Record<ZoneId, number> = { 1: 3, 2: 8, 3: 8, 4: 8, 5: 8 };
+
 describe('hand-crafted radial graveyard map (96x96)', () => {
   const map = createGraveyardMap();
+
+  it('covers every plot tile with exactly one grave, mostly 1x2 with some 2x2 in every Zone', () => {
+    for (const zoneId of ALL_ZONE_IDS) {
+      const sizes = map.plots.filter((p) => p.zoneId === zoneId).map((p) => `${p.width}x${p.height}`);
+      const long = sizes.filter((size) => size === '1x2').length;
+      const large = sizes.filter((size) => size === '2x2').length;
+      expect(long + large).toBe(sizes.length);
+      expect(large).toBeGreaterThan(0);
+      expect(long).toBeGreaterThan(large);
+    }
+    const cells = map.plots.flatMap((p) => plotCells(p).map(([x, y]) => `${x},${y},${p.plotId}`));
+    const tiles = map.tiles.filter((t) => t.type === 'PLOT').map((t) => `${t.x},${t.y},${t.plotId}`);
+    expect(cells.sort()).toEqual(tiles.sort());
+  });
+
+  it('runs avenues right up to section walls, with no strip of grass in between', () => {
+    const strips: string[] = [];
+    for (const t of map.tiles) {
+      if (t.type !== 'ALLEY' || t.floorKind !== 'dirt') continue;
+      for (const [dx, dy] of ORTHO_DIRS) {
+        const before = getTileAt(map, t.x - dx, t.y - dy);
+        const after = getTileAt(map, t.x + dx, t.y + dy) ?? null;
+        if (before?.type === 'ALLEY' && before.floorKind === 'path' && isStructuralWallTile(after)) {
+          strips.push(`(${t.x},${t.y})`);
+        }
+      }
+    }
+    expect(strips).toEqual([]);
+  });
 
   it('builds a deterministic 96x96 map layout', () => {
     expect(map.width).toBe(96);
@@ -171,7 +260,7 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
       let reachableLockedPlots = 0;
 
       for (const plot of map.plots) {
-        const adjacent = isAdjacentToAny(plot.x, plot.y, reachable);
+        const adjacent = plotTouches(plot, reachable);
         if (plot.zoneId <= unlockedZone) {
           expect(adjacent).toBe(true);
           if (adjacent) reachableUnlockedPlots += 1;
@@ -187,17 +276,35 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     }
   });
 
-  it('places every grave plot inside a quarter, at least 3 tiles from avenues and the Zone edge', () => {
+  it('keeps every grave at least 3 tiles from avenues and 2 tiles from the Zone edge', () => {
     for (const plot of map.plots) {
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
+      const where = `${plot.plotId} at (${plot.x}, ${plot.y})`;
+      for (let dy = -2; dy <= plot.height + 1; dy++) {
+        for (let dx = -2; dx <= plot.width + 1; dx++) {
           const near = getTileAt(map, plot.x + dx, plot.y + dy);
-          const where = `${plot.plotId} at (${plot.x}, ${plot.y})`;
-          expect(near?.zoneId, where).toBe(plot.zoneId);
           expect(near?.type, where).not.toBe('GATE');
           expect(near?.type === 'ALLEY' && near.floorKind === 'path', where).toBe(false);
+          if (dx >= -1 && dx <= plot.width && dy >= -1 && dy <= plot.height) {
+            expect(near?.zoneId, where).toBe(plot.zoneId);
+          }
         }
       }
+    }
+  });
+
+  it('lines every grave up with another grave or a monument in its row or column', () => {
+    const items = map.tiles.filter((t) => t.type === 'PLOT' || t.smallStructure);
+    for (const plot of map.plots) {
+      const aligned = items.some(
+        (t) =>
+          t.plotId !== plot.plotId &&
+          plotCells(plot).some(([x, y]) => {
+            const dx = Math.abs(t.x - x);
+            const dy = Math.abs(t.y - y);
+            return (dx === 0 && dy >= 2 && dy <= 5) || (dy === 0 && dx >= 2 && dx <= 5);
+          }),
+      );
+      expect(aligned, `${plot.plotId} at (${plot.x}, ${plot.y})`).toBe(true);
     }
   });
 
@@ -207,8 +314,13 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     expect(items.length).toBeGreaterThan(100);
     for (const t of items) {
       const where = `${t.plotId ?? t.smallStructure} at (${t.x}, ${t.y})`;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        expect(tileAt(t.x + dx, t.y + dy)?.type, where).toBe('ALLEY');
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const samePlot = t.plotId && tileAt(t.x + dx, t.y + dy)?.plotId === t.plotId;
+          if ((dx !== 0 || dy !== 0) && !samePlot) {
+            expect(tileAt(t.x + dx, t.y + dy)?.type, where).toBe('ALLEY');
+          }
+        }
       }
       expect(isAlignedWithWall(tileAt, t.x, t.y), where).toBe(false);
     }
@@ -246,7 +358,9 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
       }
     }
     for (const zoneId of ALL_ZONE_IDS) {
-      expect(monuments.filter((t) => t.zoneId === zoneId).length).toBeGreaterThanOrEqual(8);
+      expect(monuments.filter((t) => t.zoneId === zoneId).length).toBeGreaterThanOrEqual(
+        MIN_MONUMENTS[zoneId],
+      );
     }
   });
 
@@ -266,7 +380,7 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     expect(map.tiles.filter((t) => t.gatePillar)).toHaveLength(4);
   });
 
-  it('maintains ~34% obstacle density (WALL + PLOT) in every zone interior', () => {
+  it('keeps the obstacle density of every zone inside its range', () => {
     for (const zoneId of ALL_ZONE_IDS) {
       const zoneTiles = map.tiles.filter((t) => t.zoneId === zoneId && t.type !== 'GATE');
       expect(zoneTiles.length).toBeGreaterThan(0);
@@ -276,8 +390,9 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
       ).length;
       const ratio = obstacleCount / zoneTiles.length;
 
-      expect(ratio).toBeGreaterThanOrEqual(0.3);
-      expect(ratio).toBeLessThanOrEqual(0.4);
+      const [min, max] = DENSITY_RANGE[zoneId];
+      expect(ratio, `zone ${zoneId}`).toBeGreaterThanOrEqual(min);
+      expect(ratio, `zone ${zoneId}`).toBeLessThanOrEqual(max);
     }
   });
 
@@ -321,7 +436,7 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     expect(courtyardPerimeterWallCount).toBeGreaterThan(0);
   });
 
-  it('includes both path and dirt alleys, walkable floorDecals, and dead-end alcoves in every zone', () => {
+  it('includes both path and dirt alleys and walkable floorDecals in every zone', () => {
     for (const tile of map.tiles) {
       if (tile.floorDecal !== undefined) {
         expect(tile.type).toBe('ALLEY');
@@ -338,22 +453,6 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
       expect(pathAlleys.length).toBeGreaterThan(0);
       expect(dirtAlleys.length).toBeGreaterThan(0);
       expect(decalAlleys.length).toBeGreaterThan(0);
-
-      let deadEndAlcoves = 0;
-      for (const alley of zoneAlleys) {
-        let walkableNeighbors = 0;
-        for (const [dx, dy] of ORTHO_DIRS) {
-          const neighbor = getTileAt(map, alley.x + dx, alley.y + dy);
-          if (isTileWalkable(neighbor, 5)) {
-            walkableNeighbors += 1;
-          }
-        }
-        if (walkableNeighbors === 1) {
-          deadEndAlcoves += 1;
-        }
-      }
-
-      expect(deadEndAlcoves).toBeGreaterThan(0);
     }
   });
 
@@ -457,6 +556,102 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     }
   });
 
+  it('never lets a wall inside a Zone touch a wall of another variant (no false gaps)', () => {
+    for (const wall of map.tiles) {
+      if (wall.type !== 'WALL' || wall.smallStructure || wall.zoneId === undefined) continue;
+      for (const [dx, dy] of ORTHO_DIRS) {
+        const n = getTileAt(map, wall.x + dx, wall.y + dy);
+        if (n?.type !== 'WALL' || n.smallStructure) continue;
+        expect(n.wallVariant, `(${wall.x}, ${wall.y})`).toBe(wall.wallVariant);
+      }
+    }
+  });
+
+  it('never blocks a diagonal step between two obstacles that only touch at their corners', () => {
+    const open = (x: number, y: number) => isTileWalkable(getTileAt(map, x, y), 5);
+    const inZone = (x: number, y: number) => getTileAt(map, x, y)?.zoneId !== undefined;
+    const pinches: string[] = [];
+    for (let y = 0; y < map.height - 1; y++) {
+      for (let x = 0; x < map.width - 1; x++) {
+        const down = open(x, y) && open(x + 1, y + 1);
+        const up = open(x + 1, y) && open(x, y + 1);
+        if (!inZone(x, y) && !inZone(x + 1, y)) continue;
+        if (
+          (down && !open(x + 1, y) && !open(x, y + 1)) ||
+          (up && !open(x, y) && !open(x + 1, y + 1))
+        ) {
+          pinches.push(`(${x},${y})`);
+        }
+      }
+    }
+    expect(pinches).toEqual([]);
+  });
+
+  it('keeps every grave reachable after closing off any single opening (no one-way traps)', () => {
+    // Opening = a run of walkable tiles with a wall at both ends, at most 2 tiles wide
+    const wall = (x: number, y: number) => {
+      const t = getTileAt(map, x, y);
+      return t?.type === 'WALL' && !t.smallStructure;
+    };
+    const open = (x: number, y: number) => getTileAt(map, x, y)?.type === 'ALLEY';
+    const openings: string[][] = [];
+    for (const t of map.tiles) {
+      if (t.type !== 'ALLEY' || t.zoneId === undefined) continue;
+      for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+        if (!wall(t.x - dx, t.y - dy)) continue;
+        for (const width of [1, 2]) {
+          const run = Array.from({ length: width }, (_, i) => [t.x + dx * i, t.y + dy * i] as const);
+          if (run.every(([x, y]) => open(x, y)) && wall(t.x + dx * width, t.y + dy * width)) {
+            openings.push(run.map(([x, y]) => `${x},${y}`));
+          }
+        }
+      }
+    }
+    expect(openings.length).toBeGreaterThan(50);
+
+    for (const closed of openings) {
+      const blocked = new Set(closed);
+      const seen = new Set<string>([`${map.spawnTile.x},${map.spawnTile.y}`]);
+      const queue: Array<readonly [number, number]> = [[map.spawnTile.x, map.spawnTile.y]];
+      for (const [cx, cy] of queue) {
+        for (const [dx, dy] of ORTHO_DIRS) {
+          const key = `${cx + dx},${cy + dy}`;
+          if (seen.has(key) || blocked.has(key)) continue;
+          if (!isTileWalkable(getTileAt(map, cx + dx, cy + dy), 5)) continue;
+          seen.add(key);
+          queue.push([cx + dx, cy + dy]);
+        }
+      }
+      for (const plot of map.plots) {
+        expect(plotTouches(plot, seen), `${plot.plotId} behind ${closed.join(' ')}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps avenues at least 2 tiles wide', () => {
+    const paved = (x: number, y: number) => {
+      const t = getTileAt(map, x, y);
+      return t !== null && isTileWalkable(t, 5) && (t.floorKind === 'path' || t.type === 'CHAPEL_FLOOR');
+    };
+    for (const t of map.tiles) {
+      if (t.type !== 'ALLEY' || t.floorKind !== 'path') continue;
+      const wide = [-1, 0].some((ox) =>
+        [-1, 0].some((oy) =>
+          [0, 1].every((dx) => [0, 1].every((dy) => paved(t.x + ox + dx, t.y + oy + dy))),
+        ),
+      );
+      expect(wide, `(${t.x}, ${t.y})`).toBe(true);
+    }
+  });
+
+  it('draws every zone plan as a full rectangle', () => {
+    for (const plan of ZONE_PLANS) {
+      for (const area of plan.areas) {
+        for (const row of area.rows) expect(row.length).toBe(area.rows[0]!.length);
+      }
+    }
+  });
+
   it('never contains a solid 2x2 block of WALL/PLOT tiles anywhere (every wall is one tile thick)', () => {
     const isObstacle = (x: number, y: number) => {
       const t = getTileAt(map, x, y);
@@ -465,6 +660,8 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
     const blocks: string[] = [];
     for (let y = 0; y < map.height - 1; y++) {
       for (let x = 0; x < map.width - 1; x++) {
+        const plotId = getTileAt(map, x, y)?.plotId;
+        if (plotId && getTileAt(map, x + 1, y + 1)?.plotId === plotId) continue; // one 2x2 grave
         if (isObstacle(x, y) && isObstacle(x + 1, y) && isObstacle(x, y + 1) && isObstacle(x + 1, y + 1)) {
           blocks.push(`(${x},${y})`);
         }
@@ -520,6 +717,17 @@ describe('hand-crafted radial graveyard map (96x96)', () => {
         }
         expect(open, `open 4x4 at (${x},${y})`).toBe(false);
       }
+    }
+  });
+});
+
+describe('zombies rising from multi-square graves', () => {
+  it('stand on open ground beside the whole grave, never inside it', () => {
+    const map = createGraveyardMap();
+    for (const plot of map.plots) {
+      const stand = findSpawnStandTile(map, plot.x, plot.y, 5, undefined, plot.width, plot.height);
+      expect(stand, plot.plotId).toEqual({ x: plot.x, y: plot.y + plot.height });
+      expect(getTileAt(map, stand.x, stand.y)?.type).toBe('ALLEY');
     }
   });
 });

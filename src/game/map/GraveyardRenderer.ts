@@ -78,6 +78,14 @@ function resolveUnderlayTextureKey(kind: WallUnderlayKind, variant: number): str
   }
 }
 
+/**
+ * PLACEHOLDER: enlarges the approved 1x1 grave art to roughly fill a 1x2 (standard) or 2x2 (large)
+ * grave until bespoke art for both sizes passes Sample-and-Approve.
+ */
+function resolveGraveScale(widthTiles: number): readonly [number, number] {
+  return widthTiles === 1 ? [0.8, 1] : [1.45, 1.05];
+}
+
 function resolveGraveTextureKey(plotTier: PlotTier, consecrated: boolean): string {
   if (consecrated) {
     return 'tile_grave_consecrated';
@@ -650,15 +658,14 @@ export class GraveyardRenderer {
   }
 
   private buildPlots(): void {
-    for (const tile of this.map.tiles) {
-      if (tile.type === 'PLOT' && tile.plotId) {
-        const px = tile.x * TILE_SIZE + TILE_SIZE / 2;
-        const py = tile.y * TILE_SIZE + TILE_SIZE / 2;
-        const sprite = this.scene.add.image(px, py, 'tile_plot_empty');
-        sprite.setScale(TILE_TEX_SCALE);
-        sprite.setDepth(10);
-        this.plotSprites.set(tile.plotId, sprite);
-      }
+    for (const plot of this.map.plots) {
+      const px = (plot.x + plot.width / 2) * TILE_SIZE;
+      const py = (plot.y + plot.height / 2) * TILE_SIZE;
+      const sprite = this.scene.add.image(px, py, 'tile_plot_empty');
+      const [scaleX, scaleY] = resolveGraveScale(plot.width);
+      sprite.setScale(scaleX, scaleY);
+      sprite.setDepth(10);
+      this.plotSprites.set(plot.plotId, sprite);
     }
   }
 

@@ -733,7 +733,7 @@ describe('Monuments are ordinary ground (Bug 1)', () => {
     });
   });
 
-  it('feathers every real-map path tile beside a monument unless that monument sits on path, while structural-wall sides stay flush', () => {
+  it('keeps real-map monuments off cobblestone and path tiles flush along structural walls', () => {
     const map = createGraveyardMap();
     const dirs = [
       [0, -1, WALL_BIT_N],
@@ -744,7 +744,6 @@ describe('Monuments are ordinary ground (Bug 1)', () => {
 
     let besideMonument = 0;
     let besideStructural = 0;
-    let besideWallEnd = 0;
     for (const tile of map.tiles) {
       if (tile.type === 'WALL' || tile.floorKind !== 'path') continue;
       const mask = computePathBlobMask(map, tile.x, tile.y);
@@ -753,7 +752,6 @@ describe('Monuments are ordinary ground (Bug 1)', () => {
         if (n?.type !== 'WALL') continue;
         if (n.smallStructure) {
           besideMonument += 1;
-          expect((mask & bit) !== 0).toBe(n.floorKind === 'path');
         } else {
           // Flush along a wall's long side; feathered at a wall tip with dirt on both sides
           const isDirt = (x: number, y: number) => {
@@ -764,18 +762,13 @@ describe('Monuments are ordinary ground (Bug 1)', () => {
           const dirtBeside =
             isDirt(n.x - Math.abs(dy), n.y - Math.abs(dx)) &&
             isDirt(n.x + Math.abs(dy), n.y + Math.abs(dx));
-          if (dirtBeside) {
-            besideWallEnd += 1;
-          } else {
-            besideStructural += 1;
-          }
+          besideStructural += 1;
           expect((mask & bit) !== 0).toBe(!dirtBeside);
         }
       }
     }
-    expect(besideMonument).toBeGreaterThan(0);
+    expect(besideMonument).toBe(0);
     expect(besideStructural).toBeGreaterThan(0);
-    expect(besideWallEnd).toBeGreaterThan(0);
   });
 
   it('continues dirt around a wall end that touches a path instead of showing square cobble patches', () => {

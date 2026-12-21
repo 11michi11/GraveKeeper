@@ -11,6 +11,7 @@ import {
   type WallVariant,
   type ZoneId,
 } from './types';
+import { PLAN_MONUMENTS, ZONE_PLANS, type ZonePlanArea } from './zonePlans';
 import { getZoneById } from './zones';
 
 export interface MultiTileFootprint {
@@ -26,11 +27,10 @@ export interface StationPlacement extends MultiTileFootprint {
   textureKey: string;
 }
 
-export interface PlotPlacement {
+/** `x`, `y` is the top-left square of the grave. */
+export interface PlotPlacement extends MultiTileFootprint {
   plotId: string;
   zoneId: ZoneId;
-  x: number;
-  y: number;
 }
 
 export interface EnvPropPlacement {
@@ -74,13 +74,6 @@ interface Rect {
   y1: number;
 }
 
-interface ZoneBlueprint {
-  id: ZoneId;
-  seed: number;
-  interiorRects: readonly Rect[];
-  mainPaths: readonly Rect[];
-}
-
 const ORTHO_DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [-1, 0],
@@ -90,54 +83,11 @@ const ORTHO_DIRS: ReadonlyArray<readonly [number, number]> = [
 
 /** Courtyard interior bounds (x 38..57, y 40..55); its perimeter walls lie one tile outside. */
 export const COURTYARD_RECT: Readonly<Rect> = { x0: 38, y0: 40, x1: 57, y1: 55 };
-const isStructuralWallTile = (tile: MapTile | null): boolean =>
-  tile !== null && tile.type === 'WALL' && !tile.smallStructure;
-
-/**
- * True when a grave or monument at (x, y) would read as a missing piece of wall: it sits between
- * two walls (2 tiles away on both sides) that do not both run across its line. Monuments are
- * stricter, as they are wall-sized stone: not even a single wall end may point straight at them.
- */
-export function isAlignedWithWall(
-  tileAt: (x: number, y: number) => MapTile | null,
-  x: number,
-  y: number,
-): boolean {
-  const wall = (wx: number, wy: number): boolean => isStructuralWallTile(tileAt(wx, wy));
-  return (
-    [
-      [1, 0],
-      [0, 1],
-    ] as const
-  ).some(([dx, dy]) => {
-    const isMonument = tileAt(x, y)?.smallStructure !== undefined;
-    const sides = [-1, 1].map((dir) => {
-      const wx = x + dx * 2 * dir;
-      const wy = y + dy * 2 * dir;
-      const before = wall(wx + dy, wy + dx);
-      const after = wall(wx - dy, wy - dx);
-      return {
-        wall: wall(wx, wy),
-        pointsHere: wall(wx, wy) && !before && !after && wall(wx + dx * dir, wy + dy * dir),
-        runsAcross: before && after,
-      };
-    });
-    return (
-      (isMonument && sides.some((side) => side.pointsHere)) ||
-      (sides.every((side) => side.wall) && !sides.every((side) => side.runsAcross))
-    );
-  });
-}
 
 const COURTYARD_PERIMETER_WALL: WallVariant = 'stone_wall';
-/** Minimum Chebyshev distance from a grave plot to any main avenue tile and to the Zone edge. */
-export const PLOT_EDGE_CLEARANCE_TILES = 3;
-/** Squared spacing beyond which extra distance no longer matters when spreading items. */
-const SPREAD_CAP_SQ = 25;
-/** Score penalty per wall tile opened to make a grave or monument stand free. */
-const OPENED_WALL_COST = 5;
-/** Monuments per interior tile of a Zone. */
-const MONUMENT_RATE = 0.02;
+
+const DIRT_DECAL_CHANCE = 0.24;
+const PATH_DECAL_CHANCE = 0.16;
 
 const DECAL_POOLS_DIRT: Record<ZoneId, readonly FloorDecalKind[]> = {
   1: ['fern', 'weeds', 'leaves', 'moss', 'pebbles', 'bones'],
@@ -217,17 +167,8 @@ function hash2D(x: number, y: number): number {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-function coordKey(x: number, y: number): string {
-  return `${x},${y}`;
-}
-
-function shuffleInPlace<T>(items: T[], rand: () => number): void {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    const tmp = items[i]!;
-    items[i] = items[j]!;
-    items[j] = tmp;
-  }
+function planAreaRect({ x0, y0, rows }: ZonePlanArea): Rect {
+  return { x0, y0, x1: x0 + rows[0]!.length - 1, y1: y0 + rows.length - 1 };
 }
 
 export function createGraveyardMap(): GraveyardMapData {
@@ -392,93 +333,11 @@ export function createGraveyardMap(): GraveyardMapData {
     }
   }
 
-  // 2. Define 5 Gated Zones & Their Main Cobblestone Avenues
-  const zoneBlueprints: readonly ZoneBlueprint[] = [
-    {
-      // Zone 1 — Old Parish Yard (North, 28x19 = 532 tiles, 10 plots)
-      id: 1,
-      seed: 101101,
-      interiorRects: [{ x0: 34, y0: 20, x1: 61, y1: 38 }],
-      mainPaths: [
-        { x0: 47, y0: 20, x1: 48, y1: 38 }, // Central N-S spine
-        { x0: 46, y0: 37, x1: 49, y1: 38 }, // Archway landing from Courtyard
-        { x0: 47, y0: 20, x1: 49, y1: 20 }, // North Zone 5 center gate landing
-        { x0: 36, y0: 29, x1: 59, y1: 30 }, // Central E-W parish avenue
-        { x0: 36, y0: 20, x1: 36, y1: 38 }, // West side lane (Zone 4 <-> Zone 5 west gate)
-        { x0: 35, y0: 38, x1: 36, y1: 38 }, // Zone 4 gate landing
-        { x0: 36, y0: 20, x1: 37, y1: 20 }, // Zone 5 west gate landing
-        { x0: 59, y0: 20, x1: 59, y1: 38 }, // East side lane (Zone 2 <-> Zone 5 east gate)
-        { x0: 59, y0: 38, x1: 60, y1: 38 }, // Zone 2 gate landing
-        { x0: 58, y0: 20, x1: 59, y1: 20 }, // Zone 5 east gate landing
-      ],
-    },
-    {
-      // Zone 2 — East Orchard (East, 28x22 = 616 tiles, 15 plots)
-      id: 2,
-      seed: 202202,
-      interiorRects: [{ x0: 59, y0: 40, x1: 86, y1: 61 }],
-      mainPaths: [
-        { x0: 59, y0: 48, x1: 84, y1: 49 }, // Main E-W orchard avenue from Courtyard gate (58,48)
-        { x0: 59, y0: 47, x1: 59, y1: 49 }, // Courtyard gate landing
-        { x0: 59, y0: 40, x1: 60, y1: 47 }, // North connector to Zone 1 gate
-        { x0: 62, y0: 50, x1: 63, y1: 61 }, // South connector to Zone 3 gate
-        { x0: 72, y0: 42, x1: 73, y1: 59 }, // Mid N-S orchard cross-avenue
-        { x0: 83, y0: 42, x1: 83, y1: 59 }, // Outer east orchard promenade
-      ],
-    },
-    {
-      // Zone 3 — South Crypts (South, 20x6 vestibule + 40x24 hall = 1080 tiles, 20 plots)
-      id: 3,
-      seed: 303303,
-      interiorRects: [
-        { x0: 38, y0: 57, x1: 57, y1: 62 },
-        { x0: 28, y0: 63, x1: 67, y1: 86 },
-      ],
-      mainPaths: [
-        { x0: 47, y0: 57, x1: 48, y1: 84 }, // Central N-S crypt avenue
-        { x0: 47, y0: 57, x1: 48, y1: 57 }, // Courtyard south gate landing (1:1 match with 2-wide gate)
-        { x0: 40, y0: 59, x1: 55, y1: 60 }, // Upper vestibule crossway
-        { x0: 30, y0: 73, x1: 65, y1: 74 }, // Main E-W crypt boulevard
-        { x0: 32, y0: 63, x1: 33, y1: 84 }, // West wing avenue (Zone 4 gate)
-        { x0: 62, y0: 63, x1: 63, y1: 84 }, // East wing avenue (Zone 2 gate)
-      ],
-    },
-    {
-      // Zone 4 — West Ossuary (West, 32x22 = 704 tiles, 25 plots)
-      id: 4,
-      seed: 404404,
-      interiorRects: [{ x0: 5, y0: 40, x1: 36, y1: 61 }],
-      mainPaths: [
-        { x0: 7, y0: 48, x1: 36, y1: 49 }, // Main E-W ossuary avenue
-        { x0: 36, y0: 47, x1: 36, y1: 49 }, // Courtyard west gate landing
-        { x0: 35, y0: 40, x1: 36, y1: 47 }, // North connector to Zone 1 gate
-        { x0: 32, y0: 50, x1: 33, y1: 61 }, // South connector to Zone 3 gate
-        { x0: 20, y0: 42, x1: 21, y1: 59 }, // Mid N-S ossuary hall
-        { x0: 8, y0: 42, x1: 9, y1: 59 }, // Outer west ossuary lane
-      ],
-    },
-    {
-      // Zone 5 — Outer Catacombs (Far North, 56x15 = 840 tiles, 30 plots)
-      id: 5,
-      seed: 505505,
-      interiorRects: [{ x0: 20, y0: 4, x1: 75, y1: 18 }],
-      mainPaths: [
-        { x0: 22, y0: 10, x1: 73, y1: 11 }, // Grand E-W catacomb spine
-        { x0: 47, y0: 6, x1: 48, y1: 18 }, // Center gate avenue
-        { x0: 47, y0: 18, x1: 49, y1: 18 }, // Center gate landing
-        { x0: 36, y0: 6, x1: 37, y1: 18 }, // West gate avenue
-        { x0: 58, y0: 6, x1: 59, y1: 18 }, // East gate avenue
-        { x0: 24, y0: 6, x1: 24, y1: 16 }, // Far west catacomb wing
-        { x0: 71, y0: 6, x1: 71, y1: 16 }, // Far east catacomb wing
-      ],
-    },
-  ];
-
-  // Lay down outer perimeter walls for every zone using each zone's single wallVariant
-  for (const bp of zoneBlueprints) {
-    const { wallVariant } = getZoneById(bp.id).theme;
-    for (const rect of bp.interiorRects) {
-      addPerimeterBorder(rect, wallVariant);
+  // 2. Zones: a 1-tile perimeter wall around every hand-drawn plan area
+  for (const plan of ZONE_PLANS) {
+    const { wallVariant } = getZoneById(plan.id).theme;
+    for (const area of plan.areas) {
+      addPerimeterBorder(planAreaRect(area), wallVariant);
     }
   }
 
@@ -529,719 +388,89 @@ export function createGraveyardMap(): GraveyardMapData {
 
   const plots: PlotPlacement[] = [];
 
-  // 3. Build each Zone's ~50% Structural Maze Interior
-  for (const bp of zoneBlueprints) {
-    const zoneDef = getZoneById(bp.id);
-    const theme = zoneDef.theme;
-    const rand = mulberry32(bp.seed);
+  // 3. Fill every Zone from its hand-drawn plan (see zonePlans.ts)
+  for (const plan of ZONE_PLANS) {
+    const { wallVariant } = getZoneById(plan.id).theme;
+    const interior: TileCoord[] = [];
+    const zonePlots: TileCoord[] = [];
 
-    // Collect exact interior tile set for this zone
-    const interiorSet = new Set<string>();
-    const interiorCoords: TileCoord[] = [];
-    for (const rect of bp.interiorRects) {
-      for (let y = rect.y0; y <= rect.y1; y++) {
-        for (let x = rect.x0; x <= rect.x1; x++) {
-          const key = coordKey(x, y);
-          if (!interiorSet.has(key)) {
-            interiorSet.add(key);
-            interiorCoords.push({ x, y });
-          }
-        }
-      }
-    }
-
-    // Initialize entire zone interior as WALL with the zone's single wallVariant
-    for (const { x, y } of interiorCoords) {
-      setTile(x, y, 'WALL', {
-        zoneId: bp.id,
-        wallVariant: theme.wallVariant,
-        floorKind: 'dirt',
-      });
-    }
-
-    const walkableSet = new Set<string>();
-    const walkableCoords: TileCoord[] = [];
-
-    const carveAlley = (x: number, y: number, floorKind: FloorKind): void => {
-      const key = coordKey(x, y);
-      if (!interiorSet.has(key)) {
-        return;
-      }
-      setTile(x, y, 'ALLEY', { zoneId: bp.id, floorKind });
-      if (!walkableSet.has(key)) {
-        walkableSet.add(key);
-        walkableCoords.push({ x, y });
-      }
-    };
-
-    // 3a. Carve main cobblestone avenues ('path')
-    for (const pathRect of bp.mainPaths) {
-      for (let y = pathRect.y0; y <= pathRect.y1; y++) {
-        for (let x = pathRect.x0; x <= pathRect.x1; x++) {
-          carveAlley(x, y, 'path');
-        }
-      }
-    }
-
-    // 3b. Lattice maze with strictly single-tile walls (never a solid 2x2 block of WALL/PLOT).
-    // Every 2x2 window of the zone interior contains at least one "cell" tile that stays open,
-    // so no solid 2x2 can ever form; cells sit at even offsets of each interior rect plus its
-    // last row/column, which also keeps the rows/columns touching a perimeter wall free of
-    // wall runs (adjacent areas share one 1-tile boundary wall; maze walls meet it only as
-    // single-tile T-joins). Cells are joined into one 4-connected region by a seeded
-    // recursive-backtracker over the units (cells + reserved avenues), then extra loop passages
-    // or single-tile fill walls steer the obstacle density to ~50%.
-    const avenueKeys = new Set<string>(walkableSet);
-    const rectOfTile = (x: number, y: number): Rect | undefined =>
-      bp.interiorRects.find((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
-
-    // Per-axis cell coordinates of one rect. Cells sit every 2nd tile from each border so the
-    // tiles touching a perimeter wall never form wall runs. When the extent is even, a "seam"
-    // (a 2-wide band that follows the longest 2-wide avenue) takes up the parity slip: the
-    // lattice is anchored at the near border on one side and at the far border on the other.
-    interface AxisProfile {
-      cells: Set<number>;
-      seam: Set<number>;
-    }
-    const buildAxisProfile = (
-      lo: number,
-      hi: number,
-      lanes: ReadonlyArray<{ a: number; overlap: number }>,
-    ): AxisProfile => {
-      const cells = new Set<number>();
-      const seam = new Set<number>();
-      if ((hi - lo + 1) % 2 === 1) {
-        for (let v = lo; v <= hi; v += 2) cells.add(v);
-        return { cells, seam };
-      }
-      let best: { a: number; overlap: number } | null = null;
-      for (const lane of lanes) {
-        if (lane.a >= lo + 2 && lane.a + 1 <= hi - 2 && (!best || lane.overlap > best.overlap)) {
-          best = lane;
-        }
-      }
-      if (best) {
-        seam.add(best.a);
-        seam.add(best.a + 1);
-        cells.add(best.a);
-        cells.add(best.a + 1);
-        for (let v = lo; v <= best.a - 1; v += 2) cells.add(v);
-        for (let v = hi; v >= best.a + 2; v -= 2) cells.add(v);
-      } else {
-        for (let v = lo; v <= hi; v += 2) cells.add(v);
-        cells.add(hi);
-      }
-      return { cells, seam };
-    };
-    const rectProfiles = new Map<Rect, { xs: AxisProfile; ys: AxisProfile }>();
-    for (const r of bp.interiorRects) {
-      const xLanes: Array<{ a: number; overlap: number }> = [];
-      const yLanes: Array<{ a: number; overlap: number }> = [];
-      for (const path of bp.mainPaths) {
-        const overlapY = Math.min(path.y1, r.y1) - Math.max(path.y0, r.y0) + 1;
-        const overlapX = Math.min(path.x1, r.x1) - Math.max(path.x0, r.x0) + 1;
-        if (path.x1 - path.x0 === 1 && overlapY > 0) xLanes.push({ a: path.x0, overlap: overlapY });
-        if (path.y1 - path.y0 === 1 && overlapX > 0) yLanes.push({ a: path.y0, overlap: overlapX });
-      }
-      rectProfiles.set(r, {
-        xs: buildAxisProfile(r.x0, r.x1, xLanes),
-        ys: buildAxisProfile(r.y0, r.y1, yLanes),
-      });
-    }
-    const isSeamTile = (x: number, y: number): boolean => {
-      const r = rectOfTile(x, y);
-      const profile = r ? rectProfiles.get(r) : undefined;
-      return profile !== undefined && (profile.xs.seam.has(x) || profile.ys.seam.has(y));
-    };
-    const isLatticeOpen = (x: number, y: number): boolean => {
-      const r = rectOfTile(x, y);
-      const profile = r ? rectProfiles.get(r) : undefined;
-      if (!profile) return false;
-      if (profile.xs.seam.has(x) || profile.ys.seam.has(y)) return true;
-      return profile.xs.cells.has(x) && profile.ys.cells.has(y);
-    };
-
-    const isOpenAt = (x: number, y: number): boolean => getRawTile(x, y)?.type === 'ALLEY';
-    const isObstacleAt = (x: number, y: number): boolean => {
-      const t = getRawTile(x, y);
-      return t !== null && (t.type === 'WALL' || t.type === 'PLOT');
-    };
-    const openGround = (x: number, y: number): void => {
-      setTile(x, y, 'ALLEY', { zoneId: bp.id, floorKind: 'dirt' });
-    };
-    const closeGround = (x: number, y: number): void => {
-      setTile(x, y, 'WALL', {
-        zoneId: bp.id,
-        wallVariant: theme.wallVariant,
-        floorKind: 'dirt',
-      });
-    };
-
-    // A lattice cell is opened only where some 2x2 window containing it would otherwise be
-    // solid (windows already broken by an avenue tile or an earlier cell need no extra cell).
-    const latticeCells: TileCoord[] = [];
-    for (const { x, y } of interiorCoords) {
-      if (isLatticeOpen(x, y) && !isOpenAt(x, y)) {
-        latticeCells.push({ x, y });
-      }
-    }
-    const windowNeedsCell = (x: number, y: number): boolean => {
-      for (const [ox, oy] of [
-        [0, 0],
-        [-1, 0],
-        [0, -1],
-        [-1, -1],
-      ] as const) {
-        let solid = true;
-        for (const [qx, qy] of [
-          [0, 0],
-          [1, 0],
-          [0, 1],
-          [1, 1],
-        ] as const) {
-          const tx = x + ox + qx;
-          const ty = y + oy + qy;
-          if (tx === x && ty === y) continue;
-          if (!isObstacleAt(tx, ty)) {
-            solid = false;
-            break;
-          }
-        }
-        if (solid) return true;
-      }
-      return false;
-    };
-    const skippedCells: TileCoord[] = [];
-    for (const c of latticeCells) {
-      if (isSeamTile(c.x, c.y) || windowNeedsCell(c.x, c.y)) {
-        openGround(c.x, c.y);
-      } else {
-        skippedCells.push(c);
-      }
-    }
-
-    // Union-find over open tiles
-    const parent = new Map<number, number>();
-    const idOf = (x: number, y: number): number => y * MAP_WIDTH + x;
-    const find = (a: number): number => {
-      let root = a;
-      while (parent.get(root) !== root) {
-        root = parent.get(root)!;
-      }
-      let cur = a;
-      while (parent.get(cur) !== root) {
-        const next = parent.get(cur)!;
-        parent.set(cur, root);
-        cur = next;
-      }
-      return root;
-    };
-    const union = (a: number, b: number): void => {
-      const ra = find(a);
-      const rb = find(b);
-      if (ra !== rb) {
-        parent.set(ra, rb);
-      }
-    };
-    for (const { x, y } of interiorCoords) {
-      if (isOpenAt(x, y)) {
-        parent.set(idOf(x, y), idOf(x, y));
-      }
-    }
-    for (const { x, y } of interiorCoords) {
-      if (!isOpenAt(x, y)) continue;
-      if (isOpenAt(x + 1, y) && parent.has(idOf(x + 1, y))) union(idOf(x, y), idOf(x + 1, y));
-      if (isOpenAt(x, y + 1) && parent.has(idOf(x, y + 1))) union(idOf(x, y), idOf(x, y + 1));
-    }
-
-    const openNeighborRoots = (x: number, y: number): number[] => {
-      const roots: number[] = [];
-      for (const [dx, dy] of ORTHO_DIRS) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (interiorSet.has(coordKey(nx, ny)) && isOpenAt(nx, ny)) {
-          const root = find(idOf(nx, ny));
-          if (!roots.includes(root)) roots.push(root);
-        }
-      }
-      return roots;
-    };
-    const openPassage = (x: number, y: number): void => {
-      const roots = openNeighborRoots(x, y);
-      openGround(x, y);
-      parent.set(idOf(x, y), idOf(x, y));
-      for (const root of roots) {
-        union(idOf(x, y), root);
-      }
-    };
-
-    // Passage candidates: closed interior tiles that bridge >= 2 distinct open units
-    interface Passage {
-      x: number;
-      y: number;
-      units: number[];
-    }
-    const passages: Passage[] = [];
-    const passagesByUnit = new Map<number, Passage[]>();
-    for (const { x, y } of interiorCoords) {
-      if (isOpenAt(x, y)) continue;
-      const units = openNeighborRoots(x, y);
-      if (units.length < 2) continue;
-      const passage: Passage = { x, y, units };
-      passages.push(passage);
-      for (const u of units) {
-        let list = passagesByUnit.get(u);
-        if (!list) {
-          list = [];
-          passagesByUnit.set(u, list);
-        }
-        list.push(passage);
-      }
-    }
-    for (const list of passagesByUnit.values()) {
-      shuffleInPlace(list, rand);
-    }
-
-    // Seeded recursive-backtracker over units, starting at the first reserved avenue tile
-    const firstAvenue = [...avenueKeys][0];
-    const startCoord = firstAvenue ?? coordKey(interiorCoords[0]!.x, interiorCoords[0]!.y);
-    const [startX, startY] = startCoord.split(',').map(Number) as [number, number];
-    const unitStack: number[] = [find(idOf(startX!, startY!))];
-    const unitCursor = new Map<number, number>();
-    while (unitStack.length > 0) {
-      const unit = unitStack[unitStack.length - 1]!;
-      const list = passagesByUnit.get(unit) ?? [];
-      let cursor = unitCursor.get(unit) ?? 0;
-      let advanced = false;
-      while (cursor < list.length) {
-        const passage = list[cursor]!;
-        cursor += 1;
-        if (isOpenAt(passage.x, passage.y)) continue;
-        const roots = openNeighborRoots(passage.x, passage.y);
-        const here = find(unit);
-        const other = passage.units.find((u) => find(u) !== here);
-        if (other === undefined || roots.length < 2) continue;
-        openPassage(passage.x, passage.y);
-        unitStack.push(other);
-        advanced = true;
-        break;
-      }
-      unitCursor.set(unit, cursor);
-      if (!advanced) {
-        unitStack.pop();
-      }
-    }
-    // Kruskal sweep: join any component the backtracker could not reach through its own units
-    const sweep = [...passages];
-    shuffleInPlace(sweep, rand);
-    for (const passage of sweep) {
-      if (!isOpenAt(passage.x, passage.y) && openNeighborRoots(passage.x, passage.y).length >= 2) {
-        openPassage(passage.x, passage.y);
-      }
-    }
-
-    // Safety net: if skipping cells ever split the ground, restore the full lattice and rejoin
-    const countComponents = (): number => {
-      const roots = new Set<number>();
-      for (const { x, y } of interiorCoords) {
-        if (isOpenAt(x, y)) roots.add(find(idOf(x, y)));
-      }
-      return roots.size;
-    };
-    if (countComponents() > 1) {
-      for (const c of skippedCells) {
-        if (!isOpenAt(c.x, c.y)) {
-          parent.set(idOf(c.x, c.y), idOf(c.x, c.y));
-          openGround(c.x, c.y);
-          for (const [dx, dy] of ORTHO_DIRS) {
-            if (isOpenAt(c.x + dx, c.y + dy) && parent.has(idOf(c.x + dx, c.y + dy))) {
-              union(idOf(c.x, c.y), idOf(c.x + dx, c.y + dy));
+    for (const { x0, y0, rows } of plan.areas) {
+      rows.forEach((row, dy) => {
+        [...row].forEach((symbol, dx) => {
+          const x = x0 + dx;
+          const y = y0 + dy;
+          interior.push({ x, y });
+          if (symbol === ':' || symbol === '.') {
+            setTile(x, y, 'ALLEY', {
+              zoneId: plan.id,
+              floorKind: symbol === ':' ? 'path' : 'dirt',
+            });
+          } else if (symbol === 'P') {
+            zonePlots.push({ x, y });
+          } else {
+            const smallStructure = PLAN_MONUMENTS[symbol];
+            if (symbol !== '#' && !smallStructure) {
+              throw new Error(`Unknown symbol "${symbol}" in Zone ${plan.id} plan at (${x}, ${y})`);
             }
+            setTile(x, y, 'WALL', {
+              zoneId: plan.id,
+              wallVariant,
+              floorKind: 'dirt',
+              ...(smallStructure ? { smallStructure } : {}),
+            });
           }
-        }
-      }
-      const rejoin = interiorCoords.filter(({ x, y }) => !isOpenAt(x, y));
-      shuffleInPlace(rejoin, rand);
-      for (const c of rejoin) {
-        if (!isOpenAt(c.x, c.y) && openNeighborRoots(c.x, c.y).length >= 2) {
-          openPassage(c.x, c.y);
-        }
-      }
-    }
-
-    const countWallTiles = (): number => {
-      let n = 0;
-      for (const { x, y } of interiorCoords) {
-        if (getRawTile(x, y)?.type === 'WALL') n += 1;
-      }
-      return n;
-    };
-    const targetObstacles = Math.round(interiorCoords.length * 0.5);
-    let wallCount = countWallTiles();
-
-    // Too dense: open extra straight-through passages (adds loops for kiting)
-    if (wallCount > targetObstacles) {
-      const loopCandidates = interiorCoords.filter(({ x, y }) => {
-        if (isOpenAt(x, y)) return false;
-        const horizontal = isOpenAt(x - 1, y) && isOpenAt(x + 1, y);
-        const vertical = isOpenAt(x, y - 1) && isOpenAt(x, y + 1);
-        return horizontal || vertical;
-      });
-      shuffleInPlace(loopCandidates, rand);
-      for (const c of loopCandidates) {
-        if (wallCount <= targetObstacles) break;
-        const horizontal = isOpenAt(c.x - 1, c.y) && isOpenAt(c.x + 1, c.y);
-        const vertical = isOpenAt(c.x, c.y - 1) && isOpenAt(c.x, c.y + 1);
-        if (!isOpenAt(c.x, c.y) && (horizontal || vertical)) {
-          openPassage(c.x, c.y);
-          wallCount -= 1;
-        }
-      }
-    }
-
-    // Too sparse: add single-tile fill walls that keep every rule (no 2x2, one connected region)
-    if (wallCount < targetObstacles) {
-      const ring: ReadonlyArray<readonly [number, number]> = [
-        [0, -1],
-        [1, -1],
-        [1, 0],
-        [1, 1],
-        [0, 1],
-        [-1, 1],
-        [-1, 0],
-        [-1, -1],
-      ];
-      const createsSolidBlock = (x: number, y: number): boolean => {
-        for (const [ox, oy] of [
-          [0, 0],
-          [-1, 0],
-          [0, -1],
-          [-1, -1],
-        ] as const) {
-          const bx = x + ox;
-          const by = y + oy;
-          let solid = true;
-          for (const [qx, qy] of [
-            [0, 0],
-            [1, 0],
-            [0, 1],
-            [1, 1],
-          ] as const) {
-            const tx = bx + qx;
-            const ty = by + qy;
-            if (tx === x && ty === y) continue;
-            if (!isObstacleAt(tx, ty)) {
-              solid = false;
-              break;
-            }
-          }
-          if (solid) return true;
-        }
-        return false;
-      };
-      const isSimplePoint = (x: number, y: number): boolean => {
-        const open = ring.map(([dx, dy]) => isOpenAt(x + dx, y + dy));
-        if (open.every(Boolean)) return true;
-        const arcOf: number[] = new Array<number>(8).fill(-1);
-        let arc = -1;
-        const start = open.findIndex((o) => !o);
-        for (let k = 1; k <= 8; k++) {
-          const i = (start + k) % 8;
-          if (!open[i]) continue;
-          const prev = (i + 7) % 8;
-          if (!open[prev]) arc += 1;
-          arcOf[i] = arc;
-        }
-        let seen = -2;
-        for (const i of [0, 2, 4, 6]) {
-          if (!open[i]) continue;
-          if (seen === -2) seen = arcOf[i]!;
-          else if (arcOf[i] !== seen) return false;
-        }
-        return true;
-      };
-
-      for (let pass = 0; pass < 6 && wallCount < targetObstacles; pass++) {
-        const fillCandidates = interiorCoords.filter(
-          ({ x, y }) => isOpenAt(x, y) && !avenueKeys.has(coordKey(x, y)),
-        );
-        shuffleInPlace(fillCandidates, rand);
-        let added = 0;
-        for (const c of fillCandidates) {
-          if (wallCount >= targetObstacles) break;
-          if (createsSolidBlock(c.x, c.y) || !isSimplePoint(c.x, c.y)) continue;
-          closeGround(c.x, c.y);
-          wallCount += 1;
-          added += 1;
-        }
-        if (added === 0) break;
-      }
-    }
-
-    // Rebuild the walkable bookkeeping from the final ground
-    walkableSet.clear();
-    walkableCoords.length = 0;
-    for (const { x, y } of interiorCoords) {
-      const t = getRawTile(x, y);
-      if (t && t.type === 'ALLEY') {
-        t.floorKind = avenueKeys.has(coordKey(x, y)) ? 'path' : 'dirt';
-        walkableSet.add(coordKey(x, y));
-        walkableCoords.push({ x, y });
-      }
-    }
-
-    // 3d. Place exact plot count on interior WALL tiles adjacent to walkable ALLEY tiles, strictly
-    // inside the quarters between avenues: never beside an avenue, in the wall lining a quarter,
-    // or along the Zone edge
-    const isInsideQuarter = (x: number, y: number): boolean => {
-      const reach = PLOT_EDGE_CLEARANCE_TILES - 1;
-      for (let dy = -reach; dy <= reach; dy++) {
-        for (let dx = -reach; dx <= reach; dx++) {
-          if (!interiorSet.has(coordKey(x + dx, y + dy))) {
-            return false;
-          }
-          const near = getRawTile(x + dx, y + dy);
-          if (near?.type === 'ALLEY' && near.floorKind === 'path') {
-            return false;
-          }
-        }
-      }
-      return true;
-    };
-
-    // Graves and monuments must never read as a piece of wall. Both are placed through
-    // placeFreeStanding: the spot gets walkable ground on all 4 sides (touching walls are
-    // opened), never lines up with a nearby wall end (see isAlignedWithWall), and never cuts off any ground.
-    const isStructuralWallAt = (x: number, y: number): boolean => isStructuralWallTile(getRawTile(x, y));
-    const freeStanding: TileCoord[] = [];
-    const isGroundConnected = (): boolean => {
-      const start = interiorCoords.find((c) => isOpenAt(c.x, c.y));
-      if (!start) return true;
-      const seen = new Set<string>([coordKey(start.x, start.y)]);
-      const queue: TileCoord[] = [start];
-      for (let i = 0; i < queue.length; i++) {
-        const c = queue[i]!;
-        for (const [dx, dy] of ORTHO_DIRS) {
-          const key = coordKey(c.x + dx, c.y + dy);
-          if (!seen.has(key) && interiorSet.has(key) && isOpenAt(c.x + dx, c.y + dy)) {
-            seen.add(key);
-            queue.push({ x: c.x + dx, y: c.y + dy });
-          }
-        }
-      }
-      return interiorCoords.every((c) => !isOpenAt(c.x, c.y) || seen.has(coordKey(c.x, c.y)));
-    };
-    /** Walls to open so that (x, y) stands free, or null when the spot cannot stand free. */
-    const wallsToOpen = (x: number, y: number): TileCoord[] | null => {
-      const here = getRawTile(x, y);
-      if (!isStructuralWallAt(x, y) && !(here?.type === 'ALLEY' && here.floorKind === 'dirt')) {
-        return null;
-      }
-      const walls: TileCoord[] = [];
-      for (const [dx, dy] of ORTHO_DIRS) {
-        const n = { x: x + dx, y: y + dy };
-        if (!interiorSet.has(coordKey(n.x, n.y))) return null;
-        if (isStructuralWallAt(n.x, n.y)) {
-          walls.push(n);
-        } else if (!isOpenAt(n.x, n.y)) {
-          return null;
-        }
-      }
-      return walls;
-    };
-    const placeFreeStanding = (x: number, y: number, place: () => void): boolean => {
-      const walls = wallsToOpen(x, y);
-      if (!walls) return false;
-      const before = new Map<string, MapTile>();
-      const remember = (c: TileCoord): void => {
-        before.set(coordKey(c.x, c.y), { ...getRawTile(c.x, c.y)! });
-      };
-      remember({ x, y });
-      for (const w of walls) {
-        remember(w);
-        openGround(w.x, w.y);
-      }
-      // Wall blocks left with no wall neighbor would look like debris, so open them as well
-      for (const w of walls) {
-        for (const [dx, dy] of ORTHO_DIRS) {
-          const n = { x: w.x + dx, y: w.y + dy };
-          if (
-            (n.x !== x || n.y !== y) &&
-            interiorSet.has(coordKey(n.x, n.y)) &&
-            isStructuralWallAt(n.x, n.y) &&
-            !ORTHO_DIRS.some(([ex, ey]) => isStructuralWallAt(n.x + ex, n.y + ey))
-          ) {
-            remember(n);
-            openGround(n.x, n.y);
-          }
-        }
-      }
-      place();
-      freeStanding.push({ x, y });
-      if (!freeStanding.some((c) => isAlignedWithWall(getRawTile, c.x, c.y)) && isGroundConnected()) {
-        return true;
-      }
-      freeStanding.pop();
-      for (const tile of before.values()) {
-        Object.assign(getRawTile(tile.x, tile.y)!, {
-          smallStructure: undefined,
-          plotId: undefined,
-          wallVariant: undefined,
-          ...tile,
         });
-      }
-      return false;
-    };
-    /** Places `count` items on the best-scoring spots; items keep `minGap` Chebyshev distance. */
-    const placeSpread = (
-      candidates: TileCoord[],
-      count: number,
-      minGap: number,
-      place: (x: number, y: number) => void,
-    ): TileCoord[] => {
-      const chosen: TileCoord[] = [];
-      const rejected = new Set<string>();
-      while (chosen.length < count) {
-        let best: TileCoord | null = null;
-        let bestScore = Number.NEGATIVE_INFINITY;
-        for (const cand of candidates) {
-          if (rejected.has(coordKey(cand.x, cand.y))) continue;
-          let spread = SPREAD_CAP_SQ;
-          let tooClose = false;
-          for (const p of chosen) {
-            const dx = Math.abs(cand.x - p.x);
-            const dy = Math.abs(cand.y - p.y);
-            tooClose ||= Math.max(dx, dy) < minGap;
-            spread = Math.min(spread, dx * dx + dy * dy);
-          }
-          const walls = tooClose ? null : wallsToOpen(cand.x, cand.y);
-          if (!walls) continue;
-          const score = spread - walls.length * OPENED_WALL_COST;
-          if (score > bestScore) {
-            bestScore = score;
-            best = cand;
-          }
-        }
-        if (!best) break;
-        const { x, y } = best;
-        if (placeFreeStanding(x, y, () => place(x, y))) {
-          chosen.push(best);
-        } else {
-          rejected.add(coordKey(x, y));
-        }
-      }
-      return chosen;
-    };
-
-    const plotCandidates = interiorCoords.filter((c) => isInsideQuarter(c.x, c.y));
-    shuffleInPlace(plotCandidates, rand);
-    const chosenPlots = placeSpread(plotCandidates, zoneDef.plotsAdded, 1, (x, y) =>
-      setTile(x, y, 'PLOT', { zoneId: bp.id, floorKind: 'dirt' }),
-    );
-
-    // Sort plots top-to-bottom, left-to-right for clean, predictable plot IDs
-    chosenPlots.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
-    for (let i = 0; i < chosenPlots.length; i++) {
-      const p = chosenPlots[i]!;
-      const plotId = `z${bp.id}_p${i + 1}`;
-      plots.push({ plotId, zoneId: bp.id, x: p.x, y: p.y });
-      setTile(p.x, p.y, 'PLOT', {
-        zoneId: bp.id,
-        plotId,
-        floorKind: 'dirt',
       });
     }
 
-    // 3e. Style interior WALL tiles with the Zone's single wallVariant & 1x1 smallStructures
-    const interiorWalls: TileCoord[] = [];
-    for (const c of interiorCoords) {
-      const tile = getRawTile(c.x, c.y);
-      if (tile && tile.type === 'WALL') {
-        interiorWalls.push(c);
+    // Plot ids run top-to-bottom, left-to-right
+    zonePlots.sort((a, b) => a.y - b.y || a.x - b.x);
+    const isPlot = (x: number, y: number) => zonePlots.some((p) => p.x === x && p.y === y);
+    let plotCount = 0;
+    for (const { x, y } of zonePlots) {
+      if (getRawTile(x, y)?.type === 'PLOT') {
+        continue; // already part of a bigger grave
+      }
+      // Touching `P` squares form one rectangular grave
+      let width = 1;
+      let height = 1;
+      while (isPlot(x + width, y)) width += 1;
+      while (isPlot(x, y + height)) height += 1;
+      plotCount += 1;
+      const plotId = `z${plan.id}_p${plotCount}`;
+      plots.push({ plotId, zoneId: plan.id, x, y, width, height });
+      for (let ty = y; ty < y + height; ty++) {
+        for (let tx = x; tx < x + width; tx++) {
+          setTile(tx, ty, 'PLOT', { zoneId: plan.id, plotId, floorKind: 'dirt' });
+        }
       }
     }
 
-    // Assign single Zone wallVariant and matching underlying floorKind
-    for (const c of interiorWalls) {
-      let adjacentFloor: FloorKind = 'dirt';
-      let touchesPath = false;
-      let touchesDirt = false;
-      for (const [dx, dy] of ORTHO_DIRS) {
-        const nt = getRawTile(c.x + dx, c.y + dy);
-        if (nt && nt.type === 'ALLEY') {
-          if (nt.floorKind === 'dirt') {
-            touchesDirt = true;
-          } else {
-            touchesPath = true;
-          }
-        }
-      }
-      if (touchesPath && !touchesDirt) {
-        adjacentFloor = 'path';
-      }
-
-      setTile(c.x, c.y, 'WALL', {
-        zoneId: bp.id,
-        wallVariant: theme.wallVariant,
-        floorKind: adjacentFloor,
-      });
-    }
-
-    // A 1x1 monument is ordinary open ground with a statue on it. It only becomes cobblestone
-    // when it sits inside a paved lane (>= 2 path alley neighbors, no dirt alley neighbor);
-    // otherwise it stays dirt so it never forms an isolated square cobble patch.
-    const resolveMonumentFloorKind = (x: number, y: number): FloorKind => {
-      let pathNeighbors = 0;
-      let dirtNeighbors = 0;
-      for (const [dx, dy] of ORTHO_DIRS) {
-        const nt = getRawTile(x + dx, y + dy);
-        if (nt && nt.type === 'ALLEY') {
-          if (nt.floorKind === 'path') {
-            pathNeighbors += 1;
-          } else {
-            dirtNeighbors += 1;
-          }
-        }
-      }
-      return pathNeighbors >= 2 && dirtNeighbors === 0 ? 'path' : 'dirt';
-    };
-
-    // Place free-standing 1x1 smallStructures, at least 3 tiles apart
-    const placeMonument = (x: number, y: number): void => {
-      const kindIndex = Math.floor(rand() * theme.smallStructures.length);
-      setTile(x, y, 'WALL', {
-        zoneId: bp.id,
-        wallVariant: theme.wallVariant,
-        smallStructure: theme.smallStructures[kindIndex] ?? theme.smallStructures[0]!,
-        floorKind: resolveMonumentFloorKind(x, y),
-      });
-    };
-
-    const monumentCandidates = [...interiorCoords];
-    shuffleInPlace(monumentCandidates, rand);
-    placeSpread(
-      monumentCandidates,
-      Math.round(interiorCoords.length * MONUMENT_RATE),
-      3,
-      placeMonument,
-    );
-    // Openings and monuments changed the ground, so refresh the walkable list for the decals
-    walkableCoords.length = 0;
-    walkableCoords.push(...interiorCoords.filter((c) => isOpenAt(c.x, c.y)));
-
-    // 3f. Scatter flat walkable non-blocking floorDecals (~20% of ALLEY tiles)
-    const dirtPool = DECAL_POOLS_DIRT[bp.id];
-    const pathPool = DECAL_POOLS_PATH[bp.id];
-    for (const c of walkableCoords) {
-      const tile = getRawTile(c.x, c.y);
-      if (!tile || tile.type !== 'ALLEY') {
+    // Walls that touch only cobblestone stand on cobblestone; all others stand on dirt
+    for (const { x, y } of interior) {
+      const tile = getRawTile(x, y);
+      if (tile?.type !== 'WALL' || tile.smallStructure) {
         continue;
       }
-      const chance = tile.floorKind === 'dirt' ? 0.24 : 0.16;
-      if (rand() < chance) {
-        const pool = tile.floorKind === 'dirt' ? dirtPool : pathPool;
-        const decal = pool[Math.floor(rand() * pool.length)] ?? pool[0]!;
-        tile.floorDecal = decal;
+      const floors = ORTHO_DIRS.map(([dx, dy]) => getRawTile(x + dx, y + dy))
+        .filter((t) => t?.type === 'ALLEY')
+        .map((t) => t?.floorKind);
+      if (floors.length > 0 && floors.every((kind) => kind === 'path')) {
+        tile.floorKind = 'path';
+      }
+    }
+
+    // Scatter flat, walkable floor decals
+    const rand = mulberry32(plan.decalSeed);
+    for (const { x, y } of interior) {
+      const tile = getRawTile(x, y);
+      if (tile?.type !== 'ALLEY') {
+        continue;
+      }
+      const isDirt = tile.floorKind === 'dirt';
+      if (rand() < (isDirt ? DIRT_DECAL_CHANCE : PATH_DECAL_CHANCE)) {
+        const pool = (isDirt ? DECAL_POOLS_DIRT : DECAL_POOLS_PATH)[plan.id];
+        tile.floorDecal = pool[Math.floor(rand() * pool.length)]!;
       }
     }
   }
@@ -1298,8 +527,8 @@ export function createGraveyardMap(): GraveyardMapData {
     ['oak_tree', 87, 56, 0.45],
     ['boulder', 27, 63, 0.44],
     ['boulder', 68, 63, 0.44],
-    ['cypress_tree', 27, 86, 0.46],
-    ['cypress_tree', 68, 86, 0.46],
+    ['cypress_tree', 27, 81, 0.46],
+    ['cypress_tree', 68, 81, 0.46],
     ['boulder', 4, 44, 0.44],
     ['boulder', 4, 57, 0.44],
     ['cypress_tree', 19, 4, 0.46],

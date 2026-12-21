@@ -95,7 +95,7 @@ The graveyard scales across **5 zones**, starting at **10 plots** and growing by
 - **Full-Graveyard Edge Case (All 100 Plots Filled):** Once all 5 zones (100 plots) are filled, the mandatory daily funeral requirement is lifted; players may continue preparing during Day and surviving consecutive Nights against all remaining unconsecrated graves to push their score.
 
 ### 3.3 Funerals, Plot Upgrades & Consecration
-Funerals are initiated during the Day by moving within **`2.5` tiles** of any **empty plot** and clicking/tapping it to open the **`Perform Funeral` Dialog directly (1-step)** — showing **only currently unlocked Plot Tiers (`1–5`, 1 unlocked per Zone)** with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`, a 3-way consecration choice (**None / Faith / Relic**), clock preview (`08:00 → 12:00`), and Gold/Faith payout preview without an intermediate 1-button picker or debug coordinate footers:
+Funerals are initiated during the Day by moving within **`2.5` tiles** of any **empty plot** and clicking/tapping it to open the **`Perform Funeral` Dialog directly (1-step)** — showing **only currently unlocked Plot Tiers (`1–5`, 1 unlocked per Zone)** with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`, a 3-way consecration choice (**None / Faith / Relic**), clock preview (`08:00 → 12:00`), and Gold/Faith payout preview without an intermediate 1-button picker or debug coordinate footers. The player picks the consecration first; clicking/tapping a grave then performs the funeral immediately:
 1. **Plot Tier Upgrade (Global Upfront Resource Rule):** **The player must already possess all required Gold, Faith, and/or Relics before performing any action**, even when that action generates resources (funeral rewards are never credited toward paying the same funeral's plot tier Gold or Faith consecration cost). Plot Tiers scale across **5 tiers (1 unlocked per Zone `1..5`)**:
    - **Tier 1 (`Earth Grave`, Zone 1, `0 Gold`):** *"Standard burial"*
    - **Tier 2 (`Stone Headstone`, Zone 2, `25 Gold`):** *"Slightly weakens the risen dead"*
@@ -218,7 +218,7 @@ Consistent with `TECHNICAL_SPEC.md`, the HUD remains minimal and uncluttered acr
   - **HP (left) and Mana (right) bars** stacked directly above the action bar, matched to the exact total width of the bottom bar with centered numeric values (always visible during both Day and Night).
   - **During Day (`Building Bar`):** Combat Potion buttons and the 4 Combat Skill Slots are hidden; the bottom bar transforms into the **Daytime Building Bar** with selectable defense slots (**Iron Spikes**, **Lantern Post** with inventory counts).
   - **During Night (`Combat Skill Bar`):** Switches back to the full combat bar — **4 customizable skill slots** (cooldown + Mana indicators + hotkey badges on desktop) flanked by compact **HP / Mana Potion** buttons (`[HP Pot] [S1–S4] [MP Pot]`).
-- **Contextual Action Dialogs:** Clean modal overlays (with zero debug coordinate footers or internal tile type labels) for:
+- **Contextual Action Dialogs:** Clean modal overlays (closed with a red X in the top right corner, no Cancel/Close buttons, no scrolling on phones, zero debug coordinate footers or internal tile type labels) for:
   - Grave Plot interaction (Funeral / Plot Upgrade / Consecrate)
   - Daytime Stations (Blacksmith, Weapons Master, Chapel Altar, Sacrificial Altar)
   - Skill Loadout assignment (slotting learned skills into the 4 bar slots)

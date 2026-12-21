@@ -74,7 +74,7 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 | **Use Skill (`1–4`)** | Keys `1`, `2`, `3`, `4` (or click slot) | Tap Skill Slot `S1–S4` | `LB`, `RB`, `X`, `Y` |
 | **Use HP / Mana Potion** | `Q` (HP) / `E` (Mana) or click button | Tap HP / MP Potion button | D-Pad Left / Right |
 | **Daytime Square Action** | Hover square + Left-click square | Tap square directly on the map | Focus cursor / `A` |
-| **Cancel / Pause / Close Dialog** | `Esc` or Right-click (targeting) | Tap **Cancel** / **Pause (`=`)** / Close (`×`) | `Start` / `B` |
+| **Cancel / Pause / Close Dialog** | `Esc` or Right-click (targeting) | Tap **Cancel** (targeting) / **Pause (`=`)** / red **X** (dialogs) | `Start` / `B` |
 
 ### 3.2 Dual Virtual Analog Sticks (Mobile Night Combat)
 - **Floating Origin:** Touching anywhere inside the lower-left zone spawns the **Move Stick** centered on the thumb touchdown point (clamped within safe bounds); lifting releases it cleanly.
@@ -111,7 +111,7 @@ The entire graveyard map is partitioned into discrete **square tiles (64×64 px)
 
 | Square Type | Available Actions (Within `2.5` Tiles) |
 | :--- | :--- |
-| **Empty Grave Plot** *(Unlocked Zone)* | **1-Step Direct `Perform Funeral` Dialog** — shows **only currently unlocked Plot Tiers (`1–5`, 1 unlocked per Zone)** with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. Displays clean tier prices (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold`) without redundant `"Need X gold upfront"` text, **hides raw weakening percentages**, and shows only qualitative strength wording (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively`). Includes a **3-way consecration choice (None / Faith / Relic)** paid upfront (Global Upfront Resource Rule: player must already possess all required Gold, Faith, and/or Relics before performing any action), plus clock advance (`08:00 → 12:00`) and Gold/Faith payout preview. Disabled if insufficient daylight remains (`clockHours + duration > 22`). |
+| **Empty Grave Plot** *(Unlocked Zone)* | **1-Step Direct `Perform Funeral` Dialog** — shows **only currently unlocked Plot Tiers (`1–5`, 1 unlocked per Zone)** with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. Displays clean tier prices (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold`) without redundant `"Need X gold upfront"` text, **hides raw weakening percentages**, and shows only qualitative strength wording (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively`). Includes a **3-way consecration choice (None / Faith / Relic)** paid upfront (Global Upfront Resource Rule: player must already possess all required Gold, Faith, and/or Relics before performing any action), plus clock advance (`08:00 → 12:00`) and Gold/Faith payout preview. Clicking/tapping a grave performs the funeral at once, with no confirm button. Disabled if insufficient daylight remains (`clockHours + duration > 22`). |
 | **Occupied Grave (Unconsecrated)** | Shows grave status (Plot Tier, spawned archetype). Actions: **Consecrate with Faith** (shows cost, upfront), **Consecrate with Relic** (if `≥ 1` Relic, upfront). |
 | **Occupied Grave (Consecrated)** | Shows status (*"Consecrated — Peaceful"*). No combat threat. |
 | **Walkable Alley / Path Square** *(Empty)* | **Outside Build Mode:** Clicking/tapping does **not** open a dialog. **Inside Daytime Building Bar Build Mode:** Shows a translucent ghost preview within reach (`<= 2.5` tiles); clicking/tapping places **one** structure and immediately **exits Build Mode**. |
@@ -156,7 +156,14 @@ stateDiagram-v2
 
 ## 6. Action Dialogs & Screen Flows
 
-All dialogs are rendered as lightweight **Preact** overlays centered on screen (or anchored cleanly so they never overflow short mobile landscape screens, using internal scroll containers when needed). Opening any dialog suspends world movement/input.
+All dialogs are rendered as lightweight **Preact** overlays centered on screen . Opening any dialog suspends world movement/input.
+
+**Dialog Design Rules (desktop and mobile, all current and future dialogs):**
+- **Red X, No Cancel/Close Buttons:** Every dialog that can be dismissed has a red **X** button in the top right corner (at least `44×44 px`, always visible). Dialogs never have a separate Cancel or Close button. `Esc` does the same as the X. Exception: Game Over has no X, because the player must pick an option.
+- **One Tap Confirms:** Picking the main option performs the action at once, without a separate confirm button. Settings that affect it (such as consecration) come first, and each option shows its full cost.
+- **No Scrolling on Phones:** Every dialog fits a landscape phone screen (down to `568×320`) without scrolling. Short screens use the width: options stand side by side instead of in a list. Content that cannot fit (such as large station shops) is split into tabs.
+- **No Accidental Picks:** The tap or double tap that opens a dialog never presses anything inside it.
+- All dialogs use the shared `DialogFrame` component (`src/ui/components/DialogFrame.tsx`).
 
 1. **Title / Start Screen:**
    - **New Run**
@@ -165,7 +172,7 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen (
    - **Settings** (Master/SFX/Music volume, Screen Shake toggle).
 2. **Tile Action Picker & 1-Step Direct `Perform Funeral` Dialog:**
    - Clicking/tapping an in-range (`<= 2.5` tiles) **Empty Grave Plot** opens the **`Perform Funeral` Dialog directly (1-step)**; other interactive squares (occupied graves, placed defenses, locked gates) open a compact contextual dialog with **zero debug coordinate footers** or internal tile type labels (never e.g. `"Square (55, 52) · STATION"`).
-   - `Perform Funeral` shows **only currently unlocked Plot Tiers (`1–5`)**, with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. It clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), clean **Plot Tier price** (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold` — no redundant `"Need X gold upfront"` text), **qualitative weakening wording** (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively` — raw percentages hidden), **3-way Consecration choice (None / Faith / Relic, paid upfront)**, and **Gold / Faith Earned**. Global Upfront Resource Rule applies across all actions.
+   - `Perform Funeral` shows **only currently unlocked Plot Tiers (`1–5`)**, with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. It clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), clean **Plot Tier price** (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold` — no redundant `"Need X gold upfront"` text), **qualitative weakening wording** (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively` — raw percentages hidden), **3-way Consecration choice (None / Faith / Relic, paid upfront)**, and **Gold / Faith Earned**. The consecration choice comes first; **clicking/tapping a grave then performs the funeral immediately** (each grave shows its total cost, e.g. `0 Gold + 35 Faith`). Global Upfront Resource Rule applies across all actions.
 3. **Blacksmith Dialog (Gold):**
    - Tabs/sections: **Firearms** (buy, upgrade, equip Revolver / Blunderbuss / Crossbow + equip any rare zombie-dropped weapon/tool variants), **Funeral Tools** (upgrade funeral speed), **Supplies & Defenses** (HP Potions, Mana Potions, Iron Spikes, Lantern Posts).
 4. **Weapons Master Dialog (Gold):**

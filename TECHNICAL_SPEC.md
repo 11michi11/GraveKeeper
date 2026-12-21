@@ -130,7 +130,7 @@ The DOM UI container sits directly over the full-viewport Phaser canvas:
 #### Required UI Regions
 1. **Resources Bar (Top):** Compact top-screen HUD displaying Day/Night clock, active resource counts, Nights Survived, Begin Night trigger, and Pause menu.
 2. **Vitals & Context-Sensitive Bottom Bar:** Centered along the bottom edge with safe clearance from mobile left/right thumb stick zones. Stacks prominent **HP (left) and Mana (right)** bars matched to the exact width of the bottom bar directly above the action bar. During **Day**, hides combat potions & skill slots and renders the **Daytime Building Bar** (selectable defense slots: Iron Spikes, Lantern Post with inventory counts; placing one structure exits Build Mode immediately). During **Night**, switches back to the full **Combat Skill Bar** (`[HP Pot] [S1–S4] [MP Pot]`, cooldown overlays, Mana costs, touch targets `>= 44×44px`, desktop hotkey hints).
-3. **Action Dialogs:** Contextual overlay cards/modals for narrative prompts, interactable choices, or upgrade actions. Opening an action dialog cleanly suspends combat input (and pauses or slows the simulation as defined by gameplay specs).
+3. **Action Dialogs:** Contextual overlay cards/modals for narrative prompts, interactable choices, or upgrade actions, all built on the shared `DialogFrame` component (title bar with red X, opening-tap guard). Opening an action dialog cleanly suspends combat input (and pauses or slows the simulation as defined by gameplay specs).
 
 #### Bridge Communication Rules
 - **Game → UI (State Snapshots & Events):** Emit updates only when values change or at a throttled cadence (e.g., 10–15 Hz for smooth cooldown bars) rather than triggering DOM updates on every 60 FPS frame.

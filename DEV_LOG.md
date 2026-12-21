@@ -26,7 +26,30 @@ Chronological log of implementation progress, architectural & art-direction deci
 
 ---
 
-## Entry 25 — 2026-12-21 · Mist on the GPU + Performance Recorder (DONE, desktop daytime confirmed, phone test pending)
+## Entry 26 — 2026-12-21 · Dialogs: Red X, One-Tap Funerals, No Scrolling on Phones (DONE, awaiting phone playtest)
+
+User feedback from phone testing: the `Perform Funeral` dialog does not fit a phone screen without scrolling. New design rule: no Cancel/Close buttons, a red X in the top right corner instead; tapping a grave performs the funeral at once. Same on desktop and mobile.
+
+### What Changed
+- New `src/ui/components/DialogFrame.tsx`: shared frame for all dialogs with the red X, a title bar that stays visible, and a guard so the tap (or double tap) that opens a dialog cannot press anything in it.
+- `Dialogs.tsx`: all dialogs use the frame; Cancel/Close buttons removed. `Perform Funeral`: consecration first, then one tap on a grave performs the funeral; each grave shows its total cost. Game Over has no X (the player must choose). Pause keeps Resume next to the X.
+- `styles.css`: on short screens, graves stand side by side and spacing is tighter.
+- Specs: new Dialog Design Rules in `UI_AND_CONTROLS_SPEC.md` Section 6, also binding for the Milestone 5 station dialogs.
+
+### Verification
+- `tsc --noEmit` 0 errors; `vitest run` 19 test files, 168/168 tests passing; `vite build` clean and starts in headless Chrome.
+- Headless Chrome, 10 dialog states at 832x354, 750x319, 667x331, 568x320, 1280x720 and 3440x1277: none needs scrolling, including all 5 grave tiers. Touch taps: opening tap and double tap perform no funeral, a deliberate tap performs one with the chosen consecration, the X closes. No automated tests for this in the repo (no browser test setup).
+- Not tested on a real phone yet.
+
+### Still Open From Milestone 4 (found when checking the plan against the code)
+- Rare items: a second copy can drop while the first is still on the ground.
+- The plan says zombies, bullets and effects are pooled; the code creates and destroys them. Correct the plan, build pooling only if crowded nights stutter.
+- Ground stays black after the phone drops the graphics context (see Entry 25).
+- Crowded, multi-night playtest on desktop and phone.
+
+---
+
+## Entry 25 — 2026-12-21 · Mist on the GPU + Performance Recorder (DONE, confirmed on desktop and phone; crowded night not measured)
 
 Reason: about 20 FPS on the user's 3440x1440 desktop. Measured cause: computing the mist on the processor (~98 ms per frame).
 
@@ -39,9 +62,11 @@ Reason: about 20 FPS on the user's 3440x1440 desktop. Measured cause: computing 
 - Same view before and after (5 places, incl. a half-finished unlock dissolve): 0.06-0.23% of pixels differ by more than 8/255.
 - Headless Chrome on an RTX 3080, same script: 3440x1440 Courtyard 9 -> 209 FPS, 1920x1080 13 -> 215 FPS; mist now ~0.1 ms of processor time per frame.
 - Checked: resizing, phone-sized view, Zone unlock, scene restart, no-WebGL mode, recorder buttons and copied report.
-- **Not tested on a real phone.**
+- Tested on a real phone by the user (report below).
 
 **User report, desktop, daytime (2026-12-21):** 3440x1277 in Brave, Courtyard + Zone 1, 13.4 s, 0 zombies: average 240 FPS, worst frame 4.6 ms, no frame below 60 FPS. Processor time per frame: mist 0.04 ms, lighting 0.71 ms, draw 0.79 ms. The ~20 FPS problem is fixed for daytime. Still to measure: night combat and a phone.
+
+**User report, Android phone (2026-12-21):** 832x354 at pixel ratio 2.8 in Brave, Courtyard + Zone 1, day and night, 19.2 s, at most 1 zombie: average 79 FPS, median frame 12.8 ms, 99% under 17.5 ms, worst 23.2 ms, 0.9% of frames below 60 FPS, none below 30. Processor time per frame: update 0.84 ms (mist 0.10, lighting 0.63), draw 2.50 ms; one 8.4 ms combat spike. Meets the 60 FPS target in light play. Still to measure: a crowded night and long sessions (heat).
 
 **Found, not fixed (existing):** if the browser drops the graphics context (can happen on phones), the mist recovers but the pre-baked ground stays black until the scene restarts.
 

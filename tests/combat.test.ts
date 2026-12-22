@@ -140,13 +140,13 @@ describe('computeWeaponShotSpecs', () => {
     expect(standard[2]!.angleRad).toBeCloseTo(0, 6);
     expect(standard[4]!.angleRad).toBeCloseTo(halfSpreadRad, 6);
     expect(standard[0]!.burnDps).toBe(0);
-    expect(standard[0]!.knockbackPx).toBeCloseTo(84, 6);
+    expect(standard[0]!.knockbackPx).toBeCloseTo(84 / 5, 6);
 
     const hellfire = computeWeaponShotSpecs('blunderbuss', 1, 0, 'hellfire_blunderbuss');
     expect(hellfire).toHaveLength(5);
     expect(hellfire[0]!.burnDps).toBe(6);
     expect(hellfire[0]!.burnDurationSec).toBe(2.0);
-    expect(hellfire[0]!.knockbackPx).toBeCloseTo(84 * 1.3, 6);
+    expect(hellfire[0]!.knockbackPx).toBeCloseTo((84 * 1.3) / 5, 6);
   });
 
   it('computes Crossbow pierce and Sanctified Crossbow +2 pierce bonus', () => {
@@ -168,8 +168,9 @@ describe('computeDamageAgainstZombie', () => {
     expect(computeDamageAgainstZombie(20, 'ghoul', 'silver_revolver')).toBe(20);
   });
 
-  it('applies sanctified_crossbow +20% bonus inside lantern light', () => {
-    expect(computeDamageAgainstZombie(30, 'shambler', 'sanctified_crossbow', true)).toBe(36);
+  it('adds 20% in lantern light, and 20% more for sanctified_crossbow', () => {
+    expect(computeDamageAgainstZombie(30, 'shambler', null, true)).toBe(36);
+    expect(computeDamageAgainstZombie(30, 'shambler', 'sanctified_crossbow', true)).toBe(43);
     expect(computeDamageAgainstZombie(30, 'shambler', 'sanctified_crossbow', false)).toBe(30);
   });
 });

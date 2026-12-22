@@ -3,6 +3,7 @@ import type { FirearmId, RareItemId, ZoneId } from './types';
 export interface FirearmDefinition {
   id: FirearmId;
   name: string;
+  description: string;
   unlockZone: ZoneId;
   buyCost: number;
   baseDamage: number;
@@ -12,6 +13,7 @@ export interface FirearmDefinition {
   rangePx: number;
   projectileSpeedPx: number;
   pierceCount: number;
+  /** Push per shot; pellets share it equally. */
   knockbackPx: number;
   upgradeDamagePctPerLevel: number;
   upgradeCosts: readonly [number, number, number, number];
@@ -30,6 +32,8 @@ export interface RareItemDefinition {
   name: string;
   slot: 'funeral_tool' | 'firearm';
   baseFirearmId?: FirearmId;
+  /** Rare guns: what the Blacksmith pays for a level 1 copy. */
+  sellGold?: number;
   description: string;
   funeralTimeDeltaHours?: number;
   graveWeakeningPct?: number;
@@ -54,6 +58,7 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
   revolver: {
     id: 'revolver',
     name: 'Revolver',
+    description: 'Reliable all-rounder: accurate, quick shots at medium range.',
     unlockZone: 1,
     buyCost: 0,
     baseDamage: 14,
@@ -70,6 +75,7 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
   blunderbuss: {
     id: 'blunderbuss',
     name: 'Blunderbuss',
+    description: 'Wide blast of 5 pellets that pushes back. Best up close.',
     unlockZone: 2,
     buyCost: 160,
     baseDamage: 9,
@@ -86,6 +92,7 @@ export const FIREARMS: Record<FirearmId, FirearmDefinition> = {
   crossbow: {
     id: 'crossbow',
     name: 'Crossbow',
+    description: 'Strong long-range bolt that passes through 2 enemies.',
     unlockZone: 3,
     buyCost: 280,
     baseDamage: 34,
@@ -120,7 +127,7 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     id: 'blessed_spade',
     name: 'Blessed Spade',
     slot: 'funeral_tool',
-    description: '-0.5h funeral duration; graves dug with it spawn zombies with -15% HP.',
+    description: 'Funerals take 0.5 h less, and zombies from graves dug with it have 15% less health.',
     funeralTimeDeltaHours: -0.5,
     graveWeakeningPct: 0.15,
   },
@@ -128,7 +135,7 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     id: 'gilded_shovel',
     name: "Gilded Undertaker's Shovel",
     slot: 'funeral_tool',
-    description: '-0.5h funeral duration; +20% Gold and Faith earned from funerals.',
+    description: 'Funerals take 0.5 h less and pay 20% more Gold and Faith.',
     funeralTimeDeltaHours: -0.5,
     funeralRewardBonusPct: 0.2,
   },
@@ -137,7 +144,8 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     name: 'Silver-Lined Revolver',
     slot: 'firearm',
     baseFirearmId: 'revolver',
-    description: '+25% bonus damage against Dread Brutes and Blight Spitters.',
+    description: '25% more damage to Dread Brutes and Blight Spitters.',
+    sellGold: 100,
     bonusVsHeavyPct: 0.25,
   },
   hellfire_blunderbuss: {
@@ -145,7 +153,8 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     name: 'Hellfire Blunderbuss',
     slot: 'firearm',
     baseFirearmId: 'blunderbuss',
-    description: 'Pellets ignite undead for 6 DPS (2s) and deal +30% knockback.',
+    description: 'Sets zombies on fire (6 damage per second for 2 s) and pushes 30% harder.',
+    sellGold: 160,
     burnDps: 6,
     burnDurationSec: 2.0,
     knockbackBonusPct: 0.3,
@@ -155,7 +164,8 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     name: 'Sanctified Crossbow',
     slot: 'firearm',
     baseFirearmId: 'crossbow',
-    description: 'Bolts pierce +2 extra enemies and deal +20% damage inside Lantern light.',
+    description: 'Bolts pass through 4 enemies and deal 20% more damage in lantern light.',
+    sellGold: 220,
     extraPierce: 2,
     lanternLightBonusPct: 0.2,
   },

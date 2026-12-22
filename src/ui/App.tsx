@@ -44,10 +44,15 @@ export function App({ bridge }: AppProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const current = bridge.getState();
+      if (event.code === 'KeyI' && !event.repeat) {
+        const isOpen = current.activeDialog?.kind === 'player';
+        bridge.dispatchIntent({ type: isOpen ? 'CLOSE_DIALOG' : 'OPEN_PLAYER_SCREEN' });
+        return;
+      }
       if (event.key !== 'Escape') {
         return;
       }
-      const current = bridge.getState();
       if (current.screen !== 'playing') {
         if (current.activeDialog) {
           bridge.dispatchIntent({ type: 'CLOSE_DIALOG' });
@@ -60,7 +65,8 @@ export function App({ bridge }: AppProps) {
         kind === 'funeral' ||
         kind === 'occupiedGrave' ||
         kind === 'tilePicker' ||
-        kind === 'station'
+        kind === 'station' ||
+        kind === 'player'
       ) {
         bridge.dispatchIntent({ type: 'CLOSE_DIALOG' });
       } else if (kind === 'settings') {

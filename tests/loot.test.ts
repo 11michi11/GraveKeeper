@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { RareItemId } from '../src/data';
 import {
   ALL_RARE_ITEM_IDS,
   RECORDS_STORAGE_KEY,
   loadRecords,
   recordRunOutcome,
-  getUnavailableRareItems,
+  getDroppableRareItems,
   rollZombieLootDrops,
 } from '../src/game/core/loot';
 
@@ -38,7 +37,7 @@ describe('rollZombieLootDrops', () => {
     // Dread brute rates: relic 0.4, healingSoul 0.22, rareItem 0.05
     const drops = rollZombieLootDrops(
       'dread_brute',
-      new Set<RareItemId>(),
+      ALL_RARE_ITEM_IDS,
       createSequenceRng([0.1, 0.1, 0.01, 0.0]),
     );
 
@@ -50,43 +49,28 @@ describe('rollZombieLootDrops', () => {
     expect(drops.every((d) => ['relic', 'healing_soul', 'rare_item'].includes(d.kind))).toBe(true);
   });
 
-  it('skips already-owned rare items and picks only unowned ones', () => {
-    const owned = new Set<RareItemId>([
-      'blessed_spade',
-      'gilded_shovel',
-      'silver_revolver',
-      'hellfire_blunderbuss',
-    ]);
-    // Miss relic & soul, hit rareItem, pick index 0 from remaining [sanctified_crossbow]
-    const drops = rollZombieLootDrops(
-      'shambler',
-      owned,
-      createSequenceRng([0.99, 0.99, 0.001, 0.5]),
+  it('drops rare guns again and again, but each rare spade only once', () => {
+    const droppable = getDroppableRareItems(
+      ['blessed_spade'],
+      [
+        { kind: 'relic' },
+        { kind: 'rare_item', rareItemId: 'silver_revolver' },
+        { kind: 'rare_item', rareItemId: 'gilded_shovel' },
+      ],
     );
+    expect(droppable).toEqual(['silver_revolver', 'hellfire_blunderbuss', 'sanctified_crossbow']);
 
-    expect(drops).toEqual([{ kind: 'rare_item', rareItemId: 'sanctified_crossbow' }]);
-  });
-
-  it('never drops a second copy of a rare item that still lies on the ground', () => {
-    const unavailable = getUnavailableRareItems(new Set(['blessed_spade']), [
-      { kind: 'relic' },
-      { kind: 'rare_item', rareItemId: 'silver_revolver' },
-    ]);
-    expect([...unavailable].sort()).toEqual(['blessed_spade', 'silver_revolver']);
-
+    const seen = new Set<string>();
     for (let i = 0; i < 100; i++) {
-      const rolls = [0.99, 0.99, 0, i / 100];
-      const drops = rollZombieLootDrops('dread_brute', unavailable, () => rolls.shift() ?? 0.99);
+      const drops = rollZombieLootDrops(
+        'dread_brute',
+        droppable,
+        createSequenceRng([0.99, 0.99, 0, i / 100]),
+      );
       expect(drops).toHaveLength(1);
-      expect(['blessed_spade', 'silver_revolver']).not.toContain(drops[0]!.rareItemId);
+      seen.add(drops[0]!.rareItemId!);
     }
-  });
-
-  it('falls back to a guaranteed relic when all 5 rare items are already owned', () => {
-    const allOwned = new Set<RareItemId>(ALL_RARE_ITEM_IDS);
-    const drops = rollZombieLootDrops('dread_brute', allOwned, createSequenceRng([0.99, 0.99, 0.01]));
-
-    expect(drops).toEqual([{ kind: 'relic' }]);
+    expect([...seen].sort()).toEqual([...droppable].sort());
   });
 });
 

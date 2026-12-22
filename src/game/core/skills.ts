@@ -1,0 +1,158 @@
+import { SKILLS, type SkillId } from '../../data';
+
+const POWER_PER_LEVEL = 0.25;
+const EVADE_COOLDOWN_PER_LEVEL_SEC = 1;
+const CHAINS_HOLD_PER_LEVEL_SEC = 0.5;
+const SHOVEL_ARC_HALF_RAD = (70 * Math.PI) / 180;
+/** Zombies this close are hit by the shovel even slightly behind the swing. */
+const SHOVEL_CONTACT_PX = 28;
+
+/** Sanctuary Ward: movement speed while the ward lasts. */
+export const WARD_SPEED_MULT = 1.2;
+export const FAN_VOLLEY_SHOTS = 7;
+const FAN_VOLLEY_SPREAD_RAD = Math.PI / 3;
+
+export interface SkillStats {
+  /** Damage, or shield strength for Sanctuary Ward. */
+  readonly power: number;
+  readonly cooldownSec: number;
+  readonly manaCost: number;
+  readonly durationSec: number;
+}
+
+/** Final numbers of a skill at level 1-3. */
+export function getSkillStats(skillId: SkillId, level: number): SkillStats {
+  const def = SKILLS[skillId];
+  const extraLevels = Math.max(0, level - 1);
+  const isEvade = skillId === 'evade_roll';
+  const isChains = skillId === 'hallowed_chains';
+  return {
+    power: Math.round(def.basePower * (1 + extraLevels * POWER_PER_LEVEL)),
+    cooldownSec: def.cooldownSec - (isEvade ? extraLevels * EVADE_COOLDOWN_PER_LEVEL_SEC : 0),
+    manaCost: def.manaCost,
+    durationSec: def.durationSec + (isChains ? extraLevels * CHAINS_HOLD_PER_LEVEL_SEC : 0),
+  };
+}
+
+/** Everything skills change on the Keeper during one night. */
+export interface SkillRuntime {
+  readonly cooldowns: Readonly<Partial<Record<SkillId, number>>>;
+  readonly shieldHp: number;
+  readonly wardRemainingSec: number;
+  readonly dashRemainingSec: number;
+  /** Dash velocity in pixels per second. */
+  readonly dashVx: number;
+  readonly dashVy: number;
+}
+
+export const IDLE_SKILL_RUNTIME: SkillRuntime = {
+  cooldowns: {},
+  shieldHp: 0,
+  wardRemainingSec: 0,
+  dashRemainingSec: 0,
+  dashVx: 0,
+  dashVy: 0,
+};
+
+export function isAnySkillActive(runtime: SkillRuntime): boolean {
+  return (
+    runtime.wardRemainingSec > 0 ||
+    runtime.dashRemainingSec > 0 ||
+    Object.keys(runtime.cooldowns).length > 0
+  );
+}
+
+export function stepSkillRuntime(runtime: SkillRuntime, dtSec: number): SkillRuntime {
+  if (!isAnySkillActive(runtime)) {
+    return runtime;
+  }
+  const cooldowns: Partial<Record<SkillId, number>> = {};
+  for (const [id, remaining] of Object.entries(runtime.cooldowns) as [SkillId, number][]) {
+    if (remaining > dtSec) {
+      cooldowns[id] = remaining - dtSec;
+    }
+  }
+  const wardRemainingSec = Math.max(0, runtime.wardRemainingSec - dtSec);
+  return {
+    ...runtime,
+    cooldowns,
+    wardRemainingSec,
+    shieldHp: wardRemainingSec > 0 ? runtime.shieldHp : 0,
+    dashRemainingSec: Math.max(0, runtime.dashRemainingSec - dtSec),
+  };
+}
+
+export type SkillCastCheck = 'ready' | 'cooldown' | 'mana';
+
+export function checkSkillCast(
+  runtime: SkillRuntime,
+  skillId: SkillId,
+  mana: number,
+): SkillCastCheck {
+  if ((runtime.cooldowns[skillId] ?? 0) > 0) {
+    return 'cooldown';
+  }
+  return mana >= SKILLS[skillId].manaCost ? 'ready' : 'mana';
+}
+
+/** Starts the cooldown and any effect on the Keeper. `dashAngleRad` is used by Evade Roll. */
+export function startSkill(
+  runtime: SkillRuntime,
+  skillId: SkillId,
+  level: number,
+  dashAngleRad: number,
+): SkillRuntime {
+  const stats = getSkillStats(skillId, level);
+  const next = {
+    ...runtime,
+    cooldowns: { ...runtime.cooldowns, [skillId]: stats.cooldownSec },
+  };
+  if (skillId === 'sanctuary_ward') {
+    return { ...next, shieldHp: stats.power, wardRemainingSec: stats.durationSec };
+  }
+  if (skillId === 'evade_roll') {
+    const speedPx = SKILLS.evade_roll.rangePx / stats.durationSec;
+    return {
+      ...next,
+      dashRemainingSec: stats.durationSec,
+      dashVx: Math.cos(dashAngleRad) * speedPx,
+      dashVy: Math.sin(dashAngleRad) * speedPx,
+    };
+  }
+  return next;
+}
+
+/** The holy shield takes damage first; the rest reaches the Keeper's HP. */
+export function absorbDamage(
+  runtime: SkillRuntime,
+  damage: number,
+): { readonly runtime: SkillRuntime; readonly hpDamage: number } {
+  const absorbed = Math.min(runtime.shieldHp, damage);
+  return {
+    runtime: absorbed > 0 ? { ...runtime, shieldHp: runtime.shieldHp - absorbed } : runtime,
+    hpDamage: damage - absorbed,
+  };
+}
+
+/** Whether a zombie at the given offset from the Keeper is hit by a shovel swing. */
+export function isInShovelArc(
+  offsetX: number,
+  offsetY: number,
+  aimAngleRad: number,
+  zombieRadiusPx: number,
+): boolean {
+  const distance = Math.hypot(offsetX, offsetY);
+  if (distance <= SHOVEL_CONTACT_PX) {
+    return true;
+  }
+  if (distance - zombieRadiusPx > SKILLS.shovel_sweep.rangePx) {
+    return false;
+  }
+  const diff = Math.atan2(offsetY, offsetX) - aimAngleRad;
+  return Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) <= SHOVEL_ARC_HALF_RAD;
+}
+
+/** Direction of each Fan Volley shot, from one edge of the fan to the other. */
+export function getFanVolleyAngle(aimAngleRad: number, shotIndex: number): number {
+  return aimAngleRad + FAN_VOLLEY_SPREAD_RAD * (shotIndex / (FAN_VOLLEY_SHOTS - 1) - 0.5);
+}

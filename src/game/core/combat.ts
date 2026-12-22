@@ -1,4 +1,5 @@
 import {
+  DEFENSES,
   FIREARMS,
   PLOT_TIERS,
   RARE_ITEMS,
@@ -203,7 +204,7 @@ export function computeWeaponShotSpecs(
 
   const damage = Math.max(1, Math.round(def.baseDamage * levelMult));
   const pierceCount = def.pierceCount + (rare?.extraPierce ?? 0);
-  const knockbackPx = def.knockbackPx * (1 + (rare?.knockbackBonusPct ?? 0));
+  const knockbackPx = (def.knockbackPx * (1 + (rare?.knockbackBonusPct ?? 0))) / def.pellets;
   const burnDps = rare?.burnDps ?? 0;
   const burnDurationSec = rare?.burnDurationSec ?? 0;
   const spreadRad = (def.spreadDeg * Math.PI) / 180;
@@ -257,8 +258,11 @@ export function computeDamageAgainstZombie(
     dmg *= 1 + (RARE_ITEMS.silver_revolver.bonusVsHeavyPct ?? 0);
   }
 
-  if (equippedRareFirearm === 'sanctified_crossbow' && insideLanternLight) {
-    dmg *= 1 + (RARE_ITEMS.sanctified_crossbow.lanternLightBonusPct ?? 0);
+  if (insideLanternLight) {
+    dmg *= 1 + DEFENSES.lantern_post.damageAmpPct;
+    if (equippedRareFirearm === 'sanctified_crossbow') {
+      dmg *= 1 + (RARE_ITEMS.sanctified_crossbow.lanternLightBonusPct ?? 0);
+    }
   }
 
   return Math.max(1, Math.round(dmg));

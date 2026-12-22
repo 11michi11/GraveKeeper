@@ -6,7 +6,7 @@ Chronological log of implementation progress, architectural & art-direction deci
 
 ---
 
-## Current Snapshot (2026-12-21)
+## Current Snapshot (2026-12-22)
 
 | Milestone | Status | Notes |
 | :--- | :--- | :--- |
@@ -15,14 +15,123 @@ Chronological log of implementation progress, architectural & art-direction deci
 | **M2.5 — Hi-Bit PNG Overhaul & Visual Cohesion** | Done (code complete; 5 remaining Nano Banana sheets queued for Dec 25 reset) | Option B unified walls + 7-frame `gate_pillars.png`, centered Courtyard (`x = 48.0`), locked-zone & permanent outer `VOID` Cold-Slate mist with protruding trees/boulders/monuments, and animated Day → Dusk → Night lighting & glowing light pools complete. *(Tiers 4–5 grave art & 3 M4 zombie sheets queued for Dec 25 Nano Banana quota reset.)* |
 | **M3 — Day Phase Loop, Funerals, Building Bar & Zone Unlocks** | Done | 5 Grave Tiers (1/Zone, unlocked-only simplified `Perform Funeral` dialog, qualitative weakening copy), global upfront resource rule + 3-way Faith/Relic/None consecration during funerals, Dusk at `20:00` with manual Chapel Bell night trigger, coordinate footers removed from all dialogs, and Daytime Building Bar (replacing combat skill bar/potions during Day, reach-gated ghost preview, single-placement auto-exit). |
 | **M4 — Night Combat, BFS, Firearms & Enemies** | Done (full loop confirmed by playtest) | BFS flow-field, staggered grave cluster spawner, 4 zombie archetypes (Option A tinted/scaled Shambler placeholders until Dec 25), starter Revolver twin-stick combat (no auto-aim), `0.6 s` i-frames, always-visible HP bars, `1.0 s` floating damage numbers, last-zombie edge indicator, loot + Dawn magnet, Dawn loop, Game Over + `localStorage` best record, Chapel Bell Night start fix, and `0 Gold` Tier 1 label. |
-| **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | Next Up | Blacksmith (Blunderbuss, Crossbow, tools, potions, defenses), Weapons Master, Chapel Altar, Sacrificial Altar, 10 progressive skills, 4-slot loadout & Pause-to-Aim targeting. |
-| **M6 — Defenses Lifecycle & Audio** | Planned | Defense combat ticks/durability burn-down, upgrades & Web Audio SFX/ambient *(Day/Dusk/Night atmospheric lighting completed early in Entry 17)*. |
+| **M5 — Daytime Stations, 10 Skills & Pause-to-Aim** | In progress (steps 1 and 2 of 4 done and playtested; step 3, the Keeper Screen, done and awaiting playtest) | Blacksmith (Blunderbuss, Crossbow, tools, potions, defenses), Weapons Master, Chapel Altar, Sacrificial Altar, 10 progressive skills, 4-slot loadout & Pause-to-Aim targeting. |
+| **M6 — Audio** | Planned | Web Audio SFX/ambient *(working defenses, wear and upgrades moved to M5, Entry 29; lighting completed early in Entry 17)*. |
 | **M7 — Saves, PWA & Polish** | Planned | Run save/continue (`localStorage`), final polish *(PWA installability & fullscreen completed early in Entry 18)*. |
 
-**Latest Verified Build (Entry 25 — GPU Mist & Performance Recorder, awaiting playtest, not committed):**
+**Latest Verified Build (Entry 31 — Keeper Screen, awaiting playtest, committed 2026-12-22):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **19 test files, 168/168 tests passing**
+- `vitest run`: **22 test files, 188/188 tests passing**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 32 — 2026-12-22 · Session Close (handover)
+
+The session ends here; the next one starts fresh. Nothing below is committed.
+
+### State
+- **Milestone 5:** steps 1 (shops) and 2 (instant skills) are done and were playtested by the user; step 3 (Keeper Screen) is done and **not yet playtested**; step 4 (pause-to-aim and the 6 aimed skills) is **not started**.
+- **Git:** Milestone 5 steps 1–3 (Entries 29–31) committed and pushed straight to `main` on 2026-12-22 at the user's request (rechecked: `tsc` 0 errors, `vitest` 22 files / 188 tests passing).
+- **Specs** match the code as of Entry 31 (rechecked in this entry: top-bar Keeper button, rare drop rule, M4 notes).
+- **Temporary QA still in the game:** DEV QA panel / Debug drawer (zone unlocks, lighting moods, `+ Riches`, `+ Rare items`, performance recorder). Remove before release.
+- **Placeholders:** names instead of the 14 icons; enlarged in-game Keeper instead of a portrait; zombie tints. All wait for Nano Banana (Dec 25 batch) and the user's approval.
+- **Known gaps:** nothing tested on a real phone since Entry 26 (the third-finger skill tap in particular); balance waits for Milestone 7.
+
+### Next Steps
+1. User playtests step 3 (Keeper Screen, copies, selling).
+2. Commit and push steps 1–3 when asked.
+3. Step 4: pause-to-aim state machine, 6 aimed skills (data and level rules already in `src/data/skills.ts` and `src/game/core/skills.ts`), then remove the "Aimed skills start working…" message in `GameplayScene.useSkillSlot`.
+
+See `RETROSPECTIVE.md` for lessons from this session.
+
+---
+
+## Entry 31 — 2026-12-21 · Milestone 5 Step 3: Keeper Screen (DONE, awaiting playtest, not committed)
+
+The user playtested steps 1 and 2 and found that gear and skills are hard to manage without a player screen. It becomes step 3; aimed skills become step 4.
+
+### User Decisions
+- One dialog with two tabs, **Equipment** and **Skills**. Changes only by day; at night it pauses the game and is view-only.
+- One gun is carried per night, chosen on the Equipment tab. **Shops only sell and upgrade**: their equip buttons and slot pickers go away.
+- **Copies of guns are allowed**, each with its own level. Rare guns can drop again (replaces the "no duplicate rare drops" rule for guns) and the Blacksmith keeps selling owned normal guns.
+- The Blacksmith **buys guns back** for half of everything spent (purchase + upgrades); rare guns get a fixed value. The equipped gun cannot be sold.
+- Equipment tab: Keeper picture with slots around it. Until a Nano Banana portrait is approved, the existing in-game Keeper sprite is shown enlarged, as a placeholder.
+- The gun list may scroll: the only exception to the no-scrolling rule.
+- Skills tab: tap a skill, then a slot; two slotted skills swap places.
+
+### What Changed
+- **Rules:** `gear.ts` keeps a list of owned guns (id, gun, level) instead of one level per gun type; `loadout.ts` (new) equips guns, rare spades and skill slots; `shop.ts` only buys, upgrades and sells; `loot.ts` lets rare guns repeat and rare spades drop once.
+- **UI:** `PlayerDialog.tsx` (new), shared `ItemPicker.tsx`, Keeper button with a dot, `I` key. The gun lists scroll inside their own box. On narrow phones the top-right buttons use two rows instead of sliding to the left edge.
+- The Keeper picture is a **placeholder** (enlarged first frame of the in-game sprite).
+
+### Verification
+- `npm test`: 22 files, 188/188 passing (3 outdated drop tests became 1). `npm run build` clean.
+- Headless: 67 Keeper Screen and full Blacksmith views and 38 shop views fit at 832x354, 667x331, 568x320, 1280x720 and 3440x1277.
+- Real game, headless: equipping by day, refused at night and in shops; fight frozen while the screen is open; copies picked up and sold; the equipped rare gun is the one that fires. Not play-tested.
+
+### Next
+- Step 4: pause-to-aim and the 6 aimed skills.
+
+### Confirmed Details
+- "Keeper" button next to the menu button, or `I`; `I` or the red X closes it. A dot marks unseen new items.
+- Slots: gun and rare spade on one side, HP and Mana Potions on the other (counts only); spikes, lanterns, Max HP and Max Mana below. Spade upgrades stay permanent; a rare spade adds its bonus and drops only once.
+- The free starting Revolver cannot be sold and no normal Revolver copies are offered.
+- Rare guns: never bought, drop **without limit**, spares sell for 100 / 160 / 220 Gold (Silver / Hellfire / Sanctified) + half the upgrade costs.
+- Selling takes two taps (exception to the one-tap rule: it cannot be undone).
+- New guns are never equipped automatically. Tapping the slot that holds the selected skill empties it.
+
+---
+
+## Entry 30 — 2026-12-21 · Milestone 5 Step 2: Skill Bar & 4 Instant Skills (DONE, playtested, not committed)
+
+Shovel Sweep, Evade Roll, Fan Volley and Sanctuary Ward, with cooldowns and Mana. Step 1 (Entry 29) is still uncommitted.
+
+### What Changed
+- **`src/game/core/skills.ts` (new):** skill numbers by level, cooldowns, shield, roll, shovel arc, volley fan.
+- **`NightCombatManager.ts`:** shovel hit and swing, 7-shot volley, ward ring. The effects are drawn in code.
+- **`GameplayScene.ts`:** keys `1`-`4` and taps use a slot; pays Mana, starts the cooldown; roll movement stops at walls; ward gives +20% speed; everything resets at Dawn and on a new run.
+- **Skill bar:** live cooldowns, remaining shield shown beside HP, wider slots so names fit. Skill and potion buttons react to the touch itself, because phones send no click for a third finger.
+- Aimed skills only show a message until step 3.
+
+### Verification
+- `npm test`: 22 files, 189/189 passing (6 new). `npm run build` clean.
+- Real game, headless: sweep 24 damage in front only; volley 7 shots for 10 Mana; roll 224 px with no damage taken, stops at walls; ward absorbs 35 and speeds walking from 288 to 346 px/s; too little Mana refuses the skill; roll shadows are removed.
+- Emulated phone at 568x320 and 832x354: a third finger triggers a skill once while two hold the sticks. Not tested on a real phone or play-tested.
+
+### Next
+- Step 3: pause-to-aim and the 6 aimed skills.
+
+---
+
+## Entry 29 — 2026-12-21 · Milestone 5 Step 1: Shops, Guns, Potions, Working Defenses (DONE, playtested, not committed)
+
+Milestone 5 is built in three steps, each playtested: **(1)** shops, both new guns, rare items, spades, potions, spikes and lanterns; **(2)** skill bar and the 4 instant skills; **(3)** pause-to-aim and the 6 aimed skills.
+
+User decisions (2026-12-21):
+- Skill upgrades (Lv 1-3): damage skills +25% damage per level; Sanctuary Ward +25% shield per level; Evade Roll cooldown -1 s per level; Hallowed Chains hold +0.5 s per level, and at Lv 3 also 20 damage per second to every caught zombie while the hold lasts.
+- Spikes and lanterns are sold now, with their combat effects, wear and upgrades moved here from Milestone 6.
+- A dropped rare gun can be used at once, even if its normal gun is not on sale yet. Every gun has its own upgrade level.
+- Gun skills are stopped by walls, holy skills pass through, Evade Roll passes zombies but not walls.
+- Skills, potions, spikes and lanterns use names until 14 Nano Banana icons exist (after Dec 25).
+- Gravebreaker ignores Brute knockback resistance; potions are not used at full HP/Mana; a learned skill fills the first free slot.
+- Balance (gold runs out after 100 graves) waits for Milestone 7.
+
+### What Changed
+- **Rules:** `gear.ts` (what the Keeper owns), `shop.ts` (one price check and one purchase function for all stations), `defenses.ts` (levels, wear, lantern light). All of it lives in `DaySimulationState`.
+- **Stations:** `StationDialog.tsx` for the Blacksmith (Guns, Spades, Supplies), Weapons Master, Chapel Altar (Spirit Skills, Sanctum), and Sacrificial Altar. One intent, `SHOP_ACTION`, replaces the four unused ones.
+- **Night:** the equipped gun and its level are used; Hellfire burning, lantern slow and extra damage, spike damage, slow and wear; lanterns burn down at Dawn; potions on `Q`/`E` or by tapping.
+- **Blunderbuss push:** the value counted for each of the 5 pellets, throwing zombies about 4 squares; it is now shared by the pellets.
+- A lantern's glow now has the same radius as its effect.
+- **Test panel (temporary):** `+ Riches` and `+ Rare items` replace the free starting spikes and lanterns.
+- Skills can be learned, upgraded and slotted, but **do nothing at night until step 2**.
+
+### Verification
+- `tsc --noEmit` 0 errors; `vitest run` 21 test files, 183/183 passing (13 new); `vite build` clean.
+- Headless: all 40 shop views fit without scrolling at 832x354, 667x331, 568x320, 1280x720 and 3440x1277. In the real game: buying, spike damage/slow/breaking after 20 hits, lantern slow/damage/burn-out after 3 nights, all 6 guns, and potions gave the expected numbers. Not play-tested.
+
+### Next
+- Step 2: the skill bar and the 4 instant skills.
 
 ---
 

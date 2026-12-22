@@ -158,7 +158,7 @@ Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 
 - **Max Mana Upgrades (Chapel Altar — Faith):** 5 levels (`+25 Max Mana` per level → up to `185 Max Mana`; costs `25 / 50 / 85 / 130 / 190 Faith`).
 
 ### 4.2 Gothic Firearms (Blacksmith — Gold)
-All firearms feature **infinite continuous firing** (no reload lock, **no auto-aim** — desktop holds Left Mouse Button toward the mouse cursor; mobile drags the right thumb stick past its outer threshold to fire continuously in the stick's aim direction). The starter **Revolver** is active in Milestone 4; **Blunderbuss** & **Crossbow** unlock via the Blacksmith in Milestone 5. Each firearm can be upgraded across **5 levels** (`+15% damage` per level, max upgrade level capped by `unlockedZone`).
+All firearms feature **infinite continuous firing** (no reload lock, **no auto-aim** — desktop holds Left Mouse Button toward the mouse cursor; mobile drags the right thumb stick past its outer threshold to fire continuously in the stick's aim direction). The starter **Revolver** is active in Milestone 4; **Blunderbuss** & **Crossbow** unlock via the Blacksmith in Milestone 5. Each firearm can be upgraded across **5 levels** (`+15% damage` per level, max level capped by `unlockedZone`). **Every gun has its own level:** a normal gun and its rare variant are upgraded separately (same prices). Knockback is per shot; pellets share it equally.
 
 | Firearm | Unlock Zone | Buy Cost | Base DMG | Fire Rate | Projectiles / Behavior | Range |
 | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -167,7 +167,7 @@ All firearms feature **infinite continuous firing** (no reload lock, **no auto-a
 | **Crossbow** | 3 | `280 Gold` | `34` | `1.5 /s` | 1 high-velocity bolt, pierces up to `2` enemies | `832 px` (13 squares) |
 
 ### 4.3 Rare Zombie-Dropped Weapons & Tools (Unique Modifiers)
-Dropped rarely by slain zombies (never sold for Gold; equippable via the Blacksmith loadout tab). Each rare item replaces/enhances its base weapon or funeral tool with a unique passive modifier:
+Dropped rarely by slain zombies. The Blacksmith never offers them for sale, but upgrades them and buys spare guns back. They are equipped on the Keeper Screen. A found rare gun can be equipped at once at level 1, even if its normal gun is not on sale or owned yet. Each rare item replaces/enhances its base weapon or funeral tool with a unique passive modifier:
 
 | Rare Item | Slot | Unique Passive Modifier |
 | :--- | :--- | :--- |
@@ -177,11 +177,32 @@ Dropped rarely by slain zombies (never sold for Gold; equippable via the Blacksm
 | **Hellfire Blunderbuss** | Firearm | Pellets apply a 2s burn (`6 DPS`) and `+30%` knockback. |
 | **Sanctified Crossbow** | Firearm | Bolts pierce `+2` extra enemies and deal `+20%` holy bonus damage inside Lantern light. |
 
+### 4.4 Owned Guns & Selling
+- Every owned gun is its own item with its own level (`1–5`), so several copies of a gun can have different levels. One gun is carried per night.
+- The starting **Revolver** is free, so no further normal Revolvers are sold, and it cannot be sold. The gun in use cannot be sold either.
+- **Sale value** (rounded down): half of the purchase price plus half of all upgrade costs paid. Rare guns count a fixed value instead of half the price:
+
+| Gun (Lv 1) | Sale Value |
+| :--- | :--- |
+| **Blunderbuss** | `80 Gold` |
+| **Crossbow** | `140 Gold` |
+| **Silver-Lined Revolver** | `100 Gold` |
+| **Hellfire Blunderbuss** | `160 Gold` |
+| **Sanctified Crossbow** | `220 Gold` |
+
 ---
 
 ## 5. Complete MVP Skill Roster (5 Martial + 5 Spirit)
 
 Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skill unlock per zone (**10 total skills**), scaling significantly in power for higher zones. Each learned skill can also be upgraded (`Lv 1 → Lv 3`) at its respective station.
+
+**Skill Upgrades (`Lv 1 → Lv 3`):**
+- **Damage skills:** `+25%` of the base damage per level.
+- **Sanctuary Ward:** `+25%` of the base shield per level.
+- **Evade Roll:** cooldown `-1 s` per level.
+- **Hallowed Chains:** hold `+0.5 s` per level (`2.5 / 3.0 / 3.5 s`). At **Lv 3** the chains also deal **`20 DMG` per second** to every caught zombie while the hold lasts (3 hits, `60 DMG`).
+
+**Walls:** Martial shots (*Fan Volley*, *Gravebreaker Shot*, *Lead Tempest*) are stopped by walls like bullets. Spirit skills pass through walls. *Evade Roll* passes through zombies but not walls. **Learning a skill** puts it into the first free slot automatically.
 
 ### 5.1 Martial Skills (Weapons Master — Gold)
 
@@ -190,7 +211,7 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 | **1** | **Shovel Sweep** | Instant (Aim Cone) | `45 Gold` | `4.0 s` | `0` | `140°` melee arc (`128 px` reach); `24 DMG` + strong knockback. |
 | **2** | **Evade Roll** | Instant (Move Dir) | `110 Gold` | `5.5 s` | `0` | Quick `224 px` dash with `0.35 s` invulnerability frames; passes through enemies. |
 | **3** | **Fan Volley** | Instant (Aim Cone) | `210 Gold` | `7.0 s` | `10` | Fires a rapid 7-shot spread (`60°`) dealing `18 DMG` per shot with mild knockback. |
-| **4** | **Gravebreaker Shot** | **Pause-to-Aim (Line)** | `340 Gold` | `9.5 s` | `15` | High-caliber piercing line (`896 px`); `95 DMG` to all zombies in line, breaks Brute armor. |
+| **4** | **Gravebreaker Shot** | **Pause-to-Aim (Line)** | `340 Gold` | `9.5 s` | `15` | High-caliber piercing line (`896 px`); `95 DMG` to all zombies in line, ignores knockback resistance (Brutes). |
 | **5** *(Endgame)* | **Lead Tempest** | **Pause-to-Aim (AoE Circle)** | `520 Gold` | `14.0 s` | `20` | Unleashes a `3.0 s` hail of silvered fire in a `224 px` radius (`220 total DMG` + heavy stagger/knockback). |
 
 ### 5.2 Spirit Skills (Chapel Altar — Faith)
@@ -198,7 +219,7 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 | Unlock Zone | Skill Name | Targeting | Learn Cost | Cooldown | Mana | MVP Effect (Lv 1 Baseline) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1** | **Sanctuary Ward** | Instant (Self Buff) | `25 Faith` | `10.0 s` | `20` | Grants a `35 HP` holy shield and `+20%` move speed for `5.0 s`. |
-| **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `176 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. |
+| **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `176 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. No damage before Lv 3. Held zombies cannot move but can still attack. |
 | **3** | **Consecrated Bolt** | **Pause-to-Aim (Line)** | `105 Faith` | `8.0 s` | `30` | Fires a piercing radiant beam (`832 px`, `64 px` wide) dealing `80 Holy DMG` to all struck enemies. |
 | **4** | **Lantern Flare** | **Pause-to-Aim (AoE Circle)** | `175 Faith` | `11.0 s` | `35` | Ignites a `192 px` zone for `4.5 s`, dealing `36 DPS` holy burn and weakening enemy damage by `25%`. |
 | **5** *(Endgame)* | **Divine Judgment** | **Pause-to-Aim (AoE Circle)** | `280 Faith` | `16.0 s` | `50` | Calls a pillar of dawn (`256 px` radius): `180 instant Holy DMG`, `2.0 s` stun, plus `40 DPS` consecrated ground for `4.0 s`. |
@@ -208,15 +229,15 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 ## 6. Defenses & Consumables (Blacksmith — Gold)
 
 ### 6.1 Free-Placed Defenses (Non-Pickable, With Durability)
-Once placed on an `ALLEY` square via the Tile Action Picker, defenses **cannot be picked up**. They wear down during Night combat and are destroyed when durability reaches `0` (freeing the square again). Blueprint upgrades unlock with graveyard zones and improve newly placed defenses (and scale damage/radius of active defenses).
+Once placed on an `ALLEY` square via the Daytime Building Bar, defenses **cannot be picked up**. They wear down during Night combat and are destroyed when durability reaches `0` (freeing the square again). Blueprint upgrades unlock with graveyard zones and improve newly placed defenses (and scale damage/radius of active defenses). Sold and fully working since Milestone 5. Each track goes from level 1 to 5, capped by `unlockedZone`. Durability upgrades apply to newly placed defenses; damage and radius upgrades apply to all of them at once.
 
 | Defense | Buy Cost | Base Effect | Durability Model | Upgrade Tracks (Unlocked per Zone 1–5) |
 | :--- | :---: | :--- | :--- | :--- |
-| **Iron Spikes** | `35 Gold` | Deals `12 DMG` per trigger (`0.6 s` tick) & slows zombies by `35%` while on tile. | **20 hits** (loses `1` durability per damage tick; breaks at `0`). | **Durability** (`+8 hits/lv`) & **Spike Damage** (`+5 DMG/lv`). |
+| **Iron Spikes** | `35 Gold` | Deals `12 DMG` to each zombie on the tile every `0.6 s` & slows zombies by `35%` while on tile. | **20 hits** (loses `1` durability per zombie hit; breaks at `0`). | **Durability** (`+8 hits/lv`) & **Spike Damage** (`+5 DMG/lv`). |
 | **Lantern Post** | `50 Gold` | Illuminates `192 px` radius (`3 squares`); zombies inside take `+20%` damage and move `20%` slower. | **3 Nights** (burns `1` oil/durability per survived night; burns out at `0`). | **Durability** (`+1 Night/lv`) & **Light Radius** (`+48 px/lv`). |
 
 ### 6.2 Potions (Blacksmith — Gold)
-- **HP Potion:** `25 Gold` — Restores **`45 HP`** immediately (`Q` on desktop / left potion tap button on mobile).
+- **HP Potion:** `25 Gold` — Restores **`45 HP`** immediately (`Q` on desktop / left potion tap button on mobile). Potions are only used at Night and never wasted at full HP/Mana.
 - **Mana Potion:** `25 Gold` — Restores **`45 Mana`** immediately (`E` on desktop / right potion tap button on mobile).
 
 ---
@@ -257,7 +278,7 @@ At the start of Night (`22:00`):
 | **Blight Spitter** | `18%` | `12%` | `1.5%` |
 | **Dread Brute** | `40%` | `22%` | `5.0%` |
 
-- Duplicate rare drops are automatically prevented (if a rolled rare item is already owned, it rerolls to an unowned rare item; if all rare items are owned, it converts to **`1 guaranteed Relic`**).
+- Rare **guns** can drop any number of times. Each rare **spade** drops once: while it is owned or lies on the ground, only the other rare items are rolled.
 
 ---
 
@@ -289,10 +310,10 @@ Three independent keys isolate run state, arcade records, and user preferences:
 - `potions`: `{ hp: number, mana: number }`
 - `defenseInventory`: `{ ironSpikes: number, lanternPosts: number }`
 - `keeper`:
-  - `equippedFirearmId`: string
+  - `equippedGunId`: number
   - `equippedToolId`: string
-  - `ownedFirearms`: `Record<string, { level: number }>`
-  - `ownedRareItems`: `string[]`
+  - `guns`: Array of `{ id: number, weaponId: string, level: number }` (rare variants and copies included)
+  - `ownedRareItems`: `string[]` (rare spades only)
   - `funeralSpeedLevel`: number
   - `maxManaLevel`: number
   - `learnedSkills`: `Record<string, { level: number }>`

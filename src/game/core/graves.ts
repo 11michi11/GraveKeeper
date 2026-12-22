@@ -24,6 +24,8 @@ import {
   getPlotTierConfig,
   type ResourceWallet,
 } from './economy';
+import { getDefenseMaxDurability } from './defenses';
+import { createInitialGear, type KeeperGear } from './gear';
 
 export interface GraveRecord {
   readonly plotId: string;
@@ -45,7 +47,7 @@ export interface PlacedDefenseState {
   readonly maxDurability: number;
 }
 
-export interface DaySimulationState {
+export interface DaySimulationState extends KeeperGear {
   readonly dayNumber: number;
   readonly nightsSurvived: number;
   readonly clockHours: number;
@@ -133,6 +135,7 @@ export function createInitialDayState(): DaySimulationState {
     graves: new Map(),
     defenseInventory: { iron_spikes: 0, lantern_post: 0 },
     placedDefenses: new Map(),
+    ...createInitialGear(),
   };
 }
 
@@ -428,7 +431,7 @@ export function placeDefense(
   }
 
   const key = defenseTileKey(tileX, tileY);
-  const maxDurability = DEFENSES[defenseType].baseDurability;
+  const maxDurability = getDefenseMaxDurability(state, defenseType);
   const defense: PlacedDefenseState = {
     key,
     tileX,

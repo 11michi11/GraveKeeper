@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { FuneralTierOption, GameBridge, GameIntent } from '../../bridge';
+import type { FuneralTierOption, GameBridge, GameIntent, SkillSlotHud } from '../../bridge';
 import { createInitialHudSnapshot } from '../../bridge';
 import {
   createGraveyardMap,
@@ -9,6 +9,7 @@ import {
   KEEPER_BASE_STATS,
   PLOT_TIERS,
   RARE_ITEMS,
+  SKILLS,
   TILE_SIZE,
   ZOMBIE_ARCHETYPES,
   type DefenseType,
@@ -18,9 +19,13 @@ import {
   type Phase,
   type PlotPlacement,
   type PlotTier,
+  type PotionType,
   type RareItemId,
-  type StationId,
+  type ShopAction,
+  type SkillSlotIndex,
+  type GearAction,
   type StationPlacement,
+  type Vec2,
   type ZoneId,
 } from '../../data';
 import { InputManager, STICK_MAX_RADIUS } from '../../input';
@@ -33,7 +38,20 @@ import {
   isWithinInteractionRange,
   startNextDay,
 } from '../core/dayLoop';
+import {
+  burnLanternsAtDawn,
+  getDefensePower,
+  wearDefenses,
+  type DefenseWearResult,
+} from '../core/defenses';
 import { calculateFuneralPayout, canAffordPlotTier } from '../core/economy';
+import {
+  collectRareItem,
+  drinkPotion,
+  getMaxMana,
+  getEquippedGun,
+  resolveWeapon,
+} from '../core/gear';
 import {
   canPlaceDefenseAt,
   consecrateGrave,
@@ -59,11 +77,24 @@ import {
   type WorldLightSource,
 } from '../core/lighting';
 import { loadRecords, recordRunOutcome } from '../core/loot';
+import { applyShopAction } from '../core/shop';
+import {
+  absorbDamage,
+  checkSkillCast,
+  getSkillStats,
+  IDLE_SKILL_RUNTIME,
+  isAnySkillActive,
+  startSkill,
+  stepSkillRuntime,
+  WARD_SPEED_MULT,
+  type SkillRuntime,
+} from '../core/skills';
+import { applyGearAction } from '../core/loadout';
 import { isZoneUnlocked } from '../core/zoneMist';
 import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
 import { GraveyardRenderer } from '../map/GraveyardRenderer';
 import { ZoneMistRenderer } from '../map/ZoneMistRenderer';
-import { NightCombatManager } from '../systems/NightCombatManager';
+import { NightCombatManager, type SkillAttack } from '../systems/NightCombatManager';
 
 const KEEPER_HALF_W = 18;
 const KEEPER_HALF_H = 16;
@@ -83,47 +114,18 @@ const HIGHLIGHT_ALLEY = 0x85c7eb;
 const HIGHLIGHT_OUT_OF_RANGE = 0x6b7382;
 
 const FPS_SAMPLE_INTERVAL_SEC = 0.25;
+const SKILL_HUD_INTERVAL_SEC = 0.1;
+const ROLL_GHOST_INTERVAL_SEC = 0.06;
+
+const FACING_ANGLES: Record<FacingDirection, number> = {
+  right: 0,
+  down: Math.PI / 2,
+  left: Math.PI,
+  up: -Math.PI / 2,
+};
 
 const PLOT_TIER_ORDER: readonly PlotTier[] = [1, 2, 3, 4, 5];
 const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
-
-const STATION_PREVIEW_COPY: Record<
-  Exclude<StationId, 'chapel_bell'>,
-  { subtitle: string; detailLines: readonly string[] }
-> = {
-  blacksmith: {
-    subtitle: 'Forge & Graveyard Supplies',
-    detailLines: [
-      'Upgrade Funeral Tools to shorten burial hours.',
-      'Purchase Iron Spikes, Lantern Posts, and HP/Mana Potions.',
-      'Full station shop unlocks in Milestone 5.',
-    ],
-  },
-  weapons_master: {
-    subtitle: 'Armory & Firearms Bench',
-    detailLines: [
-      'Buy and upgrade Revolver, Blunderbuss, and Crossbow firearms.',
-      'Equip rare weapons dropped by slain undead.',
-      'Full armory shop unlocks in Milestone 5.',
-    ],
-  },
-  chapel_altar: {
-    subtitle: 'Sanctum of Faith & Active Skills',
-    detailLines: [
-      'Spend Faith to learn active combat skills and expand Max Mana.',
-      'Equip up to 4 skills into your hotbar.',
-      'Full altar menu unlocks in Milestone 5.',
-    ],
-  },
-  sacrificial_altar: {
-    subtitle: 'Relic Consecration Brazier',
-    detailLines: [
-      'Unlock with Faith to convert spare Relics into Faith.',
-      'Provides steady Faith income during late-game nights.',
-      'Full sacrificial rites unlock in Milestone 5.',
-    ],
-  },
-};
 
 interface RunStats {
   totalFunerals: number;
@@ -164,10 +166,14 @@ export class GameplayScene extends Phaser.Scene {
   private lightingState: LightingState = createLightingState('day');
   private activeBuildDefense: DefenseType | null = null;
   private readonly plotsById = new Map<string, PlotPlacement>();
-  private readonly ownedRareItems = new Set<RareItemId>();
 
   private keeperHp: number = KEEPER_BASE_STATS.baseHp;
   private keeperMana: number = KEEPER_BASE_STATS.baseMaxMana;
+  private skillRuntime: SkillRuntime = IDLE_SKILL_RUNTIME;
+  /** Slot pressed since the last frame; it is used in the next one. */
+  private pressedSkillSlot: SkillSlotIndex | null = null;
+  private skillHudTimerSec = 0;
+  private rollGhostTimerSec = 0;
   private zombiesRemaining = 0;
   private readonly perf = new PerfRecorder(); // TEMPORARY QA
   private runStats: RunStats = {
@@ -203,10 +209,9 @@ export class GameplayScene extends Phaser.Scene {
     this.bridge.setRecords(records.bestNightsSurvived, this.bridge.getState().hasSavedRun);
 
     this.phase = 'day';
-    this.dayState = this.createRunDayState();
+    this.dayState = createInitialDayState();
     this.lightingState = createLightingState('day');
     this.activeBuildDefense = null;
-    this.ownedRareItems.clear();
     this.keeperHp = KEEPER_BASE_STATS.baseHp;
     this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
     this.zombiesRemaining = 0;
@@ -372,8 +377,23 @@ export class GameplayScene extends Phaser.Scene {
       }
     }
 
-    const dx = input.move.x * KEEPER_BASE_STATS.moveSpeedPx * dt;
-    const dy = input.move.y * KEEPER_BASE_STATS.moveSpeedPx * dt;
+    let skillAttack: SkillAttack | null = null;
+    if (this.phase === 'night') {
+      this.stepSkills(dt);
+      const pressedByKey = input.skillTriggers.indexOf(true);
+      const slot = pressedByKey >= 0 ? (pressedByKey as SkillSlotIndex) : this.pressedSkillSlot;
+      this.pressedSkillSlot = null;
+      if (slot !== null) {
+        skillAttack = this.useSkillSlot(slot, input.move);
+      }
+    }
+    const { dashRemainingSec, dashVx, dashVy, wardRemainingSec } = this.skillRuntime;
+    const isRolling = dashRemainingSec > 0;
+    const walkSpeedPx =
+      KEEPER_BASE_STATS.moveSpeedPx * (wardRemainingSec > 0 ? WARD_SPEED_MULT : 1);
+    const rollSec = Math.min(dt, dashRemainingSec);
+    const dx = isRolling ? dashVx * rollSec : input.move.x * walkSpeedPx * dt;
+    const dy = isRolling ? dashVy * rollSec : input.move.y * walkSpeedPx * dt;
     const isMoving = dx !== 0 || dy !== 0;
 
     if (isMoving) {
@@ -395,6 +415,14 @@ export class GameplayScene extends Phaser.Scene {
 
     let aimAngleOverride: number | null = null;
     if (this.phase === 'night') {
+      if (input.potionTriggers.hp) {
+        this.usePotion('hp');
+      }
+      if (input.potionTriggers.mana) {
+        this.usePotion('mana');
+      }
+      const gun = getEquippedGun(this.dayState);
+      const weapon = resolveWeapon(gun.weaponId);
       const combatResult = this.perf.measure('combat', () =>
         this.nightCombat.update({
           dtSec: dt,
@@ -403,10 +431,17 @@ export class GameplayScene extends Phaser.Scene {
           input,
           unlockedZone: this.dayState.unlockedZone,
           unlockedZones: effectiveUnlockedZones,
-          ownedRareItems: this.ownedRareItems,
-          equippedFirearmId: 'revolver',
-          equippedRareFirearm: null,
-          firearmLevel: 1,
+          ownedRareTools: this.dayState.ownedRareTools,
+          equippedFirearmId: weapon.firearmId,
+          equippedRareFirearm: weapon.rareId,
+          firearmLevel: gun.level,
+          placedDefenses: this.dayState.placedDefenses,
+          spikeDamage: getDefensePower(this.dayState, 'iron_spikes'),
+          lanternRadiusPx: getDefensePower(this.dayState, 'lantern_post'),
+          skillAttack,
+          facingAngleRad: FACING_ANGLES[this.facing],
+          isRolling,
+          wardStrength: this.getWardStrength(),
           camera: this.cameras.main,
           screenShakeEnabled: state.settings.screenShakeEnabled,
         }),
@@ -424,7 +459,9 @@ export class GameplayScene extends Phaser.Scene {
 
       let hudDirty = false;
       if (combatResult.keeperDamageTaken > 0) {
-        this.keeperHp = Math.max(0, this.keeperHp - combatResult.keeperDamageTaken);
+        const hit = absorbDamage(this.skillRuntime, combatResult.keeperDamageTaken);
+        this.skillRuntime = hit.runtime;
+        this.keeperHp = Math.max(0, this.keeperHp - hit.hpDamage);
         hudDirty = true;
       }
       if (combatResult.keeperHealedHp > 0 && this.keeperHp > 0) {
@@ -449,8 +486,12 @@ export class GameplayScene extends Phaser.Scene {
         hudDirty = true;
       }
       for (const rareId of combatResult.rareItemsCollected) {
-        this.ownedRareItems.add(rareId);
+        this.dayState = collectRareItem(this.dayState, rareId);
         this.bridge.pushToast(`Rare Drop: ${RARE_ITEMS[rareId].name}!`, 'gold');
+        hudDirty = true;
+      }
+      if (combatResult.spikeWear.size > 0) {
+        this.applyDefenseWear(wearDefenses(this.dayState, combatResult.spikeWear));
       }
       if (combatResult.zombiesSlainThisTick > 0) {
         this.runStats.zombiesSlain += combatResult.zombiesSlainThisTick;
@@ -490,7 +531,7 @@ export class GameplayScene extends Phaser.Scene {
         this.facing,
       );
     } else if (isMoving) {
-      this.facing = resolveFacingDirection(input.move.x, input.move.y, this.facing);
+      this.facing = resolveFacingDirection(dx / dt, dy / dt, this.facing);
     } else if (input.hasAimInput) {
       this.facing = resolveFacingDirection(input.aim.x, input.aim.y, this.facing);
     }
@@ -505,15 +546,6 @@ export class GameplayScene extends Phaser.Scene {
     );
     this.updateHoverOrBuildPreview(this.phase === 'day' && input.inputMode === 'desktop');
     this.drawVirtualSticks();
-  }
-
-  private createRunDayState(): DaySimulationState {
-    const base = createInitialDayState();
-    // TEMPORARY QA: starting defense stock for M3 placement & lantern testing — remove before M5
-    return {
-      ...base,
-      defenseInventory: { iron_spikes: 5, lantern_post: 5 },
-    };
   }
 
   private getEffectiveUnlockedZones(): ReadonlySet<ZoneId> {
@@ -560,7 +592,12 @@ export class GameplayScene extends Phaser.Scene {
     for (const defense of this.dayState.placedDefenses.values()) {
       if (defense.type === 'lantern_post') {
         sources.push(
-          createLanternPostLightSource(defense.key, defense.tileX, defense.tileY),
+          createLanternPostLightSource(
+            defense.key,
+            defense.tileX,
+            defense.tileY,
+            getDefensePower(this.dayState, 'lantern_post') / TILE_SIZE,
+          ),
         );
       }
     }
@@ -590,7 +627,16 @@ export class GameplayScene extends Phaser.Scene {
       hp: this.keeperHp,
       maxHp: KEEPER_BASE_STATS.baseHp,
       mana: this.keeperMana,
-      maxMana: KEEPER_BASE_STATS.baseMaxMana,
+      maxMana: getMaxMana(this.dayState),
+      shieldHp: Math.ceil(this.skillRuntime.shieldHp),
+      potions: this.dayState.potions,
+      hasUnseenGear: this.dayState.hasUnseenGear,
+      skillSlots: [
+        this.createSkillSlotHud(0),
+        this.createSkillSlotHud(1),
+        this.createSkillSlotHud(2),
+        this.createSkillSlotHud(3),
+      ],
       gold: this.dayState.wallet.gold,
       faith: this.dayState.wallet.faith,
       relics: this.dayState.wallet.relics,
@@ -606,6 +652,188 @@ export class GameplayScene extends Phaser.Scene {
       },
       fps: this.displayedFps,
     });
+  }
+
+  private createSkillSlotHud(slotIndex: SkillSlotIndex): SkillSlotHud {
+    const skillId = this.dayState.skillLoadout[slotIndex];
+    const skill = skillId ? SKILLS[skillId] : null;
+    const level = skillId ? (this.dayState.skillLevels[skillId] ?? 1) : 1;
+    return {
+      slotIndex,
+      skillId,
+      name: skill?.name ?? null,
+      cooldownRemainingSec: skillId ? (this.skillRuntime.cooldowns[skillId] ?? 0) : 0,
+      cooldownTotalSec: skillId ? getSkillStats(skillId, level).cooldownSec : 0,
+      manaCost: skill?.manaCost ?? 0,
+      isReady:
+        skillId !== null &&
+        checkSkillCast(this.skillRuntime, skillId, this.keeperMana) === 'ready',
+      isTargeting: false,
+    };
+  }
+
+  private getWardStrength(): number {
+    const level = this.dayState.skillLevels.sanctuary_ward;
+    return level === undefined
+      ? 0
+      : this.skillRuntime.shieldHp / getSkillStats('sanctuary_ward', level).power;
+  }
+
+  /** Counts down cooldowns and effects, and refreshes the skill bar a few times per second. */
+  private stepSkills(dt: number): void {
+    const wasActive = isAnySkillActive(this.skillRuntime);
+    this.skillRuntime = stepSkillRuntime(this.skillRuntime, dt);
+    if (!wasActive) {
+      return;
+    }
+    this.skillHudTimerSec -= dt;
+    if (this.skillHudTimerSec <= 0 || !isAnySkillActive(this.skillRuntime)) {
+      this.skillHudTimerSec = SKILL_HUD_INTERVAL_SEC;
+      this.syncHudFromState();
+    }
+    if (this.skillRuntime.dashRemainingSec > 0) {
+      this.rollGhostTimerSec -= dt;
+      if (this.rollGhostTimerSec <= 0) {
+        this.rollGhostTimerSec = ROLL_GHOST_INTERVAL_SEC;
+        this.spawnRollGhost();
+      }
+    }
+  }
+
+  /** Fading copy of the Keeper left behind during an Evade Roll. */
+  private spawnRollGhost(): void {
+    const { x, y, texture, frame, scaleX, scaleY, depth } = this.keeperSprite;
+    const ghost = this.add.sprite(x, y, texture.key, frame.name);
+    ghost.setOrigin(0.5, KEEPER_ORIGIN_Y);
+    ghost.setScale(scaleX, scaleY);
+    ghost.setDepth(depth - 1);
+    ghost.setTint(0x9fc4e8);
+    ghost.setAlpha(0.5);
+    this.tweens.add({
+      targets: ghost,
+      alpha: 0,
+      duration: 260,
+      onComplete: () => ghost.destroy(),
+    });
+  }
+
+  /** Pays for and starts the skill in a slot. Returns it if it attacks zombies right away. */
+  private useSkillSlot(slot: SkillSlotIndex, move: Vec2): SkillAttack | null {
+    const skillId = this.dayState.skillLoadout[slot];
+    if (skillId === null) {
+      return null;
+    }
+    // TEMPORARY until Milestone 5, step 3
+    if (SKILLS[skillId].targeting !== 'instant') {
+      this.bridge.pushToast('Aimed skills start working in the next test version.', 'info');
+      return null;
+    }
+    const check = checkSkillCast(this.skillRuntime, skillId, this.keeperMana);
+    if (check === 'mana') {
+      this.bridge.pushToast('Not enough Mana', 'danger');
+    }
+    if (check !== 'ready') {
+      return null;
+    }
+
+    const level = this.dayState.skillLevels[skillId] ?? 1;
+    const isWalking = Math.hypot(move.x, move.y) > 0.1;
+    const rollAngleRad = isWalking ? Math.atan2(move.y, move.x) : FACING_ANGLES[this.facing];
+    this.skillRuntime = startSkill(this.skillRuntime, skillId, level, rollAngleRad);
+    this.keeperMana -= SKILLS[skillId].manaCost;
+    this.skillHudTimerSec = SKILL_HUD_INTERVAL_SEC;
+    this.rollGhostTimerSec = 0;
+    this.syncHudFromState();
+    return skillId === 'shovel_sweep' || skillId === 'fan_volley' ? { skillId, level } : null;
+  }
+
+  private resetSkills(): void {
+    this.skillRuntime = IDLE_SKILL_RUNTIME;
+    this.pressedSkillSlot = null;
+  }
+
+  private usePotion(type: PotionType): void {
+    if (this.phase !== 'night' || this.simPaused) {
+      return;
+    }
+    const isHp = type === 'hp';
+    const drunk = drinkPotion(
+      this.dayState,
+      type,
+      isHp ? this.keeperHp : this.keeperMana,
+      isHp ? KEEPER_BASE_STATS.baseHp : getMaxMana(this.dayState),
+    );
+    if (!drunk) {
+      return;
+    }
+    this.dayState = drunk.gear;
+    if (isHp) {
+      this.keeperHp = drunk.value;
+    } else {
+      this.keeperMana = drunk.value;
+    }
+    this.syncHudFromState();
+  }
+
+  /** Stores worn defenses and removes the broken ones from the map. */
+  private applyDefenseWear({ state, destroyedKeys }: DefenseWearResult): void {
+    this.dayState = state;
+    if (destroyedKeys.length === 0) {
+      return;
+    }
+    for (const key of destroyedKeys) {
+      this.mapRenderer.removePlacedDefense(key);
+    }
+    this.refreshDynamicLightSources();
+  }
+
+  private handleShopAction(action: ShopAction): void {
+    const dialog = this.bridge.getState().activeDialog;
+    if (this.phase !== 'day' || dialog?.kind !== 'station') {
+      return;
+    }
+    const result = applyShopAction(this.dayState, action, dialog.unlockedZone);
+    if (!result.ok) {
+      this.bridge.pushToast(result.reason, 'danger');
+      return;
+    }
+    this.dayState = result.state;
+    this.keeperMana = getMaxMana(this.dayState);
+    this.refreshDynamicLightSources();
+    this.syncHudFromState();
+    // The open dialog shows the result, so success needs no toast.
+    this.bridge.setDialog({ ...dialog, run: this.dayState });
+  }
+
+  /** Opens the Keeper Screen. At night this pauses the fight, like every dialog. */
+  private openPlayerScreen(): void {
+    const { screen, activeDialog } = this.bridge.getState();
+    if (screen !== 'playing' || this.simPaused || activeDialog !== null) {
+      return;
+    }
+    this.exitBuildMode();
+    this.dayState = { ...this.dayState, hasUnseenGear: false };
+    this.syncHudFromState();
+    this.bridge.setDialog({
+      kind: 'player',
+      run: this.dayState,
+      unlockedZone: this.getEffectiveMaxUnlockedZone(),
+      canChange: this.phase === 'day',
+    });
+  }
+
+  private handleGearAction(action: GearAction): void {
+    const dialog = this.bridge.getState().activeDialog;
+    if (this.phase !== 'day' || dialog?.kind !== 'player') {
+      return;
+    }
+    const next = applyGearAction(this.dayState, action);
+    if (next === null) {
+      return;
+    }
+    this.dayState = next;
+    this.syncHudFromState();
+    this.bridge.setDialog({ ...dialog, run: this.dayState });
   }
 
   private syncKeeperTransform(): void {
@@ -1111,17 +1339,12 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    const preview = STATION_PREVIEW_COPY[station.id];
     this.bridge.setDialog({
-      kind: 'tilePicker',
-      tileX: station.x,
-      tileY: station.y,
-      tileType: 'STATION',
+      kind: 'station',
       stationId: station.id,
       title: station.name,
-      subtitle: preview.subtitle,
-      actionMode: 'station_preview',
-      detailLines: preview.detailLines,
+      run: this.dayState,
+      unlockedZone: this.getEffectiveMaxUnlockedZone(),
     });
   }
 
@@ -1148,9 +1371,10 @@ export class GameplayScene extends Phaser.Scene {
     }
 
     this.devLightingOverride = null;
+    this.resetSkills();
     this.phase = 'night';
     this.keeperHp = KEEPER_BASE_STATS.baseHp;
-    this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
+    this.keeperMana = getMaxMana(this.dayState);
     this.zombiesRemaining = activeGraves.length;
     this.keeperSprite.setAlpha(1.0);
     this.inputManager.setPhase('night');
@@ -1169,6 +1393,7 @@ export class GameplayScene extends Phaser.Scene {
 
   private completeDawn(peaceful: boolean): void {
     this.nightCombat.reset();
+    this.resetSkills();
     const nextDay = startNextDay(
       this.dayState.dayNumber,
       this.dayState.nightsSurvived,
@@ -1181,9 +1406,11 @@ export class GameplayScene extends Phaser.Scene {
       clockHours: nextDay.clockHours,
       funeralsDoneToday: nextDay.funeralsDoneToday,
     };
+    const burned = burnLanternsAtDawn(this.dayState);
+    this.applyDefenseWear(burned);
     this.phase = 'day';
     this.keeperHp = KEEPER_BASE_STATS.baseHp;
-    this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
+    this.keeperMana = getMaxMana(this.dayState);
     this.zombiesRemaining = 0;
     this.keeperSprite.setAlpha(1.0);
     this.inputManager.setPhase('day');
@@ -1194,6 +1421,10 @@ export class GameplayScene extends Phaser.Scene {
         : `Dawn breaks — Night ${nextDay.nightsSurvived} survived!`,
       'gold',
     );
+    if (burned.destroyedKeys.length > 0) {
+      const count = burned.destroyedKeys.length;
+      this.bridge.pushToast(`${count} Lantern Post${count === 1 ? '' : 's'} burned out.`, 'info');
+    }
     this.syncHudFromState();
   }
 
@@ -1311,11 +1542,11 @@ export class GameplayScene extends Phaser.Scene {
     switch (intent.type) {
       case 'START_NEW_RUN': {
         this.nightCombat.reset();
+        this.resetSkills();
         this.phase = 'day';
-        this.dayState = this.createRunDayState();
+        this.dayState = createInitialDayState();
         this.lightingState = createLightingState('day');
         this.activeBuildDefense = null;
-        this.ownedRareItems.clear();
         this.keeperHp = KEEPER_BASE_STATS.baseHp;
         this.keeperMana = KEEPER_BASE_STATS.baseMaxMana;
         this.zombiesRemaining = 0;
@@ -1451,6 +1682,35 @@ export class GameplayScene extends Phaser.Scene {
         break;
       }
 
+      case 'SHOP_ACTION':
+        this.handleShopAction(intent.action);
+        break;
+
+      case 'OPEN_PLAYER_SCREEN':
+        this.openPlayerScreen();
+        break;
+
+      case 'GEAR_ACTION':
+        this.handleGearAction(intent.action);
+        break;
+
+      // TEMPORARY QA: money and rare items for testing the shops
+      case 'DEV_GIVE': {
+        if (intent.gift === 'riches') {
+          const { gold, faith, relics } = this.dayState.wallet;
+          this.dayState = {
+            ...this.dayState,
+            wallet: { gold: gold + 1000, faith: faith + 500, relics: relics + 5 },
+          };
+        } else {
+          for (const itemId of Object.keys(RARE_ITEMS) as RareItemId[]) {
+            this.dayState = collectRareItem(this.dayState, itemId);
+          }
+        }
+        this.syncHudFromState();
+        break;
+      }
+
       case 'SELECT_BUILD_DEFENSE': {
         this.selectBuildDefense(intent.defenseType);
         break;
@@ -1540,11 +1800,13 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'USE_POTION':
-        this.bridge.pushToast('Potions shop unlocks in Milestone 5.', 'info');
+        this.usePotion(intent.potionType);
         break;
 
       case 'USE_SKILL':
-        this.bridge.pushToast('Active skills unlock at the Chapel Altar in Milestone 5.', 'info');
+        if (this.phase === 'night' && !this.simPaused) {
+          this.pressedSkillSlot = intent.slotIndex;
+        }
         break;
 
       case 'UPDATE_SETTINGS':

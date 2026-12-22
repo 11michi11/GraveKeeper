@@ -2,9 +2,11 @@ import {
   SPAWN_CONFIG,
   ZOMBIE_ARCHETYPES,
   type RareItemId,
+  type RareToolId,
   type RecordsV1,
   type ZombieArchetypeId,
 } from '../../data';
+import { isRareTool } from './gear';
 
 export const LOOT_PICKUP_RADIUS_PX = 42;
 export const LOOT_MAGNET_SPEED_PX = 620;
@@ -26,23 +28,21 @@ export const ALL_RARE_ITEM_IDS: readonly RareItemId[] = [
   'sanctified_crossbow',
 ];
 
-/** Rare items that must not drop again: already owned, or still lying on the ground. */
-export function getUnavailableRareItems(
-  ownedRareItems: ReadonlySet<RareItemId>,
+/** Rare guns can always drop; a rare tool only until it is owned or lies on the ground. */
+export function getDroppableRareItems(
+  ownedRareTools: readonly RareToolId[],
   groundDrops: readonly LootDropSpec[],
-): ReadonlySet<RareItemId> {
-  const unavailable = new Set(ownedRareItems);
-  for (const drop of groundDrops) {
-    if (drop.rareItemId !== undefined) {
-      unavailable.add(drop.rareItemId);
-    }
-  }
-  return unavailable;
+): readonly RareItemId[] {
+  return ALL_RARE_ITEM_IDS.filter(
+    (id) =>
+      !isRareTool(id) ||
+      (!ownedRareTools.includes(id) && !groundDrops.some((drop) => drop.rareItemId === id)),
+  );
 }
 
 export function rollZombieLootDrops(
   archetypeId: ZombieArchetypeId,
-  ownedRareItems: ReadonlySet<RareItemId>,
+  droppableRareItems: readonly RareItemId[],
   rng: () => number = Math.random,
 ): readonly LootDropSpec[] {
   const { dropRates } = ZOMBIE_ARCHETYPES[archetypeId];
@@ -57,13 +57,8 @@ export function rollZombieLootDrops(
   }
 
   if (rng() < dropRates.rareItem) {
-    const unowned = ALL_RARE_ITEM_IDS.filter((id) => !ownedRareItems.has(id));
-    if (unowned.length > 0) {
-      const idx = Math.min(unowned.length - 1, Math.floor(rng() * unowned.length));
-      drops.push({ kind: 'rare_item', rareItemId: unowned[idx] });
-    } else {
-      drops.push({ kind: 'relic' });
-    }
+    const index = Math.floor(rng() * droppableRareItems.length);
+    drops.push({ kind: 'rare_item', rareItemId: droppableRareItems[index] });
   }
 
   return drops;

@@ -31,7 +31,7 @@
 
 ```text
 +-------------------------------------------------------------------------+
-| [Day 3 | 12:00]  [Gold] [Faith] [Relics] [Nights: 2] [Begin Night] [FS][☰]|
+| [Day 3 | 12:00]  [Gold] [Faith] [Relics] [Nights: 2] [Begin Night] [FS] [Keeper] [☰]|
 |                                                                         |
 |                                                                         |
 |            ( Full-Viewport Phaser 3 Tile-Grid Graveyard )               |
@@ -47,6 +47,7 @@
 - **HUD Elements:**
   - **Top-Left:** Small, unobtrusive **FPS readout** (throttled ~4 Hz from `game.loop.actualFps` for performance visibility across desktop and mobile), followed by the Phase & Clock badge (`Day N — 08:00` or `Night N — X Remaining`) and current area/Zone badge.
   - **Top-Center / Top-Right:** Resource counters (**Gold**, **Faith**, **Relics**), **Nights Survived** score, daytime **"Begin Night"** button (enabled once ≥ 1 funeral is complete; visually highlights/pulses once Dusk is reached and no further funerals fit before `22:00`; hidden at night), **Fullscreen toggle icon button**, and **Pause / Save (`☰`)** button.
+    - **Keeper Button (left of Pause `☰`, key `I`):** Opens the Keeper Screen (Equipment & Skills, see §6.7); a gold dot marks new gear or skills. On narrow phones the top-right buttons wrap into a second row, keeping **Keeper** and **☰** in the corner.
     - **Fullscreen Toggle Button (immediately next to Pause `☰`):** Uses the standard Fullscreen API (`requestFullscreen()` / `exitFullscreen()`) with a best-effort landscape orientation lock on mobile, updates its icon and active state on `fullscreenchange`, and is hidden automatically when unsupported (e.g., iPhone Safari browser tabs). Safe-area insets (`env(safe-area-inset-*)`) and dynamic viewport height (`100dvh`) keep the HUD and playfield properly framed in landscape fullscreen on mobile devices.
   - **Bottom-Center Vitals & Action Bar Stack:**
     - **HP & Mana Bar Row (directly above the action bar):** Centered horizontally and **matched to the exact total width of the bottom bar** — never stretched across the full screen. **HP Bar on the left**, **Mana Bar on the right** (equal 50/50 split with a small center gap), standard left-to-right fill with crisp centered numeric labels (`HP 100/100`, `MP 60/60`). Sized prominently for combat readability (**`26 px` baseline**, scaling smoothly with desktop `--u` up to ~`35 px` at 1080p and ~`44 px` at 1440p; compact **`19 px`** tall on mobile landscape so they don't crowd the vertical playfield). Remains visible during both Day and Night.
@@ -83,7 +84,7 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
   - Mid ring (`0.15 – 0.65`): aims weapon without firing (optional precision positioning).
   - The aim line and all shots start at the Keeper's chest, where the weapon is held, on every input device, and bullets follow the aim line exactly.
   - Outer ring (`> 0.65`): aims **and** auto-fires continuously in the stick's aim direction (**no auto-aim**).
-- **Multi-Touch Isolation:** Each stick locks to its own `pointerId`; tapping a skill or potion button uses a separate pointer and never drops active stick movement.
+- **Multi-Touch Isolation:** Each stick locks to its own `pointerId`; tapping a skill or potion button uses a separate pointer and never drops active stick movement. These buttons react to the touch itself (`pointerdown`), because phones send no click for an extra finger.
 - **Daytime Simplification:** During Day, the Right Aim/Fire stick is disabled so tapping anywhere on the map cleanly selects squares without accidental firing. The Left Move stick remains available for walking around the graveyard (or players can tap squares directly).
 - **Combat Readability Overlays (Night):**
   - **Always-visible crisp pixel HP bars** rendered above all living zombies.
@@ -160,9 +161,11 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen .
 
 **Dialog Design Rules (desktop and mobile, all current and future dialogs):**
 - **Red X, No Cancel/Close Buttons:** Every dialog that can be dismissed has a red **X** button in the top right corner (at least `44×44 px`, always visible). Dialogs never have a separate Cancel or Close button. `Esc` does the same as the X. Exception: Game Over has no X, because the player must pick an option.
-- **One Tap Confirms:** Picking the main option performs the action at once, without a separate confirm button. Settings that affect it (such as consecration) come first, and each option shows its full cost.
-- **No Scrolling on Phones:** Every dialog fits a landscape phone screen (down to `568×320`) without scrolling. Dialogs stay compact and never stretch across a phone screen (at most `440 px` wide); options stand in a small grid instead of a list (graves: 1–3 in one row, 4 as 2+2, 5 as 3+2). The dark backdrop covers the whole screen, including beside a camera cutout. Content that cannot fit (such as large station shops) is split into tabs.
+- **One Tap Confirms:** *(Only exception: selling a gun takes two taps, because it cannot be undone. The first tap turns the button into `Sell for 140 Gold?`.)* Picking the main option performs the action at once, without a separate confirm button. Settings that affect it (such as consecration) come first, and each option shows its full cost.
+- **No Scrolling on Phones:** *(Only exception: a list of owned guns scrolls inside its own box once it is longer than the box.)* Every dialog fits a landscape phone screen (down to `568×320`) without scrolling. Dialogs stay compact and never stretch across a phone screen (at most `440 px` wide); options stand in a small grid instead of a list (graves: 1–3 in one row, 4 as 2+2, 5 as 3+2). The dark backdrop covers the whole screen, including beside a camera cutout. Content that cannot fit (such as large station shops) is split into tabs.
 - **No Accidental Picks:** The tap or double tap that opens a dialog never presses anything inside it.
+- **Shops:** Stations show their goods as a row of small tiles. Tapping a tile shows its description and stats; the button below, with the price on it, buys or upgrades in one tap and the shop stays open. Shops never equip anything; that is done on the Keeper Screen. A button that cannot be used says why (`Opens in Zone 3`, `Max level`) or shows its price in red. The player's money is shown under the title.
+- **Names Until Icons Exist:** Skills, potions, spikes, and lanterns show their names until the 14 Nano Banana icons are approved (see `ART_DIRECTION_SPEC.md`).
 - All dialogs use the shared `DialogFrame` component (`src/ui/components/DialogFrame.tsx`).
 
 1. **Title / Start Screen:**
@@ -174,17 +177,22 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen .
    - Clicking/tapping an in-range (`<= 2.5` tiles) **Empty Grave Plot** opens the **`Perform Funeral` Dialog directly (1-step)**; other interactive squares (occupied graves, placed defenses, locked gates) open a compact contextual dialog with **zero debug coordinate footers** or internal tile type labels (never e.g. `"Square (55, 52) · STATION"`).
    - `Perform Funeral` shows **only currently unlocked Plot Tiers (`1–5`)**, with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. It clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), clean **Plot Tier price** (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold` — no redundant `"Need X gold upfront"` text), **qualitative weakening wording** (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively` — raw percentages hidden), **3-way Consecration choice (None / Faith / Relic, paid upfront)**, and **Gold / Faith Earned**. The consecration choice comes first; **clicking/tapping a grave then performs the funeral immediately** (each grave shows its total cost, e.g. `0 Gold + 35 Faith`). Global Upfront Resource Rule applies across all actions.
 3. **Blacksmith Dialog (Gold):**
-   - Tabs/sections: **Firearms** (buy, upgrade, equip Revolver / Blunderbuss / Crossbow + equip any rare zombie-dropped weapon/tool variants), **Funeral Tools** (upgrade funeral speed), **Supplies & Defenses** (HP Potions, Mana Potions, Iron Spikes, Lantern Posts).
+   - Tabs: **Guns** (guns for sale first, then every owned gun with **Upgrade** and **Sell**), **Spades** (upgrade funeral speed), **Supplies** (HP Potion, Mana Potion, Iron Spikes, Lantern Post, with the two upgrades of each defense).
 4. **Weapons Master Dialog (Gold):**
-   - View, unlock, and upgrade **Martial Skills** (melee & ranged) + quick **Equip to Slot 1–4** picker.
+   - View, unlock, and upgrade **Martial Skills** (melee & ranged).
 5. **Chapel Altar Dialog (Faith):**
-   - View, unlock, and upgrade **Spirit Skills** (holy attacks, buffs, crowd control) + quick **Equip to Slot 1–4** picker.
+   - Tabs: **Spirit Skills** and **Sanctum** (Max Mana, Sacrificial Altar).
+   - View, unlock, and upgrade **Spirit Skills** (holy attacks, buffs, crowd control).
    - Upgrade **Max Mana**.
    - One-time unlock button for the **Sacrificial Altar** (once unlocked, activates the Sacrificial Altar square in the Chapel Courtyard).
 6. **Sacrificial Altar Dialog (Relics → Faith):**
    - Displays current Relic count and conversion rate; buttons to **Sacrifice 1** or **Sacrifice All** for immediate Faith gain.
-7. **Skill Loadout Assignment:**
-   - Accessible directly inside both the **Weapons Master** and **Chapel Altar** dialogs (and via a quick **Loadout** button during Day) so players can freely assign any learned Martial or Spirit skill into **Slots 1–4**.
+7. **Keeper Screen (Equipment & Skills):**
+   - The only place where gear and skill slots are managed. Opened with the **Keeper** button beside the menu button or `I`; closed with the red X, `I`, or `Esc`.
+   - **Day:** everything can be changed, anywhere on the map. **Night:** opening it pauses the fight and it is view-only.
+   - **Equipment tab:** the Keeper in the middle, **Gun** and **Spade** slots on one side, HP and Mana Potion counts on the other; Max HP, Max Mana, spike and lantern counts below. Tapping the Gun or Spade slot lists what fits it. Tapping an item shows its details; **Equip** uses it. The Spade slot takes a rare spade, which adds its bonus on top of the permanent spade level.
+   - **Skills tab:** all 10 skills, learned ones highlighted, with the 4 slots at the bottom. Tap a skill, then a slot. If the skill is already in another slot, the two slots swap. Tapping the slot that holds the selected skill empties it.
+   - A new gun is never equipped automatically. A dot on the **Keeper** button marks a new gun, rare spade, or skill until the screen is opened. A newly learned skill still goes into the first free slot.
 8. **Pause & Save Menu (`=` / `Esc`):**
    - **Resume**
    - **Save Game** *(Save on Demand — writes current run state immediately to `localStorage` with brief "Saved" toast confirmation; disabled during mid-skill targeting)*
@@ -210,7 +218,7 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen .
 To keep UI responsive without coupling Preact renders to the 60 FPS Phaser loop:
 - **Phaser → Preact (Read-Only Snapshots):**
   - `hudSnapshot`: HP/MaxHP, Mana/MaxMana, Gold, Faith, Relics, Potions (`hp`, `mp`), Phase (`day` | `night` | `targeting`), Clock (`08:00–22:00`), Day/Night number, Zombies Remaining, `canStartNight` flag, 4-slot skill states (id, icon, cooldown progress, Mana cost, ready flag).
-  - `activeDialog`: `null` or typed payload (`tilePicker`, `blacksmith`, `weaponsMaster`, `chapelAltar`, `sacrificialAltar`, `pause`, `gameOver`, `rotateWarning`).
+  - `activeDialog`: `null` or typed payload (`tilePicker`, `station` for all four shops, `player` for the Keeper Screen, `pause`, `gameOver`, `rotateWarning`).
   - `toastEvents`: Short non-blocking notifications (e.g., *"Move closer to interact"*, *"Dusk reached — ring the Chapel Bell or press Begin Night when ready"*, *"Zone 2 Unlocked!"*, *"Rare Drop: Blessed Spade!"*, *"Game Saved"*).
 - **Preact → Phaser (Command Intents):**
   - `USE_SKILL(slotIndex)`, `CONFIRM_SKILL_TARGET`, `CANCEL_SKILL_TARGET`
@@ -218,5 +226,6 @@ To keep UI responsive without coupling Preact renders to the 60 FPS Phaser loop:
   - `PERFORM_FUNERAL(tileId, plotTier, useRelic)`
   - `CONSECRATE_GRAVE(tileId, method)`
   - `PLACE_DEFENSE(tileId, defenseType)`
-  - `BUY_ITEM(...)`, `LEARN_SKILL(...)`, `EQUIP_SKILL(slotIndex, skillId)`, `SACRIFICE_RELICS(count)`
+  - `SHOP_ACTION(action)` — every station purchase, upgrade, sale, and Relic sacrifice (`ShopAction` in `src/data/types.ts`)
+  - `OPEN_PLAYER_SCREEN`, `GEAR_ACTION(action)` — equipping a gun, rare spade, or skill slot (`GearAction`)
   - `BEGIN_NIGHT`, `SET_PAUSED(bool)`, `SAVE_RUN_NOW`, `START_NEW_RUN`, `CONTINUE_RUN`.

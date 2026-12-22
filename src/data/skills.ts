@@ -1,5 +1,7 @@
 import type { SkillBranch, SkillId, SkillTargeting, ZoneId } from './types';
 
+export const MAX_SKILL_LEVEL = 3;
+
 export interface SkillDefinition {
   id: SkillId;
   name: string;
@@ -15,7 +17,16 @@ export interface SkillDefinition {
   radiusPx: number;
   basePower: number;
   durationSec: number;
+  /** Push per hit, on the same scale as `FirearmDefinition.knockbackPx`. */
+  knockbackPx?: number;
   description: string;
+  /** What levels 2 and 3 add, as shown to the player. */
+  upgradeNotes: readonly [string, string];
+  /** Damage per second to held zombies at levels 1-3 (Hallowed Chains). */
+  holdDps?: readonly [number, number, number];
+  /** Stun on impact and burning ground afterwards (Divine Judgment). */
+  stunSec?: number;
+  groundDps?: number;
 }
 
 export const SKILLS: Record<SkillId, SkillDefinition> = {
@@ -34,7 +45,9 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 128,
     basePower: 24,
     durationSec: 0.2,
-    description: '140° melee sweep (128px reach) dealing 24 DMG with strong knockback.',
+    knockbackPx: 190,
+    description: 'Wide shovel swing in front of you: 24 damage and a strong push.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
   },
   evade_roll: {
     id: 'evade_roll',
@@ -51,7 +64,8 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 0,
     basePower: 0,
     durationSec: 0.35,
-    description: 'Quick 224px dash with 0.35s invulnerability frames.',
+    description: 'Quick roll through zombies. Nothing can hurt you during it.',
+    upgradeNotes: ['ready 1 s sooner', 'ready 1 s sooner'],
   },
   fan_volley: {
     id: 'fan_volley',
@@ -68,7 +82,9 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 0,
     basePower: 18,
     durationSec: 0.25,
-    description: 'Rapid 7-shot 60° burst dealing 18 DMG per shot.',
+    knockbackPx: 30,
+    description: 'Burst of 7 shots in a wide fan, 18 damage each.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
   },
   gravebreaker_shot: {
     id: 'gravebreaker_shot',
@@ -85,7 +101,8 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 40,
     basePower: 95,
     durationSec: 0.25,
-    description: 'Aimed high-caliber piercing line dealing 95 DMG and shattering armor.',
+    description: 'Aimed shot through every zombie in line: 95 damage and a push nothing resists.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
   },
   lead_tempest: {
     id: 'lead_tempest',
@@ -102,7 +119,8 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 224,
     basePower: 220,
     durationSec: 3.0,
-    description: 'Endgame barrage: 3s hail of silvered shot in a wide area with heavy stagger.',
+    description: '3 s hail of silver in a large circle: 220 damage in total and heavy pushes.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
   },
   sanctuary_ward: {
     id: 'sanctuary_ward',
@@ -119,7 +137,8 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 0,
     basePower: 35,
     durationSec: 5.0,
-    description: 'Grants a 35 HP holy shield and +20% movement speed for 5s.',
+    description: 'Holy shield that absorbs 35 damage, and 20% faster steps, for 5 s.',
+    upgradeNotes: ['+25% shield', '+25% shield'],
   },
   hallowed_chains: {
     id: 'hallowed_chains',
@@ -134,9 +153,11 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     manaCost: 25,
     rangePx: 560,
     radiusPx: 176,
-    basePower: 12,
+    basePower: 0,
     durationSec: 2.5,
-    description: 'Roots undead in target area for 2.5s, then slows them by 40% for 3s.',
+    description: 'Holds every zombie in a circle for 2.5 s, then slows them by 40% for 3 s.',
+    upgradeNotes: ['holds 3 s', 'holds 3.5 s, 20 damage per second'],
+    holdDps: [0, 0, 20],
   },
   consecrated_bolt: {
     id: 'consecrated_bolt',
@@ -153,7 +174,8 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 64,
     basePower: 80,
     durationSec: 0.3,
-    description: 'Piercing radiant beam dealing 80 Holy DMG along a chosen line.',
+    description: 'Aimed holy beam through zombies and walls: 80 damage.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
   },
   lantern_flare: {
     id: 'lantern_flare',
@@ -170,7 +192,8 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 192,
     basePower: 36,
     durationSec: 4.5,
-    description: 'Ignites target area for 4.5s (36 DPS holy burn, -25% enemy DMG).',
+    description: 'Burning circle for 4.5 s: 36 damage per second, and zombies hit 25% weaker.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
   },
   divine_judgment: {
     id: 'divine_judgment',
@@ -187,7 +210,10 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 256,
     basePower: 180,
     durationSec: 4.0,
-    description: 'Endgame pillar of dawn: 180 instant Holy DMG, 2s stun, and burning consecrated ground.',
+    description: 'Pillar of dawn: 180 damage, a 2 s stun, then burning ground for 4 s.',
+    upgradeNotes: ['+25% damage', '+25% damage'],
+    stunSec: 2.0,
+    groundDps: 40,
   },
 };
 

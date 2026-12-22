@@ -288,8 +288,11 @@ All assets in this folder are **transparent RGBA PNGs** (zero chroma fringe, no 
 | **Defenses (2)** | `defense_lantern.png`, `defense_spikes.png` | `defense_lantern.png`: existing tall lantern post; `defense_spikes.png`: `128×128 px` iron spike floor trap (`ref_graves_spikes_decals.jpg`) | `defense_lantern.png` exists; `defense_spikes.png` to be added (replaces procedural `defense_spikes`) |
 | **Player Spritesheets (2)** | `keeper_spritesheet.png`, `keeper_shoot_spritesheet.png` *(pending)* | `4×4` grid, `128×160 px` / cell (`512×640 px`) | `keeper_spritesheet.png` integrated (`ref_keeper_spritesheet.jpg`). **Pending Sample-and-Approve (Dec 25 Nano Banana quota reset):** bespoke 4-way **Gravekeeper shooting animation spritesheet** (`public/assets/sprites/keeper_shoot_spritesheet.png`, `4×4` hi-bit matching `keeper_spritesheet.png`), queued alongside `tile_grave_t4.png`, `tile_grave_t5.png`, the 3 remaining zombie sheets, and the bespoke PWA app icon. |
 | **Enemy Spritesheets (4)** | `zombie_shambler_spritesheet.png`, `zombie_ghoul_spritesheet.png`, `zombie_blight_spitter_spritesheet.png`, `zombie_dread_brute_spritesheet.png` | `4×4` grid, `128×160 px` / cell (`512×640 px`; larger uniform cell allowed for `dread_brute`) | `zombie_shambler_spritesheet.png` approved & integrated (`ref_zombie_shambler_spritesheet.jpg`). **Option A (M4 pending Dec 25 Nano Banana quota reset):** All 4 archetypes are active with full distinct stats/AI/projectiles in M4; `Ghoul`, `Blight Spitter`, and `Dread Brute` temporarily render as distinct scaled & tinted placeholder variants of `zombie_shambler_spritesheet.png` until their bespoke Nano Banana sheets pass Sample-and-Approve after the Dec 25 reset. |
+| **UI Icons (14, pending)** | 10 skills, HP Potion, Mana Potion, Iron Spikes, Lantern Post | To be decided with the sample | **Pending Sample-and-Approve (Dec 25 batch).** Names are shown on the buttons until then. |
 
 *(Note: `public/assets/sprites/sprite_keeper.png` is preserved as the original static Keeper reference anchor and may be used for UI portraits or title-screen art.)*
+
+*(Keeper Screen portrait: a Nano Banana portrait is **pending Sample-and-Approve**. Until then the screen shows the first frame of `keeper_spritesheet.png` enlarged; this is a **placeholder**.)*
 
 ---
 

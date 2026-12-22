@@ -15,6 +15,10 @@ interface HudOverlayProps {
 
 // TEMPORARY QA: lockable zones & lighting mood previews — remove after QA
 const DEV_QA_ZONES = [2, 3, 4, 5] as const;
+const DEV_QA_GIFTS = [
+  { gift: 'riches', label: '+ Riches' },
+  { gift: 'rare_items', label: '+ Rare items' },
+] as const;
 const DEV_QA_LIGHT_MODES: readonly { label: string; mood: LightingMood | null }[] = [
   { label: 'Auto', mood: null },
   { label: 'Day', mood: 'day' },
@@ -89,6 +93,26 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * Fires as soon as a finger or mouse button goes down. Phones send no click for a second finger
+ * while the thumbs hold the sticks, so combat buttons cannot rely on clicks; those still work
+ * for the keyboard.
+ */
+function onPress(action: () => void) {
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      if (e.button === 0) {
+        action();
+      }
+    },
+    onClick: (e: MouseEvent) => {
+      if (e.detail === 0) {
+        action();
+      }
+    },
+  };
+}
+
 // TEMPORARY QA: performance recorder — remove after performance work
 function DevPerfControls({ hud, bridge }: HudOverlayProps) {
   const [copyLabel, setCopyLabel] = useState('Copy report');
@@ -96,6 +120,17 @@ function DevPerfControls({ hud, bridge }: HudOverlayProps) {
   return (
     <>
       <div class="dev-qa-divider" />
+      {/* TEMPORARY QA: money and rare items for testing the shops */}
+      {DEV_QA_GIFTS.map(({ gift, label }) => (
+        <button
+          key={gift}
+          type="button"
+          class="btn dev-zone-btn"
+          onClick={() => bridge.dispatchIntent({ type: 'DEV_GIVE', gift })}
+        >
+          {label}
+        </button>
+      ))}
       <button
         type="button"
         class={`btn dev-zone-btn${hud.devPerfRecording ? ' is-unlocked' : ''}`}
@@ -247,6 +282,16 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
 
           <button
             type="button"
+            class={`btn hud-action-btn hud-keeper-btn${hud.hasUnseenGear ? ' has-news' : ''}`}
+            aria-label={hud.hasUnseenGear ? 'Keeper, new items' : 'Keeper'}
+            title="Equipment and skills (I)"
+            onClick={() => bridge.dispatchIntent({ type: 'OPEN_PLAYER_SCREEN' })}
+          >
+            Keeper
+          </button>
+
+          <button
+            type="button"
             class="btn btn-icon"
             aria-label="Pause Menu"
             onClick={() => bridge.dispatchIntent({ type: 'SET_PAUSED', paused: true })}
@@ -374,6 +419,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
               <div class="vital-fill vital-hp" style={{ width: `${hpPct}%` }} />
               <span class="vital-text">
                 HP {Math.ceil(hud.hp)}/{hud.maxHp}
+                {hud.shieldHp > 0 && <span class="vital-shield"> +{hud.shieldHp}</span>}
               </span>
             </div>
             <div class="vital-bar" aria-label={`Mana ${hud.mana} of ${hud.maxMana}`}>
@@ -436,7 +482,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                 class="potion-btn potion-hp"
                 disabled={hud.potions.hp <= 0}
                 aria-label="Use HP Potion"
-                onClick={() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' })}
+                {...onPress(() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' }))}
               >
                 {isDesktop && <span class="hotkey-badge">Q</span>}
                 <span class="slot-label">HP</span>
@@ -457,9 +503,9 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                         slot.skillId ? '' : 'is-empty'
                       }`}
                       disabled={!slot.skillId || !slot.isReady}
-                      onClick={() =>
-                        bridge.dispatchIntent({ type: 'USE_SKILL', slotIndex: slot.slotIndex })
-                      }
+                      {...onPress(() =>
+                        bridge.dispatchIntent({ type: 'USE_SKILL', slotIndex: slot.slotIndex }),
+                      )}
                     >
                       {isDesktop && <span class="hotkey-badge">{slot.slotIndex + 1}</span>}
                       <span class="slot-label">{slot.name ?? 'Empty'}</span>
@@ -477,7 +523,9 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                 class="potion-btn potion-mana"
                 disabled={hud.potions.mana <= 0}
                 aria-label="Use Mana Potion"
-                onClick={() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'mana' })}
+                {...onPress(() =>
+                  bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'mana' }),
+                )}
               >
                 {isDesktop && <span class="hotkey-badge">E</span>}
                 <span class="slot-label">MP</span>

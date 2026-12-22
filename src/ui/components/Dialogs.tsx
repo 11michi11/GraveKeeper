@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ActiveDialog, BridgeState, GameBridge } from '../../bridge';
 import type { ConsecrationMethod } from '../../data';
 import { DialogFrame } from './DialogFrame';
+import { PlayerDialog } from './PlayerDialog';
+import { StationDialog } from './StationDialog';
 
 interface DialogsProps {
   state: BridgeState;
@@ -337,12 +339,10 @@ export function Dialogs({ state, bridge }: DialogsProps) {
       )}
 
       {activeDialog?.kind === 'station' && (
-        <DialogFrame
-          title={activeDialog.title}
-          subtitle="Chapel Courtyard Station"
-          onClose={() => bridge.dispatchIntent({ type: 'CLOSE_DIALOG' })}
-        />
+        <StationDialog key={activeDialog.stationId} dialog={activeDialog} bridge={bridge} />
       )}
+
+      {activeDialog?.kind === 'player' && <PlayerDialog dialog={activeDialog} bridge={bridge} />}
 
       {activeDialog?.kind === 'pause' && (
         <DialogFrame

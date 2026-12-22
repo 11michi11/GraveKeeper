@@ -44,6 +44,8 @@ export function createInitialHudSnapshot(): HudSnapshot {
     maxHp: KEEPER_BASE_STATS.baseHp,
     mana: KEEPER_BASE_STATS.baseMaxMana,
     maxMana: KEEPER_BASE_STATS.baseMaxMana,
+    shieldHp: 0,
+    hasUnseenGear: false,
     gold: 0,
     faith: 0,
     relics: 0,

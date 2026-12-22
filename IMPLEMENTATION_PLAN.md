@@ -148,7 +148,7 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
   - **Off-Screen Last-Zombie Directional Indicator:** When all scheduled spawn bursts have erupted and only **1 living zombie** remains outside the visible camera view, display a crisp screen-edge directional arrow/pip pointing toward it.
   - **Enemies (Option A Pending Dec 25 Reset):** **Shambler**, **Ghoul**, **Blight Spitter** (telegraphed ranged bile), and **Dread Brute** (high HP, knockback resistance) with full distinct stats/AI/projectiles and the multiplicative `Base × Zone × Plot × Tool` stat formula. `Shambler` uses approved `zombie_shambler_spritesheet.png` ([`docs/art-references/ref_zombie_shambler_spritesheet.jpg`](docs/art-references/ref_zombie_shambler_spritesheet.jpg)); `Ghoul`, `Blight Spitter`, and `Dread Brute` temporarily render as distinct scaled & tinted placeholder variants until bespoke Nano Banana sheets pass Sample-and-Approve after the Dec 25 reset.
 - **Loot & Dawn Resolution:**
-  - Zombies drop **Relics**, **Healing Souls** (`+15 HP` instant heal), and **Rare Weapons/Tools** (with duplicate-prevention reroll → Relic fallback). Never drop Gold.
+  - Zombies drop **Relics**, **Healing Souls** (`+15 HP` instant heal), and **Rare Weapons/Tools** (*changed in M5:* rare guns can repeat, each rare spade drops once). Never drop Gold.
   - Proximity auto-pickup during combat; auto-magnetize all remaining loot to the Gravekeeper at Dawn.
   - Dawn restores HP & Mana to 100%, increments `nightsSurvived`, resets clock to `08:00`, and reopens daytime stations.
 - **Game Over Flow:** Reaching `0 HP` triggers the Game Over summary screen (Nights Survived, stats, Play Again / Main Menu).
@@ -161,10 +161,10 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
 - [x] Pure `src/game/core/flowField.ts` (BFS flow-field, ≤ 5 Hz recompute, zero-penalty traps/lanterns) + unit tests.
 - [x] Pure `src/game/core/spawner.ts` (spatial clusters 3–6 graves, `4.5 s` cadence / early `< 3` trigger, `1.5 s` telegraph, 0-grave immediate Dawn) + unit tests.
 - [x] Pure `src/game/core/combat.ts` (`Base × Zone × Plot × Tool` formula with `0.35×` floor, projectile blocking, `0.6 s` i-frames, knockback) + unit tests.
-- [x] Pure `src/game/core/loot.ts` (Relics, Healing Souls, rare gear, zero Gold drops, duplicate-prevention reroll → Relic fallback) + unit tests.
+- [x] Pure `src/game/core/loot.ts` (Relics, Healing Souls, rare gear, zero Gold drops) + unit tests. *(M5 replaced the duplicate rule: rare guns repeat, rare spades drop once.)*
 - [x] `src/game/systems/NightCombatManager.ts` (projectiles/enemies/particles/floating damage numbers `1.0 s`, always-visible zombie HP bars, Option A placeholder variants for Ghoul/Spitter/Brute, off-screen last-zombie directional indicator, Revolver continuous twin-stick firing without auto-aim, Dawn loot magnet & restore, Game Over flow).
 - [ ] Object pooling for zombies, pickups, and floating text: not built; only needed if crowded nights stutter.
-- [x] No duplicate rare drops: an item still lying on the ground cannot drop again.
+- [x] No duplicate rare drops: an item still lying on the ground cannot drop again. *(Since M5 this applies only to rare spades.)*
 - [x] Walk behind stations: only the front base row of each station is solid, like the Chapel.
 - [x] Wire live Night Combat launch from Chapel Bell / **Begin Night** in `GameplayScene` and update HUD (`Night N — X Remaining`, `0 Gold` label for Tier 1 Earth Grave).
 - [x] Full verification: `vitest`, `tsc --noEmit`, `vite build`.
@@ -174,16 +174,23 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
 ## Milestone 5: Daytime Stations, 10-Skill System & Pause-to-Aim Targeting
 **Goal:** Implement all 4 Chapel Courtyard stations, all 10 progressive skills (5 Martial + 5 Spirit), 4-slot customizable loadout, HP/Mana potions, and Pause-to-Aim targeting UX.
 
+### Build Steps (playtest after each)
+- [x] **Step 1 — Shops:** all 4 station dialogs, both new guns, rare items, spades, potions, Max Mana, and working Iron Spikes & Lantern Posts (combat effects, wear, upgrades; moved here from Milestone 6). Skills can already be learned, upgraded, and slotted.
+- [x] **Step 2 — Instant Skills:** *Shovel Sweep*, *Sanctuary Ward*, *Evade Roll*, *Fan Volley*, cooldowns, and Mana.
+- [x] **Step 3 — Keeper Screen:** Equipment and Skills tabs, own copies of guns, selling guns; shops only sell and upgrade.
+- [ ] **Step 4 — Aimed Skills:** pause-to-aim and the other 6 skills.
+
 ### Deliverables
 - **Daytime Station Dialogs (`src/ui/dialogs/`, built on `DialogFrame` and its dialog rules):**
-  - **Blacksmith (Gold):** Buy/upgrade/equip Firearms (Revolver, Blunderbuss, Crossbow + zombie-dropped Rare Variants), Funeral Speed upgrades (`Lv 0–4`), HP & Mana Potions, and Iron Spikes / Lantern Posts inventory + blueprint upgrades.
-  - **Weapons Master (Gold):** Learn & upgrade (`Lv 1–3`) the **5 Martial skills** unlocked per zone + assign to Slots `1–4`.
-  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per zone + assign to Slots `1–4`, upgrade **Max Mana (`Lv 0–5`)**, and unlock the **Sacrificial Altar** (`40 Faith`).
+  - **Blacksmith (Gold):** Buy/upgrade/sell Firearms (Revolver, Blunderbuss, Crossbow + zombie-dropped Rare Variants), Funeral Speed upgrades (`Lv 0–4`), HP & Mana Potions, and Iron Spikes / Lantern Posts inventory + blueprint upgrades.
+  - **Weapons Master (Gold):** Learn & upgrade (`Lv 1–3`) the **5 Martial skills** unlocked per zone.
+  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per zone, upgrade **Max Mana (`Lv 0–5`)**, and unlock the **Sacrificial Altar** (`40 Faith`).
   - **Sacrificial Altar:** Convert **Relics → Faith** (`1 → 25`, Sacrifice 1 or Sacrifice All).
+- **Keeper Screen (`PlayerDialog.tsx`):** Equipment tab (gun and rare spade slots, supplies) and Skills tab (4 slots); changes by Day, view-only at Night.
 - **Bottom Action Bar (`src/ui/hud/`):**
   - **4 customizable Skill Slots (`S1–S4`)** with cooldown sweeps, Mana indicators, and desktop hotkeys (`1–4`).
   - **2 flanking Potion Buttons** (HP `Q`, Mana `E`) with inventory counters.
-- **Pause-to-Aim State Machine & All 10 Skills (`src/game/systems/skills.ts`):**
+- **Pause-to-Aim State Machine & All 10 Skills (`src/game/core/skills.ts`, `NightCombatManager.ts`):**
   - Instant skills: *Shovel Sweep*, *Sanctuary Ward*, *Evade Roll*, *Fan Volley*.
   - Pause-to-Aim skills (`TargetingPaused` freezes combat, renders canvas AoE/line preview; Desktop left-click cast / right-click or `Esc` cancel; Mobile drag-to-place + explicit **Cast / Cancel** buttons): *Hallowed Chains*, *Consecrated Bolt*, *Gravebreaker Shot*, *Lantern Flare*, *Lead Tempest*, *Divine Judgment*.
 
@@ -197,7 +204,7 @@ Tracks replacement of all placeholder/Canvas2D graphics to achieve full complian
 **Goal:** Add tactical alleyway defenses with durability and upgrades, atmospheric night lighting, and mobile-safe Web Audio feedback.
 
 ### Deliverables
-- **Defense Placement & Lifecycle (`src/game/systems/defenses.ts`):**
+- **Defense Placement & Lifecycle (`src/game/core/defenses.ts`) — moved to Milestone 5, Step 1:**
   - Tile Action Picker on empty `ALLEY` squares places **Iron Spikes** or **Lantern Posts** from inventory; occupied defense squares display remaining durability (non-pickable).
   - **Iron Spikes:** `0.6 s` damage/slow tick on zombies walking across tile; decrements durability per hit; breaks at `0` freeing the tile. Upgrade tracks: **Durability** & **Damage** (zone-gated).
   - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Upgrade tracks: **Durability** & **Light Radius** (zone-gated).

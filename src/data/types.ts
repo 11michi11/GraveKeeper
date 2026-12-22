@@ -70,12 +70,21 @@ export type ConsecrationMethod = 'none' | 'faith' | 'relic';
 
 export type FirearmId = 'revolver' | 'blunderbuss' | 'crossbow';
 
-export type RareItemId =
-  | 'blessed_spade'
-  | 'gilded_shovel'
-  | 'silver_revolver'
-  | 'hellfire_blunderbuss'
-  | 'sanctified_crossbow';
+export type RareToolId = 'blessed_spade' | 'gilded_shovel';
+
+export type RareFirearmId = 'silver_revolver' | 'hellfire_blunderbuss' | 'sanctified_crossbow';
+
+export type RareItemId = RareToolId | RareFirearmId;
+
+/** Any gun the Keeper can hold; each one has its own upgrade level. */
+export type WeaponId = FirearmId | RareFirearmId;
+
+/** One gun the Keeper owns. Copies of the same gun have different ids and their own levels. */
+export interface OwnedGun {
+  readonly id: number;
+  readonly weaponId: WeaponId;
+  readonly level: number;
+}
 
 export type SkillBranch = 'martial' | 'spirit';
 
@@ -97,7 +106,48 @@ export type ZombieArchetypeId = 'shambler' | 'ghoul' | 'blight_spitter' | 'dread
 
 export type DefenseType = 'iron_spikes' | 'lantern_post';
 
+/** `power` is spike damage or lantern light radius. */
+export type DefenseTrack = 'durability' | 'power';
+
 export type PotionType = 'hp' | 'mana';
+
+export type SkillSlotIndex = 0 | 1 | 2 | 3;
+
+export type SkillLoadout = readonly [
+  SkillId | null,
+  SkillId | null,
+  SkillId | null,
+  SkillId | null,
+];
+
+/** Everything the player can do at the four daytime stations. */
+export type ShopAction =
+  | { readonly kind: 'buy_weapon'; readonly weaponId: FirearmId }
+  | { readonly kind: 'upgrade_gun'; readonly gunId: number }
+  | { readonly kind: 'sell_gun'; readonly gunId: number }
+  | { readonly kind: 'upgrade_spade' }
+  | { readonly kind: 'buy_potion'; readonly potionType: PotionType }
+  | { readonly kind: 'buy_defense'; readonly defenseType: DefenseType }
+  | {
+      readonly kind: 'upgrade_defense';
+      readonly defenseType: DefenseType;
+      readonly track: DefenseTrack;
+    }
+  /** Learns the skill, or raises its level if it is already learned. */
+  | { readonly kind: 'improve_skill'; readonly skillId: SkillId }
+  | { readonly kind: 'upgrade_mana' }
+  | { readonly kind: 'unlock_sacrificial_altar' }
+  | { readonly kind: 'sacrifice_relics'; readonly count: number };
+
+/** Everything the player can change on the Keeper Screen. */
+export type GearAction =
+  | { readonly kind: 'equip_gun'; readonly gunId: number }
+  | { readonly kind: 'equip_rare_tool'; readonly itemId: RareToolId | null }
+  | {
+      readonly kind: 'place_skill';
+      readonly slotIndex: SkillSlotIndex;
+      readonly skillId: SkillId;
+    };
 
 export interface Vec2 {
   x: number;
@@ -161,14 +211,14 @@ export interface RunSaveV1 {
     lanternPosts: number;
   };
   keeper: {
-    equippedFirearmId: FirearmId;
+    equippedGunId: number;
     equippedToolId: string;
-    ownedFirearms: Record<string, { level: number }>;
+    guns: OwnedGun[];
     ownedRareItems: RareItemId[];
     funeralSpeedLevel: number;
     maxManaLevel: number;
     learnedSkills: Record<string, { level: number }>;
-    skillLoadout: [SkillId | null, SkillId | null, SkillId | null, SkillId | null];
+    skillLoadout: SkillLoadout;
   };
   defenseUpgrades: {
     spikesDamageLv: number;

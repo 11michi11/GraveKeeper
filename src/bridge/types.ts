@@ -1,12 +1,15 @@
+import type { DaySimulationState } from '../game/core/graves';
 import type {
   ConsecrationMethod,
   DefenseType,
   LightingMood,
+  GearAction,
   Phase,
   PlotTier,
   PotionType,
   ScreenMode,
   SettingsV1,
+  ShopAction,
   SkillId,
   StationId,
   TileType,
@@ -44,6 +47,8 @@ export interface HudSnapshot {
   maxHp: number;
   mana: number;
   maxMana: number;
+  /** Remaining holy shield from Sanctuary Ward. */
+  shieldHp: number;
   gold: number;
   faith: number;
   relics: number;
@@ -59,6 +64,8 @@ export interface HudSnapshot {
   zombiesRemaining: number;
   canStartNight: boolean;
   inputMode: 'desktop' | 'touch';
+  /** Shows a dot on the Keeper button. */
+  hasUnseenGear: boolean;
   skillSlots: [SkillSlotHud, SkillSlotHud, SkillSlotHud, SkillSlotHud];
 }
 
@@ -71,6 +78,8 @@ export interface FuneralTierOption {
   isUnlocked: boolean;
   canAfford: boolean;
 }
+
+export type ShopStationId = Exclude<StationId, 'chapel_bell'>;
 
 export type ActiveDialog =
   | {
@@ -120,10 +129,25 @@ export type ActiveDialog =
       title: string;
       subtitle: string;
       detailLines?: readonly string[];
-      actionMode?: 'chapel_bell' | 'station_preview' | 'locked_gate';
+      actionMode?: 'chapel_bell' | 'locked_gate';
       canStartNight?: boolean;
     }
-  | { kind: 'station'; stationId: StationId; title: string }
+  | {
+      kind: 'station';
+      stationId: ShopStationId;
+      title: string;
+      /** The run's current state; sent again after every purchase. */
+      run: DaySimulationState;
+      unlockedZone: ZoneId;
+    }
+  | {
+      kind: 'player';
+      /** The run's current state; sent again after every change. */
+      run: DaySimulationState;
+      unlockedZone: ZoneId;
+      /** False at night, when the screen is view-only. */
+      canChange: boolean;
+    }
   | { kind: 'pause' }
   | { kind: 'settings' }
   | {
@@ -179,13 +203,13 @@ export type GameIntent =
   | { type: 'CONSECRATE_GRAVE'; tileX: number; tileY: number; method: 'faith' | 'relic' }
   | { type: 'SELECT_BUILD_DEFENSE'; defenseType: DefenseType | null }
   | { type: 'PLACE_DEFENSE'; tileX: number; tileY: number; defenseType: DefenseType }
-  | { type: 'BUY_ITEM'; category: string; itemId: string }
-  | { type: 'LEARN_SKILL'; skillId: SkillId }
-  | { type: 'EQUIP_SKILL'; slotIndex: 0 | 1 | 2 | 3; skillId: SkillId | null }
-  | { type: 'SACRIFICE_RELICS'; count: number }
+  | { type: 'SHOP_ACTION'; action: ShopAction }
+  | { type: 'OPEN_PLAYER_SCREEN' }
+  | { type: 'GEAR_ACTION'; action: GearAction }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<Omit<SettingsV1, 'schemaVersion'>> }
   | { type: 'OPEN_DIALOG'; dialog: Exclude<ActiveDialog, null> }
   | { type: 'CLOSE_DIALOG' }
   | { type: 'DEV_TOGGLE_ZONE_UNLOCK'; zoneId: ZoneId } // TEMPORARY QA: remove after mist testing
   | { type: 'DEV_SET_LIGHTING_MOOD'; mood: LightingMood | null } // TEMPORARY QA: remove after lighting testing
+  | { type: 'DEV_GIVE'; gift: 'riches' | 'rare_items' } // TEMPORARY QA: remove after shop testing
   | { type: 'DEV_TOGGLE_PERF_RECORDING' }; // TEMPORARY QA: remove after performance work

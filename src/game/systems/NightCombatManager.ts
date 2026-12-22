@@ -1,17 +1,23 @@
 import Phaser from 'phaser';
 import {
+  DEFENSES,
   FIREARMS,
+  SKILLS,
   TILE_SIZE,
+  ZOMBIE_ARCHETYPES,
   type FacingDirection,
   type FirearmId,
   type GraveyardMapData,
   type InputState,
   type RareItemId,
+  type RareToolId,
+  type SkillId,
   type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
 import { isPointBlockedForProjectile, moveWithTileCollision } from '../core/collision';
 import {
+  applySpeedModifiers,
   computeDamageAgainstZombie,
   computeEffectiveZombieStats,
   computeKnockbackImpulse,
@@ -34,15 +40,22 @@ import {
   type FlowField,
   type SeparationBody,
 } from '../core/flowField';
-import type { GraveRecord } from '../core/graves';
+import { isInsideLanternLight } from '../core/defenses';
+import { defenseTileKey, type GraveRecord, type PlacedDefenseState } from '../core/graves';
 import {
   HEALING_SOUL_HP,
   LOOT_MAGNET_SPEED_PX,
   LOOT_PICKUP_RADIUS_PX,
-  getUnavailableRareItems,
+  getDroppableRareItems,
   rollZombieLootDrops,
   type LootDropKind,
 } from '../core/loot';
+import {
+  FAN_VOLLEY_SHOTS,
+  getFanVolleyAngle,
+  getSkillStats,
+  isInShovelArc,
+} from '../core/skills';
 import {
   createNightSpawnerState,
   stepNightSpawner,
@@ -56,6 +69,8 @@ const SPIT_WINDUP_SEC = 0.38;
 const KNOCKBACK_DECAY_RATE = 10;
 const KNOCKBACK_VELOCITY_MULT = 6.5;
 const DAWN_MAGNET_SAFETY_CAP_SEC = 1.4;
+const SHOVEL_SWING_SEC = 0.2;
+const BURN_TICK_SEC = 0.5;
 const BULLET_HIT_PADDING_PX = 7;
 const BILE_HIT_RADIUS_PX = KEEPER_COLLISION_RADIUS_PX + 8;
 const KEEPER_TORSO_OFFSET_Y = -14;
@@ -138,6 +153,12 @@ interface ActiveZombie {
   hitFlashSec: number;
   knockVx: number;
   knockVy: number;
+  isInLanternLight: boolean;
+  isOnSpikes: boolean;
+  spikeCooldownSec: number;
+  burnDps: number;
+  burnRemainingSec: number;
+  burnTickSec: number;
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
   hpBarBg: Phaser.GameObjects.Rectangle;
@@ -155,6 +176,11 @@ interface PlayerBullet {
   damage: number;
   pierceCount: number;
   knockbackPx: number;
+  burnDps: number;
+  burnDurationSec: number;
+  tracerLengthPx: number;
+  /** Rare gun that fired the shot, for its damage bonus; skill shots have none. */
+  rareFirearm: RareItemId | null;
   remainingRangePx: number;
   hitZombieIds: Set<number>;
 }
@@ -166,6 +192,19 @@ interface EnemyBileOrb {
   vy: number;
   damage: number;
   remainingRangePx: number;
+  ageSec: number;
+}
+
+/** Shots of a Fan Volley that still have to leave the gun. */
+interface PendingVolley {
+  aimAngleRad: number;
+  damage: number;
+  nextShot: number;
+  timerSec: number;
+}
+
+interface ShovelSwing {
+  aimAngleRad: number;
   ageSec: number;
 }
 
@@ -204,6 +243,12 @@ interface FloatingText {
   durationSec: number;
 }
 
+/** An instant attack skill used this tick. */
+export interface SkillAttack {
+  readonly skillId: SkillId;
+  readonly level: number;
+}
+
 export interface NightCombatUpdateContext {
   readonly dtSec: number;
   readonly playerX: number;
@@ -211,10 +256,20 @@ export interface NightCombatUpdateContext {
   readonly input: InputState;
   readonly unlockedZone: ZoneId;
   readonly unlockedZones: ReadonlySet<ZoneId>;
-  readonly ownedRareItems: ReadonlySet<RareItemId>;
+  readonly ownedRareTools: readonly RareToolId[];
   readonly equippedFirearmId: FirearmId;
   readonly equippedRareFirearm: RareItemId | null;
   readonly firearmLevel: number;
+  readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
+  readonly spikeDamage: number;
+  readonly lanternRadiusPx: number;
+  readonly skillAttack: SkillAttack | null;
+  /** Used for skills when the player is not aiming. */
+  readonly facingAngleRad: number;
+  /** Evade Roll: nothing hurts the Keeper and the gun stays silent. */
+  readonly isRolling: boolean;
+  /** Remaining Sanctuary Ward strength from 0 to 1. */
+  readonly wardStrength: number;
   readonly camera: Phaser.Cameras.Scene2D.Camera;
   readonly screenShakeEnabled: boolean;
 }
@@ -225,12 +280,16 @@ export interface NightCombatTickResult {
   readonly relicsCollected: number;
   readonly rareItemsCollected: readonly RareItemId[];
   readonly zombiesSlainThisTick: number;
+  /** Durability lost by each Iron Spikes this tick. */
+  readonly spikeWear: ReadonlyMap<string, number>;
   readonly zombiesRemaining: number;
   readonly keeperIframeSec: number;
   readonly isFiring: boolean;
   readonly aimAngleRad: number | null;
   readonly dawnReady: boolean;
 }
+
+const NO_WEAR: ReadonlyMap<string, number> = new Map();
 
 function resolveFacingDirection(
   x: number,
@@ -260,7 +319,7 @@ function buildUnlockedZonesKey(
 }
 
 /**
- * Self-contained Milestone 4 Night Combat simulation and Phaser visual manager.
+ * Self-contained Night Combat simulation and Phaser visual manager.
  * Drives flow-field pathing, staggered grave eruption telegraphs, all 4 zombie
  * archetypes (Option A placeholders), full-silhouette bullet hit detection fired
  * from the Keeper's chest, enemy bile projectiles, floating damage numbers,
@@ -292,6 +351,11 @@ export class NightCombatManager {
   private readonly separationBuffer: SeparationBody[] = [];
 
   private nextZombieId = 1;
+  private volley: PendingVolley | null = null;
+  private shovelSwing: ShovelSwing | null = null;
+  private slainThisTick = 0;
+  private lanterns: readonly PlacedDefenseState[] = [];
+  private lanternSource: ReadonlyMap<string, PlacedDefenseState> | null = null;
   private fireCooldownSec = 0;
   private keeperIframeSec = 0;
   private animTimeSec = 0;
@@ -341,6 +405,7 @@ export class NightCombatManager {
         relicsCollected: 0,
         rareItemsCollected: [],
         zombiesSlainThisTick: 0,
+        spikeWear: NO_WEAR,
         zombiesRemaining: 0,
         keeperIframeSec: 0,
         isFiring: false,
@@ -358,7 +423,7 @@ export class NightCombatManager {
     let keeperHealedHp = 0;
     let relicsCollected = 0;
     const rareItemsCollected: RareItemId[] = [];
-    let zombiesSlainThisTick = 0;
+    this.slainThisTick = 0;
 
     // 1. Refresh BFS Flow-Field at 5 Hz or when Keeper changes tile / unlocked zones change.
     this.refreshFlowFieldIfNeeded(
@@ -378,8 +443,14 @@ export class NightCombatManager {
     this.renderGraveTelegraphs();
 
     // 3. Resolve twin-stick aim angle from the Keeper's chest (NO auto-aim).
-    const aimAngleRad = this.resolveAimAngle(ctx.input, ctx.playerX, ctx.playerY);
-    if (ctx.input.isFiring && aimAngleRad !== null && this.fireCooldownSec <= 0) {
+    const inputAngleRad = this.resolveAimAngle(ctx.input, ctx.playerX, ctx.playerY);
+    const aimAngleRad = inputAngleRad ?? (ctx.skillAttack ? ctx.facingAngleRad : null);
+    const isFiring = ctx.input.isFiring && inputAngleRad !== null && !ctx.isRolling;
+    if (ctx.skillAttack !== null && aimAngleRad !== null) {
+      this.startSkillAttack(ctx.skillAttack, aimAngleRad, ctx);
+    }
+    this.stepVolley(dt, ctx.playerX, ctx.playerY);
+    if (isFiring && aimAngleRad !== null && this.fireCooldownSec <= 0) {
       this.firePlayerWeapon(
         ctx.playerX,
         ctx.playerY,
@@ -392,7 +463,7 @@ export class NightCombatManager {
 
     // 4. Update living zombies (flow-field, separation, melee & blight spitter ranged AI).
     const applyDamageToKeeper = (amount: number): void => {
-      if (amount <= 0 || this.keeperIframeSec > 0) {
+      if (amount <= 0 || this.keeperIframeSec > 0 || ctx.isRolling) {
         return;
       }
       keeperDamageTaken += amount;
@@ -402,17 +473,16 @@ export class NightCombatManager {
       }
     };
 
+    const spikeWear = this.updateZombieEffects(dt, ctx);
     this.updateZombies(dt, ctx, applyDamageToKeeper);
 
     // 5. Step player bullets (sub-stepped <= 14px to prevent body/wall tunneling).
-    const bulletResult = this.updatePlayerBullets(
+    this.updatePlayerBullets(
       dt,
       ctx.unlockedZone,
       ctx.unlockedZones,
-      ctx.ownedRareItems,
-      ctx.equippedRareFirearm,
+      ctx.ownedRareTools,
     );
-    zombiesSlainThisTick += bulletResult.zombiesSlain;
 
     // 6. Step enemy toxic bile orbs (blocked by walls/buildings/locked gates, passes over plots).
     this.updateBileOrbs(dt, ctx, applyDamageToKeeper);
@@ -431,6 +501,7 @@ export class NightCombatManager {
     // 8. Render projectiles, muzzle flashes, sparks, floating texts & last-zombie chevron.
     this.renderProjectiles();
     this.updateAndRenderVfx(dt);
+    this.renderSkillEffects(dt, ctx);
     this.updateFloatingTexts(dt);
     this.renderLastZombieIndicator(ctx.camera);
 
@@ -449,10 +520,11 @@ export class NightCombatManager {
       keeperHealedHp,
       relicsCollected,
       rareItemsCollected,
-      zombiesSlainThisTick,
+      zombiesSlainThisTick: this.slainThisTick,
+      spikeWear,
       zombiesRemaining,
       keeperIframeSec: this.keeperIframeSec,
-      isFiring: ctx.input.isFiring && aimAngleRad !== null,
+      isFiring: isFiring || ctx.skillAttack !== null,
       aimAngleRad,
       dawnReady,
     };
@@ -489,6 +561,10 @@ export class NightCombatManager {
     this.lastPlayerTileX = -1;
     this.lastPlayerTileY = -1;
     this.lastUnlockedZonesKey = '';
+    this.volley = null;
+    this.shovelSwing = null;
+    this.lanterns = [];
+    this.lanternSource = null;
     this.fireCooldownSec = 0;
     this.keeperIframeSec = 0;
     this.dawnMagnetActive = false;
@@ -626,6 +702,12 @@ export class NightCombatManager {
       hitFlashSec: 0,
       knockVx: 0,
       knockVy: 0,
+      isInLanternLight: false,
+      isOnSpikes: false,
+      spikeCooldownSec: 0,
+      burnDps: 0,
+      burnRemainingSec: 0,
+      burnTickSec: 0,
       sprite,
       shadow,
       hpBarBg,
@@ -690,6 +772,142 @@ export class NightCombatManager {
     return null;
   }
 
+  private startSkillAttack(
+    { skillId, level }: SkillAttack,
+    aimAngleRad: number,
+    ctx: NightCombatUpdateContext,
+  ): void {
+    const { power } = getSkillStats(skillId, level);
+    if (skillId === 'fan_volley') {
+      this.volley = { aimAngleRad, damage: power, nextShot: 0, timerSec: 0 };
+    } else if (skillId === 'shovel_sweep') {
+      this.shovelSwing = { aimAngleRad, ageSec: 0 };
+      this.hitWithShovel(aimAngleRad, power, ctx);
+    }
+  }
+
+  private hitWithShovel(
+    aimAngleRad: number,
+    damage: number,
+    ctx: NightCombatUpdateContext,
+  ): void {
+    for (let zi = this.zombies.length - 1; zi >= 0; zi--) {
+      const z = this.zombies[zi]!;
+      const dx = z.x - ctx.playerX;
+      const dy = z.y - ctx.playerY;
+      const isHit =
+        isInShovelArc(dx, dy, aimAngleRad, z.stats.collisionRadiusPx) &&
+        hasProjectileLineOfSight(
+          this.map,
+          ctx.playerX,
+          ctx.playerY,
+          z.x,
+          z.y,
+          ctx.unlockedZone,
+          ctx.unlockedZones,
+        );
+      if (!isHit) {
+        continue;
+      }
+      const pushAngle = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : aimAngleRad;
+      this.pushZombie(z, pushAngle, SKILLS.shovel_sweep.knockbackPx ?? 0);
+      this.spawnSparks(z.x, z.y - 24, 0xe8edf5, 6, 150, 0.22);
+      this.damageZombieAtIndex(
+        zi,
+        this.scaleDamageInLight(z, damage),
+        '#f4f7ff',
+        ctx.ownedRareTools,
+      );
+    }
+  }
+
+  private pushZombie(z: ActiveZombie, angleRad: number, knockbackPx: number): void {
+    const impulse =
+      computeKnockbackImpulse(knockbackPx, z.stats.knockbackResistance) * KNOCKBACK_VELOCITY_MULT;
+    z.knockVx += Math.cos(angleRad) * impulse;
+    z.knockVy += Math.sin(angleRad) * impulse;
+  }
+
+  /** Fires the shots of a Fan Volley one after another, sweeping across the fan. */
+  private stepVolley(dt: number, playerX: number, playerY: number): void {
+    const { volley } = this;
+    if (volley === null) {
+      return;
+    }
+    const def = SKILLS.fan_volley;
+    volley.timerSec -= dt;
+    while (volley.timerSec <= 0 && volley.nextShot < FAN_VOLLEY_SHOTS) {
+      const angleRad = getFanVolleyAngle(volley.aimAngleRad, volley.nextShot);
+      const x = playerX;
+      const y = playerY - KEEPER_MUZZLE_HEIGHT_PX;
+      this.bullets.push({
+        x,
+        y,
+        startX: x,
+        startY: y,
+        vx: Math.cos(angleRad) * FIREARMS.revolver.projectileSpeedPx,
+        vy: Math.sin(angleRad) * FIREARMS.revolver.projectileSpeedPx,
+        damage: volley.damage,
+        pierceCount: 0,
+        knockbackPx: def.knockbackPx ?? 0,
+        burnDps: 0,
+        burnDurationSec: 0,
+        tracerLengthPx: 26,
+        rareFirearm: null,
+        remainingRangePx: def.rangePx,
+        hitZombieIds: new Set<number>(),
+      });
+      this.muzzleFlashes.push({
+        x: x + Math.cos(angleRad) * 26,
+        y: y + Math.sin(angleRad) * 26,
+        angleRad,
+        ageSec: 0,
+        maxAgeSec: 0.075,
+      });
+      volley.nextShot += 1;
+      volley.timerSec += def.durationSec / FAN_VOLLEY_SHOTS;
+    }
+    if (volley.nextShot >= FAN_VOLLEY_SHOTS) {
+      this.volley = null;
+    }
+  }
+
+  private renderSkillEffects(dt: number, ctx: NightCombatUpdateContext): void {
+    const g = this.vfxGraphics;
+
+    if (this.shovelSwing !== null) {
+      const swing = this.shovelSwing;
+      swing.ageSec += dt;
+      const progress = Math.min(1, swing.ageSec / SHOVEL_SWING_SEC);
+      const halfArc = (70 * Math.PI) / 180;
+      const start = swing.aimAngleRad - halfArc;
+      const end = start + halfArc * 2 * progress;
+      const y = ctx.playerY - 20;
+      for (const [radius, width, alpha] of [
+        [SKILLS.shovel_sweep.rangePx - 8, 10, 0.35],
+        [SKILLS.shovel_sweep.rangePx - 22, 18, 0.22],
+        [SKILLS.shovel_sweep.rangePx - 4, 3, 0.95],
+      ] as const) {
+        g.lineStyle(width, 0xe8edf5, alpha * (1.15 - progress));
+        g.beginPath();
+        g.arc(ctx.playerX, y, radius, start, end);
+        g.strokePath();
+      }
+      if (progress >= 1) {
+        this.shovelSwing = null;
+      }
+    }
+
+    if (ctx.wardStrength > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTimeSec * 6);
+      const y = ctx.playerY - 34;
+      g.fillStyle(0x9fd8ff, 0.08 + ctx.wardStrength * 0.12);
+      g.fillCircle(ctx.playerX, y, 50);
+      g.lineStyle(3, 0xd8f1ff, 0.35 + ctx.wardStrength * 0.45 + pulse * 0.1);
+      g.strokeCircle(ctx.playerX, y, 50 + pulse * 2);
+    }
+  }
+
   private firePlayerWeapon(
     playerX: number,
     playerY: number,
@@ -726,6 +944,10 @@ export class NightCombatManager {
         damage: spec.damage,
         pierceCount: spec.pierceCount,
         knockbackPx: spec.knockbackPx,
+        burnDps: spec.burnDps,
+        burnDurationSec: spec.burnDurationSec,
+        tracerLengthPx: firearmId === 'crossbow' ? 36 : 22,
+        rareFirearm: equippedRareFirearm,
         remainingRangePx: spec.rangePx,
         hitZombieIds: new Set<number>(),
       });
@@ -738,6 +960,96 @@ export class NightCombatManager {
       ageSec: 0,
       maxAgeSec: 0.075,
     });
+  }
+
+  /** Applies placed defenses and burning, and returns the durability each Iron Spikes lost. */
+  private updateZombieEffects(
+    dt: number,
+    ctx: NightCombatUpdateContext,
+  ): ReadonlyMap<string, number> {
+    if (this.lanternSource !== ctx.placedDefenses) {
+      this.lanternSource = ctx.placedDefenses;
+      this.lanterns = [...ctx.placedDefenses.values()].filter((d) => d.type === 'lantern_post');
+    }
+    let spikeWear: Map<string, number> | null = null;
+
+    for (let zi = this.zombies.length - 1; zi >= 0; zi--) {
+      const z = this.zombies[zi]!;
+      z.isInLanternLight = isInsideLanternLight(z.x, z.y, this.lanterns, ctx.lanternRadiusPx);
+      z.spikeCooldownSec = Math.max(0, z.spikeCooldownSec - dt);
+
+      const key = defenseTileKey(Math.floor(z.x / TILE_SIZE), Math.floor(z.y / TILE_SIZE));
+      const defense = ctx.placedDefenses.get(key);
+      const wear = spikeWear?.get(key) ?? 0;
+      z.isOnSpikes = defense?.type === 'iron_spikes' && wear < defense.durability;
+      if (z.isOnSpikes && z.spikeCooldownSec <= 0) {
+        spikeWear ??= new Map();
+        spikeWear.set(key, wear + 1);
+        z.spikeCooldownSec = DEFENSES.iron_spikes.tickIntervalSec ?? 0.6;
+        const damage = this.scaleDamageInLight(z, ctx.spikeDamage);
+        if (this.damageZombieAtIndex(zi, damage, '#d8dde6', ctx.ownedRareTools)) {
+          continue;
+        }
+      }
+
+      if (z.burnRemainingSec > 0) {
+        z.burnRemainingSec -= dt;
+        z.burnTickSec += dt;
+        if (z.burnTickSec >= BURN_TICK_SEC - 1e-6) {
+          z.burnTickSec -= BURN_TICK_SEC;
+          this.spawnSparks(z.x, z.y - 24, 0xff8a3d, 4, 60, 0.3);
+          const damage = this.scaleDamageInLight(z, z.burnDps * BURN_TICK_SEC);
+          this.damageZombieAtIndex(zi, damage, '#ff9a4d', ctx.ownedRareTools);
+        }
+      } else {
+        z.burnTickSec = 0;
+      }
+    }
+    return spikeWear ?? NO_WEAR;
+  }
+
+  private scaleDamageInLight(z: ActiveZombie, damage: number): number {
+    return computeDamageAgainstZombie(damage, z.stats.archetypeId, null, z.isInLanternLight);
+  }
+
+  private resolveZombieSpeed(z: ActiveZombie): number {
+    if (!z.isOnSpikes && !z.isInLanternLight) {
+      return z.stats.speedPx;
+    }
+    return applySpeedModifiers(
+      z.stats.speedPx,
+      [
+        z.isOnSpikes ? 1 - DEFENSES.iron_spikes.slowPct : 1,
+        z.isInLanternLight ? 1 - DEFENSES.lantern_post.slowPct : 1,
+      ],
+      ZOMBIE_ARCHETYPES[z.stats.archetypeId].speedPx,
+    );
+  }
+
+  /** Shows the damage and removes the zombie if it dies. Returns whether it died. */
+  private damageZombieAtIndex(
+    index: number,
+    damage: number,
+    color: string,
+    ownedRareTools: readonly RareToolId[],
+  ): boolean {
+    const z = this.zombies[index]!;
+    z.hp -= damage;
+    z.hitFlashSec = HIT_FLASH_DURATION_SEC;
+    z.sprite.setTintFill(0xffffff);
+    this.spawnFloatingText(
+      z.x + (Math.random() - 0.5) * 14,
+      z.y - z.visual.headOffsetY - 8,
+      `${damage}`,
+      color,
+      15,
+    );
+    if (z.hp > 0) {
+      return false;
+    }
+    this.killZombieAtIndex(index, ownedRareTools);
+    this.slainThisTick += 1;
+    return true;
   }
 
   private updateZombies(
@@ -831,8 +1143,9 @@ export class NightCombatManager {
         if (len > 0.05) {
           dirX /= len;
           dirY /= len;
-          moveVx = dirX * z.stats.speedPx;
-          moveVy = dirY * z.stats.speedPx;
+          const speedPx = this.resolveZombieSpeed(z);
+          moveVx = dirX * speedPx;
+          moveVy = dirY * speedPx;
           z.facing = resolveFacingDirection(dirX, dirY, z.facing);
         }
       }
@@ -902,11 +1215,8 @@ export class NightCombatManager {
     dt: number,
     unlockedZone: ZoneId,
     unlockedZones: ReadonlySet<ZoneId>,
-    ownedRareItems: ReadonlySet<RareItemId>,
-    equippedRareFirearm: RareItemId | null,
-  ): { zombiesSlain: number } {
-    let zombiesSlain = 0;
-
+    ownedRareTools: readonly RareToolId[],
+  ): void {
     for (let bi = this.bullets.length - 1; bi >= 0; bi--) {
       const b = this.bullets[bi]!;
       const stepTotalDist = Math.hypot(b.vx * dt, b.vy * dt);
@@ -914,9 +1224,6 @@ export class NightCombatManager {
       const subDx = (b.vx * dt) / subSteps;
       const subDy = (b.vy * dt) / subSteps;
       const subDist = stepTotalDist / subSteps;
-      const speed = Math.hypot(b.vx, b.vy) || 1;
-      const dirX = b.vx / speed;
-      const dirY = b.vy / speed;
 
       let removeBullet = false;
 
@@ -954,32 +1261,17 @@ export class NightCombatManager {
           const dmg = computeDamageAgainstZombie(
             b.damage,
             z.stats.archetypeId,
-            equippedRareFirearm,
-            false,
+            b.rareFirearm,
+            z.isInLanternLight,
           );
-          z.hp -= dmg;
-          z.hitFlashSec = HIT_FLASH_DURATION_SEC;
-          z.sprite.setTintFill(0xffffff);
+          this.pushZombie(z, Math.atan2(b.vy, b.vx), b.knockbackPx);
 
-          const knockImpulse =
-            computeKnockbackImpulse(b.knockbackPx, z.stats.knockbackResistance) *
-            KNOCKBACK_VELOCITY_MULT;
-          z.knockVx += dirX * knockImpulse;
-          z.knockVy += dirY * knockImpulse;
-
-          this.spawnFloatingText(
-            z.x + (Math.random() - 0.5) * 14,
-            z.y - z.visual.headOffsetY - 8,
-            `${dmg}`,
-            '#ffe58f',
-            15,
-          );
-          this.spawnSparks(b.x, b.y, 0xffd166, 5, 140, 0.2);
-
-          if (z.hp <= 0) {
-            this.killZombieAtIndex(zi, ownedRareItems);
-            zombiesSlain += 1;
+          if (b.burnDps > 0) {
+            z.burnDps = b.burnDps;
+            z.burnRemainingSec = b.burnDurationSec;
           }
+          this.spawnSparks(b.x, b.y, 0xffd166, 5, 140, 0.2);
+          this.damageZombieAtIndex(zi, dmg, '#ffe58f', ownedRareTools);
 
           if (b.hitZombieIds.size > b.pierceCount) {
             removeBullet = true;
@@ -997,11 +1289,9 @@ export class NightCombatManager {
         this.bullets.splice(bi, 1);
       }
     }
-
-    return { zombiesSlain };
   }
 
-  private killZombieAtIndex(index: number, ownedRareItems: ReadonlySet<RareItemId>): void {
+  private killZombieAtIndex(index: number, ownedRareTools: readonly RareToolId[]): void {
     const z = this.zombies[index]!;
     this.zombies.splice(index, 1);
 
@@ -1009,7 +1299,7 @@ export class NightCombatManager {
 
     const drops = rollZombieLootDrops(
       z.stats.archetypeId,
-      getUnavailableRareItems(ownedRareItems, this.lootDrops),
+      getDroppableRareItems(ownedRareTools, this.lootDrops),
     );
     for (let i = 0; i < drops.length; i++) {
       const spec = drops[i]!;
@@ -1222,8 +1512,8 @@ export class NightCombatManager {
     for (const b of this.bullets) {
       const speed = Math.hypot(b.vx, b.vy) || 1;
       const traveled = Math.hypot(b.x - b.startX, b.y - b.startY);
-      const outerLen = Math.min(22, traveled);
-      const innerLen = Math.min(12, traveled);
+      const outerLen = Math.min(b.tracerLengthPx, traveled);
+      const innerLen = Math.min(b.tracerLengthPx * 0.55, traveled);
 
       g.lineStyle(4, 0xd99b26, 0.45);
       g.beginPath();

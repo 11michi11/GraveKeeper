@@ -128,7 +128,7 @@ GraveKeeper uses a strict **Mundane vs. Spiritual** resource split so every curr
 - **Drop Types:**
   1. **Relics:** Core bridge between nighttime combat and daytime grave control / Faith generation.
   2. **Healing Souls:** Occasional kill drops that immediately restore a portion of Keeper HP on pickup (never stored in inventory).
-  3. **Rare Weapons & Tools (Unique Modifiers):** Low-chance drops from defeated zombies (higher chance from tougher archetypes) that grant special variants with unique passive modifiers—for example:
+  3. **Rare Weapons & Tools (Unique Modifiers):** Low-chance drops from defeated zombies (higher chance from tougher archetypes) that grant special variants with unique passive modifiers—for example: A found item is usable from the next Day (equip it on the **Keeper Screen**), and every gun has its own upgrade level. Rare guns can drop any number of times and spare copies can be sold at the Blacksmith, but he never offers them for sale. Each rare spade drops once.
      - *Blessed Spade:* Reduces funeral duration **and** weakens zombies emerging from graves dug with it.
      - *Silver-Lined Revolver / Sanctified Crossbow / Grave-Iron Blunderbuss:* Special firearm variants with unique combat perks (e.g., extra knockback, chance to slow, bonus damage vs. Brutes).
 
@@ -140,9 +140,9 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 
 | Station | Currency | Responsibilities |
 | :--- | :--- | :--- |
-| **Blacksmith** | Gold | Buy/equip/upgrade firearms (**Revolver**, **Blunderbuss**, **Crossbow**); buy **Funeral Speed** upgrades (tools); buy **HP & Mana Potions**; purchase **Lantern Posts** & **Iron Spikes** for placement. |
-| **Weapons Master** | Gold | Learn, upgrade, and equip **Martial Skills** (melee & ranged combat techniques). |
-| **Chapel Altar** | Faith | Learn, upgrade, and equip **Spirit Skills** (holy attacks, buffs, crowd control); upgrade **Max Mana**; unlock the **Sacrificial Altar**. |
+| **Blacksmith** | Gold | Buy/upgrade firearms (**Blunderbuss**, **Crossbow**; any number of copies), upgrade every owned gun, and **buy guns back** for half of the Gold spent on them; buy **Funeral Speed** upgrades (tools); buy **HP & Mana Potions**; purchase **Lantern Posts** & **Iron Spikes** for placement. |
+| **Weapons Master** | Gold | Learn and upgrade **Martial Skills** (melee & ranged combat techniques). |
+| **Chapel Altar** | Faith | Learn and upgrade **Spirit Skills** (holy attacks, buffs, crowd control); upgrade **Max Mana**; unlock the **Sacrificial Altar**. |
 | **Sacrificial Altar** *(Unlockable)* | Relics → Faith | Convert collected **Relics** into **Faith**. |
 | **Grave Plots** *(In Zones)* | Gold / Faith / Relics | Empty plot: perform funeral (select plot tier & optional Relic consecration). Occupied plot: consecrate existing grave. |
 | **Chapel Bell** *(or HUD button)* | — | Ends Day and starts Night (enabled once the mandatory daily funeral is complete). |
@@ -169,7 +169,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 
 ### 6.2 Customizable Skill System (4-Slot Bottom Bar)
 - The player has **4 active skill slots** on the bottom HUD bar and may freely allocate any unlocked **Martial** or **Spirit** skills into those 4 slots during Day.
-- **10 Total MVP Skills (5 Martial + 5 Spirit):** Only 1 Martial (*Shovel Sweep*) and 1 Spirit (*Sanctuary Ward*) skill are available to learn in Zone 1; **1 new Martial and 1 new Spirit skill unlock with each new graveyard zone**, scaling up to powerful endgame skills in Zone 5 (see [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md)).
+- **10 Total MVP Skills (5 Martial + 5 Spirit):** Only 1 Martial (*Shovel Sweep*) and 1 Spirit (*Sanctuary Ward*) skill are available to learn in Zone 1; **1 new Martial and 1 new Spirit skill unlock with each new graveyard zone**, scaling up to powerful endgame skills in Zone 5 (see [DATA_AND_BALANCE_SPEC.md](file:///c:/Users/MichalPompa/Desktop/GraveKeeper/DATA_AND_BALANCE_SPEC.md)). Each skill can be upgraded twice (Lv 1 → 3).
 - **Potions** (HP & Mana) sit in compact dedicated buttons beside the 4-slot skill bar so they do not occupy skill slots.
 - **Skill Categories:**
   - **Martial Skills (Weapons Master — Gold):** Tied to melee (Shovel) and ranged firearms. Typically use cooldowns (0 or low Mana). Examples:
@@ -180,7 +180,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
     - *Consecrated Bolt (Attack):* High-damage piercing holy beam along a chosen line.
     - *Lantern Flare / Solar Circle (AoE Attack):* Calls down searing light on a chosen target zone, burning enemies inside.
     - *Sanctuary Ward (Buff):* Temporary damage reduction / movement boost or sacred aura.
-    - *Hallowed Chains / Turn Undead (Crowd Control):* Roots, slows, or pushes back zombies within a chosen target area.
+    - *Hallowed Chains (Crowd Control):* Holds zombies inside a chosen target area, then slows them; at Lv 3 the chains also deal damage every second.
 - **Tactical Pause Targeting (Aimed Skills):**
   - Triggering an aimed/AoE skill **pauses the game** and overlays a targeting reticle/area preview.
   - The player selects the desired target area/direction (click on desktop, tap/drag on mobile) and confirms (or cancels without spending Mana/cooldown), at which point the skill fires and real-time combat resumes.
@@ -213,7 +213,7 @@ When a grave is created during a funeral, one of **4 MVP zombie archetypes** is 
 ## 8. HUD & UI Overview (Design Requirements)
 
 Consistent with `TECHNICAL_SPEC.md`, the HUD remains minimal and uncluttered across desktop and mobile:
-- **Top Resources Bar:** Displays **Day/Night indicator & Clock (`08:00`–`22:00`)**, **Gold**, **Faith**, **Relics**, **Nights Survived**, daytime **Begin Night** trigger, and **Pause** button.
+- **Top Resources Bar:** Displays **Day/Night indicator & Clock (`08:00`–`22:00`)**, **Gold**, **Faith**, **Relics**, **Nights Survived**, daytime **Begin Night** trigger, **Keeper** button (Keeper Screen), and **Pause** button.
 - **Bottom Vitals & Context-Sensitive Bar (Daytime Building Bar vs. Night Combat Skill Bar):** Centered at the bottom edge with safe clearance from mobile thumb-stick zones:
   - **HP (left) and Mana (right) bars** stacked directly above the action bar, matched to the exact total width of the bottom bar with centered numeric values (always visible during both Day and Night).
   - **During Day (`Building Bar`):** Combat Potion buttons and the 4 Combat Skill Slots are hidden; the bottom bar transforms into the **Daytime Building Bar** with selectable defense slots (**Iron Spikes**, **Lantern Post** with inventory counts).
@@ -221,7 +221,7 @@ Consistent with `TECHNICAL_SPEC.md`, the HUD remains minimal and uncluttered acr
 - **Contextual Action Dialogs:** Clean modal overlays (closed with a red X in the top right corner, no Cancel/Close buttons, no scrolling on phones, zero debug coordinate footers or internal tile type labels) for:
   - Grave Plot interaction (Funeral / Plot Upgrade / Consecrate)
   - Daytime Stations (Blacksmith, Weapons Master, Chapel Altar, Sacrificial Altar)
-  - Skill Loadout assignment (slotting learned skills into the 4 bar slots)
+  - **Keeper Screen** (Equipment and Skills tabs): choose the one gun carried into the night, a rare spade, and the 4 skill slots. Changes only during the Day; view-only at Night
   - Pause / Game Over summary (displaying Nights Survived, graves buried, zombies slain, and Restart Run).
 
 ---

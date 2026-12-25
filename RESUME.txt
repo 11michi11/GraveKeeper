@@ -15,7 +15,7 @@ Keep in mind:
 
 My playtest notes for step 3b (Blacksmith, Keeper Screen, altar; phone and mouse): none yet.
 My older playtest notes (daytime shooting, solid zombies): none yet.
-My playtest notes for the item icons and the new Ghoul: none yet.
+My playtest notes for the item icons on the phone: none yet.
 Nano Banana images approved since Orders 1 and 4 (see docs/art-samples/ORDERS.md): none yet.
 
 If my notes above contain bugs, fix them first.

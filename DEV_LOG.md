@@ -77,7 +77,7 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 **Waiting for the user**
 - Playtest step 3b (Entry 40): Blacksmith and Keeper Screen on a real phone (taps, scrolling the grid) and with a real mouse (drag and drop).
-- Playtest Entry 41: are the icons clear enough on a real phone without names, and does the Ghoul's walk look right?
+- Playtest Entry 41: are the icons clear enough on a real phone without names? (The Ghoul's walk is accepted.)
 - Generate the remaining 10 Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md); Orders 5 and 6 (Blight Spitter, Dread Brute) are next.
 - Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
 
@@ -125,7 +125,8 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ### Verification
 - All checks pass (see Latest Verified Build); the determinism digest did not change. Icons and Ghoul compared side by side with their references; no key colour is left at the edges, no half-transparent pixels, all 16 Ghoul frames stand on the same line.
-- **Limits:** the walk was judged from still pictures, and nothing was tested on a real phone.
+- The user accepted the Ghoul's walk from the moving preview.
+- **Limits:** nothing was tested on a real phone.
 
 ---
 

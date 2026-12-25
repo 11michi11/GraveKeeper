@@ -128,6 +128,8 @@ Filling all plots in Zone `N` immediately opens Zone `N+1`, increments `unlocked
 | **Lv 3** (Master Grave-Spade) | 3 | 340 Gold | **2.5 h** | 5 (`12.5h` used) |
 | **Lv 4** (Undertaker's Reliquary Spade) | 4 | 550 Gold | **2.0 h** | 7 (`14h` used) |
 
+The player owns **one spade** from the start and upgrades it level by level in the Blacksmith's Upgrade tab. Spades are never on sale, and the own spade can never be sold. Rare variants: section 4.3.
+
 ### 3.2 Funeral Payouts & Plot Tiers (5 Tiers, 1 per Zone)
 Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 Gold / +5 Faith` per higher zone). One new Plot Tier unlocks with each Zone (`1..5`). Player-facing dialogs hide raw percentages and display only the qualitative strength wording below.
 
@@ -144,7 +146,7 @@ Base funeral payout scales slightly by zone (`Zone 1: 30 Gold / 15 Faith`, `+10 
 - **Consecrate During Funeral (3-Way Choice: None / Faith / Relic):** Directly inside the `Perform Funeral` dialog, the player may spend **`35 Faith`** (`+10 Faith` per higher Zone tier of the grave, paid upfront) OR **`1 Relic`** (paid upfront) → grave starts Consecrated (spawns **0 zombies** permanently).
 - **Consecrate Existing Grave (Day):** Spend **`1 Relic`** OR **`35 Faith`** (`+10 Faith` per zone tier of the grave, paid upfront) → permanently disables spawning.
 - **Sacrificial Altar:**
-  - Unlock cost at Chapel Altar: **`40 Faith`** (available from Zone 1).
+  - Unlock cost: **`40 Faith`**, paid at the Sacrificial Altar itself (available from Zone 1).
   - Conversion rate: **`1 Relic → 25 Faith`**.
 
 ---
@@ -171,16 +173,27 @@ Dropped rarely by slain zombies. The Blacksmith never offers them for sale, but 
 
 | Rare Item | Slot | Unique Passive Modifier |
 | :--- | :--- | :--- |
-| **Blessed Spade** | Funeral Tool | `-0.5h` funeral duration **and** graves dug with it spawn zombies with `-15% HP` (stacks with Plot Tiers). |
-| **Gilded Undertaker's Shovel** | Funeral Tool | `-0.5h` funeral duration **and** `+20%` Gold & Faith earned from funerals dug with it. |
+| **5 rare spades** | Spade | See the table below. |
 | **Silver-Lined Revolver** | Firearm | `+25%` bonus damage vs. **Dread Brutes** and **Blight Spitters**. |
 | **Hellfire Blunderbuss** | Firearm | Pellets apply a 2s burn (`6 DPS`) and `+30%` knockback. |
 | **Sanctified Crossbow** | Firearm | Bolts pierce `+2` extra enemies and deal `+20%` holy bonus damage inside Lantern light. |
 
-### 4.4 Owned Guns & Selling
+**Rare spades** *(Approved 2026-12-25; built in Milestone 5 step 3b.)*: one variant for each spade level. It is used **instead of** the own spade, has the funeral time of its level minus `0.5 h`, and one extra bonus. Its level is fixed: it cannot be upgraded, so a better own spade can overtake it. It drops only once its Zone is open, and not again while it is owned or lies on the ground. *(Which bonus belongs to which level, the three new spades, and all values are Claude's proposal, to be confirmed.)*
+
+| Rare Spade | Variant of | Drops from Zone | Funeral | Bonus | Value |
+| :--- | :--- | :---: | :---: | :--- | :---: |
+| **Blessed Spade** | Lv 0 Rusty Spade | 1 | `3.5 h` | Zombies from its graves have `15%` less HP (stacks with Plot Tiers) | `120 Gold` |
+| **Gilded Undertaker's Shovel** | Lv 1 Iron Spade | 1 | `3.0 h` | `+20%` Gold & Faith from its funerals | `200 Gold` |
+| **Relic Hunter's Shovel** *(new)* | Lv 2 Tempered Shovel | 2 | `2.5 h` | Zombies from its graves drop Relics more often (`+10` percentage points) | `320 Gold` |
+| **Pallbearer's Grave-Spade** *(new)* | Lv 3 Master Grave-Spade | 3 | `2.0 h` | Zombies from its graves are `15%` slower (minimum speed still applies) | `480 Gold` |
+| **Saint's Reliquary Spade** *(new)* | Lv 4 Undertaker's Reliquary Spade | 4 | `1.5 h` | Zombies from its graves have `15%` less HP and deal `15%` less damage | `700 Gold` |
+
+### 4.4 Owned Items, Value & Selling
 - Every owned gun is its own item with its own level (`1–5`), so several copies of a gun can have different levels. One gun is carried per night.
-- The starting **Revolver** is free, so no further normal Revolvers are sold, and it cannot be sold. The gun in use cannot be sold either.
-- **Sale value** (rounded down): half of the purchase price plus half of all upgrade costs paid. Rare guns count a fixed value instead of half the price:
+- **Starting items** (the Revolver and the own spade) can never be sold, whatever their level. Items in use cannot be sold either, but they can be upgraded.
+- **Tier** means the item's level. **Inventory order:** items in use, rare items, highest Zone, highest level, then supplies. The inventory has no size limit; guns and spades take one slot each, potions and defenses stack (defenses per level).
+- **Sale price** of every item: **`50%` of its value**, rounded down. Value = purchase price plus all upgrade costs paid. Dropped items have a fixed value instead of a purchase price. A spike or lantern is worth the shop price of its level. *(Approved 2026-12-25; built in Milestone 5 step 3b.)*
+- Sale prices of guns:
 
 | Gun (Lv 1) | Sale Value |
 | :--- | :--- |
@@ -229,12 +242,17 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 ## 6. Defenses & Consumables (Blacksmith — Gold)
 
 ### 6.1 Free-Placed Defenses (Non-Pickable, With Durability)
-Once placed on an `ALLEY` square via the Daytime Building Bar, defenses **cannot be picked up**. They wear down during Night combat and are destroyed when durability reaches `0` (freeing the square again). Blueprint upgrades unlock with graveyard zones and improve newly placed defenses (and scale damage/radius of active defenses). Sold and fully working since Milestone 5. Each track goes from level 1 to 5, capped by `unlockedZone`. Durability upgrades apply to newly placed defenses; damage and radius upgrades apply to all of them at once.
+Once placed on an `ALLEY` square via the Daytime Building Bar, defenses **cannot be picked up**. They wear down during Night combat and are destroyed when durability reaches `0` (freeing the square again). Each spike and lantern is an item with its own level (`1–5`), and one level raises both of its numbers. The shop always sells exactly one version of each: level = `unlockedZone`. Held ones are upgraded one piece and one level at a time, up to `unlockedZone`; the cost is the difference between the two shop prices. Placed ones keep their level. *(Approved 2026-12-25; built in Milestone 5 step 3b.)* *(Until then the game has two separate upgrade tracks that apply to all defenses.)*
 
-| Defense | Buy Cost | Base Effect | Durability Model | Upgrade Tracks (Unlocked per Zone 1–5) |
+| Shop price *(proposal, to be confirmed)* | Lv 1 | Lv 2 | Lv 3 | Lv 4 | Lv 5 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Iron Spikes** | `35` | `55` | `80` | `110` | `145` |
+| **Lantern Post** | `50` | `75` | `105` | `140` | `180` |
+
+| Defense | Lv 1 Price | Base Effect | Durability Model | Each Level Adds |
 | :--- | :---: | :--- | :--- | :--- |
-| **Iron Spikes** | `35 Gold` | Deals `12 DMG` to each zombie on the tile every `0.6 s` & slows zombies by `35%` while on tile. | **20 hits** (loses `1` durability per zombie hit; breaks at `0`). | **Durability** (`+8 hits/lv`) & **Spike Damage** (`+5 DMG/lv`). |
-| **Lantern Post** | `50 Gold` | Illuminates `192 px` radius (`3 squares`); zombies inside take `+20%` damage and move `20%` slower. | **3 Nights** (burns `1` oil/durability per survived night; burns out at `0`). | **Durability** (`+1 Night/lv`) & **Light Radius** (`+48 px/lv`). |
+| **Iron Spikes** | `35 Gold` | Deals `12 DMG` to each zombie on the tile every `0.6 s` & slows zombies by `35%` while on tile. | **20 hits** (loses `1` durability per zombie hit; breaks at `0`). | `+8` hits and `+5` damage. |
+| **Lantern Post** | `50 Gold` | Illuminates `192 px` radius (`3 squares`); zombies inside take `+20%` damage and move `20%` slower. | **3 Nights** (burns `1` oil/durability per survived night; burns out at `0`). | `+1` night and `+48 px` light radius. |
 
 ### 6.2 Potions (Blacksmith — Gold)
 - **HP Potion:** `25 Gold` — Restores **`45 HP`** immediately (`Q` on desktop / left potion tap button on mobile). Potions are only used at Night and never wasted at full HP/Mana.
@@ -278,7 +296,7 @@ At the start of Night (`22:00`):
 | **Blight Spitter** | `18%` | `12%` | `1.5%` |
 | **Dread Brute** | `40%` | `22%` | `5.0%` |
 
-- Rare **guns** can drop any number of times. Each rare **spade** drops once: while it is owned or lies on the ground, only the other rare items are rolled.
+- Rare **guns** can drop any number of times. A rare **spade** is rolled only when its Zone is open and it is neither owned nor lying on the ground. A sold one can drop again.
 
 ---
 
@@ -308,7 +326,7 @@ Three independent keys isolate run state, arcade records, and user preferences:
 - `sacrificialAltarUnlocked`: boolean
 - `resources`: `{ gold: number, faith: number, relics: number }`
 - `potions`: `{ hp: number, mana: number }`
-- `defenseInventory`: `{ ironSpikes: number, lanternPosts: number }`
+- `defenseInventory`: `{ ironSpikes: number[5], lanternPosts: number[5] }` (count per level)
 - `keeper`:
   - `equippedGunId`: number
   - `equippedToolId`: string
@@ -318,9 +336,9 @@ Three independent keys isolate run state, arcade records, and user preferences:
   - `maxManaLevel`: number
   - `learnedSkills`: `Record<string, { level: number }>`
   - `skillLoadout`: `[string | null, string | null, string | null, string | null]`
-- `defenseUpgrades`: `{ spikesDamageLv: number, spikesDurabilityLv: number, lanternRadiusLv: number, lanternDurabilityLv: number }`
+- *(`defenseUpgrades` removed: the level belongs to each item)*
 - `graves`: Array of `{ plotId: string, zoneId: number, plotTier: 1 | 2 | 3 | 4 | 5, consecrated: boolean, archetypeId: string, toolWeakeningPct: number }`
-- `placedDefenses`: Array of `{ tileX: number, tileY: number, type: "iron_spikes" | "lantern_post", remainingDurability: number }`
+- `placedDefenses`: Array of `{ tileX: number, tileY: number, type: "iron_spikes" | "lantern_post", level: number, remainingDurability: number }`
 - `runStats`: `{ totalFunerals: number, gravesConsecrated: number, zombiesSlain: number }`
 
 #### `RecordsV1` (`gravekeeper_records_v1`)

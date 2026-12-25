@@ -128,7 +128,7 @@ GraveKeeper uses a strict **Mundane vs. Spiritual** resource split so every curr
 - **Drop Types:**
   1. **Relics:** Core bridge between nighttime combat and daytime grave control / Faith generation.
   2. **Healing Souls:** Occasional kill drops that immediately restore a portion of Keeper HP on pickup (never stored in inventory).
-  3. **Rare Weapons & Tools (Unique Modifiers):** Low-chance drops from defeated zombies (higher chance from tougher archetypes) that grant special variants with unique passive modifiers—for example: A found item is usable from the next Day (equip it on the **Keeper Screen**), and every gun has its own upgrade level. Rare guns can drop any number of times and spare copies can be sold at the Blacksmith, but he never offers them for sale. Each rare spade drops once.
+  3. **Rare Weapons & Tools (Unique Modifiers):** Low-chance drops from defeated zombies (higher chance from tougher archetypes) that grant special variants with unique passive modifiers—for example: A found item is usable from the next Day (equip it on the **Keeper Screen**), and every gun has its own upgrade level. Rare guns can drop any number of times. Spare rare items can be sold at the Blacksmith, but he never offers them for sale. Each of the 5 spade levels has one rare variant; it does not drop again while the player owns it.
      - *Blessed Spade:* Reduces funeral duration **and** weakens zombies emerging from graves dug with it.
      - *Silver-Lined Revolver / Sanctified Crossbow / Grave-Iron Blunderbuss:* Special firearm variants with unique combat perks (e.g., extra knockback, chance to slow, bonus damage vs. Brutes).
 
@@ -140,10 +140,10 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 
 | Station | Currency | Responsibilities |
 | :--- | :--- | :--- |
-| **Blacksmith** | Gold | Buy/upgrade firearms (**Blunderbuss**, **Crossbow**; any number of copies), upgrade every owned gun, and **buy guns back** for half of the Gold spent on them; buy **Funeral Speed** upgrades (tools); buy **HP & Mana Potions**; purchase **Lantern Posts** & **Iron Spikes** for placement. |
+| **Blacksmith** | Gold | **Shop:** buy firearms (**Blunderbuss**, **Crossbow**; any number of copies), **HP & Mana Potions**, **Iron Spikes** and **Lantern Posts**; sell items for half their value. **Upgrade:** improve guns, the player's own spade, spikes and lanterns one level at a time. He sells no spades. *(Approved 2026-12-25; built in Milestone 5 step 3b.)* |
 | **Weapons Master** | Gold | Learn and upgrade **Martial Skills** (melee & ranged combat techniques). |
-| **Chapel Altar** | Faith | Learn and upgrade **Spirit Skills** (holy attacks, buffs, crowd control); upgrade **Max Mana**; unlock the **Sacrificial Altar**. |
-| **Sacrificial Altar** *(Unlockable)* | Relics → Faith | Convert collected **Relics** into **Faith**. |
+| **Chapel Altar** | Faith | Learn and upgrade **Spirit Skills** (holy attacks, buffs, crowd control); upgrade **Max Mana**. |
+| **Sacrificial Altar** *(Unlockable)* | Relics → Faith | Opened with Faith **at the altar itself**, then converts collected **Relics** into **Faith**. *(Approved 2026-12-25; built in Milestone 5 step 3b.)* |
 | **Grave Plots** *(In Zones)* | Gold / Faith / Relics | Empty plot: perform funeral (select plot tier & optional Relic consecration). Occupied plot: consecrate existing grave. |
 | **Chapel Bell** *(or HUD button)* | — | Ends Day and starts Night (enabled once the mandatory daily funeral is complete). |
 
@@ -189,9 +189,9 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
   - Instant self-centered or directional melee skills (e.g., *Shovel Sweep*, *Sanctuary Ward*) execute immediately without interrupting flow.
 
 ### 6.3 Free-Placed Graveyard Defenses (Daytime Building Bar)
-Purchased with **Gold** at the Blacksmith and placed **freely** on valid walkable `ALLEY` squares during the Day via the **Daytime Building Bar** (selectable defense slots: **Iron Spikes**, **Lantern Post** with inventory counts). Selecting a structure enters reach-gated Build Mode (`<= 2.5` tiles) with a translucent ghost preview; placing **one** structure immediately **exits Build Mode** (so the player can immediately choose their next action on mobile). Clicking empty `ALLEY` tiles outside Build Mode does not open a dialog. Placed defenses are **not pickable/relocatable** and have **durability** that wears out during Night combat. Both defenses have upgrade tracks unlocked across graveyard zones:
-- **Iron Spikes:** Ground hazard placed in alleys/chokepoints; damages and slows zombies walking across them, losing durability per hit. Upgradeable for **Durability** and **Damage**.
-- **Lantern Posts:** Illuminates a radius around the post; weakens and slows undead inside the light aura, burning down over nights. Upgradeable for **Durability** and **Light Radius**.
+Purchased with **Gold** at the Blacksmith and placed **freely** on valid walkable `ALLEY` squares during the Day via the **Daytime Building Bar** (selectable defense slots: **Iron Spikes**, **Lantern Post** with inventory counts). Selecting a structure enters reach-gated Build Mode (`<= 2.5` tiles) with a translucent ghost preview; placing **one** structure immediately **exits Build Mode** (so the player can immediately choose their next action on mobile). Clicking empty `ALLEY` tiles outside Build Mode does not open a dialog. Placed defenses are **not pickable/relocatable** and have **durability** that wears out during Night combat. Every spike and lantern is an item with a level (1–5). When a new Zone opens, the Blacksmith automatically sells the version of that level; older ones in the inventory are upgraded one by one in his Upgrade tab. Placed defenses keep the level they were placed with. The Building Bar shows the total count and places the highest level first. *(Approved 2026-12-25; built in Milestone 5 step 3b.)*
+- **Iron Spikes:** Ground hazard placed in alleys/chokepoints; damages and slows zombies walking across them, losing durability per hit. Each level adds **durability** and **damage**.
+- **Lantern Posts:** Illuminates a radius around the post; weakens and slows undead inside the light aura, burning down over nights. Each level adds **durability** and **light radius**.
 
 ---
 

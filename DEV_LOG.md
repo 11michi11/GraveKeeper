@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–37 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–38 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -67,20 +67,24 @@ Summary of Entries 1–37 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ## Open Items
 
-**Next**
-- Code split S1–S3 and C1–C3 ([plan](docs/REFACTORING_PLAN.md)); two workers can run in parallel.
-- Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `GameplayScene.useSkillSlot`.
+**Next** (order approved by the user, one session each)
+1. Code split S1–S3 and C1–C3 ([plan](docs/REFACTORING_PLAN.md)). In progress, Entry 39.
+2. Milestone 5 step 3b: Sacrificial Altar opens at the altar, new Blacksmith, inventory grid on the Keeper Screen, leveled defenses, 5 rare spades (Entry 38). Item names stand in for icons.
+3. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `GameplayScene.useSkillSlot`.
 
 **Waiting for the user**
+- Confirm Claude's proposals for step 3b (`DATA_AND_BALANCE_SPEC.md` 4.3 and 6.1): 3 new rare spades and their bonuses, rare spades cannot be upgraded, values of rare spades, shop prices of spikes and lanterns by level.
+- Generate the Nano Banana images: 12 ready orders in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md), Order 1 (item icons) first.
 - Playtest the Keeper Screen (step 3, copies, selling).
 - Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
 
-**Art (Nano Banana, sample and approve first)**
+**Art (Nano Banana, sample and approve first; prompts in [ORDERS.md](docs/art-samples/ORDERS.md))**
 - Zombie sheets for Ghoul, Blight Spitter and Dread Brute (now tinted and scaled Shamblers).
 - Keeper shooting animation, and a Keeper portrait (now the enlarged sprite).
 - Grave tiers 4 and 5 (now tier 3 art), and `1×2` / `2×2` graves (now enlarged `1×1` art).
 - Final ivy for the vertical Zone 1 walls ([order](docs/art-samples/zone1-vertical-ivy/nano_banana_brief.md)); the current one is an approved placeholder.
-- 14 icons for skills, potions, spikes and lanterns (now names).
+- 26 icons for skills, potions, spikes, lanterns, guns and spades (now names).
+- Pickups on the ground, bile and the money symbols (now drawn by code or CSS; never listed before).
 - App icon (now a placeholder made from the Chapel medallion).
 
 **Testing and known gaps**
@@ -104,27 +108,25 @@ Summary of Entries 1–37 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
+## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (IN PROGRESS)
+
+- Goal: move code out of `GameplayScene.ts` and `NightCombatManager.ts` with no change in behaviour. One commit per step.
+- First, new `qa:sim` scenarios for what was not covered (night flow and Dawn, game over and New Run, spitter, loot, and a fixed-random digest of a crowded night). They must pass on the old code.
+
+---
+
+## Entry 38 — 2026-12-25 · Design: Altar, Blacksmith and Inventory (DONE, specs only)
+
+- User's playtest wishes, clarified in 8 questions. Written into the specs, not built yet (step 3b).
+- **Altar:** opened for 40 Faith at the Sacrificial Altar itself; removed from the Chapel Altar.
+- **Blacksmith:** inventory grid on the right, Shop and Upgrade tabs on the left, item dialog, drag and drop with the mouse. Full width allowed; only the inventory grid scrolls. The Keeper Screen gets the same grid.
+- **Items:** one own spade that is only upgraded, never sold or bought; one rare spade per spade level. Spikes and lanterns have levels: the shop sells the level of the open Zone, held ones are upgraded in the slot. Everything sells for 50% of its value except starting items and items in use.
+- **Art:** 11 new Nano Banana orders plus the ivy order in `docs/art-samples/ORDERS.md`.
+
+---
+
 ## Entry 37 — 2026-12-25 · Vines on Vertical Zone 1 Walls (DONE)
 
 - User approved the vine sample. `public/assets/tiles/wall_hedge.png` is replaced by it; the previous sheet is in git (`1520739`). Only vertical wall pieces changed, no code.
 - It is labelled a placeholder in `ART_DIRECTION_SPEC.md`, because it was assembled from existing pixels. Known flaws: the pattern repeats on every tile, and vines do not truly branch at junctions.
 - Verified in the real game, headless: long vertical runs, a corner and wall ends in Zone 1 show vines that join without visible seams. All checks rerun, see Latest Verified Build.
-
----
-
-## Entry 36 — 2026-12-25 · New Way of Working (DONE)
-
-- User approved the retrospective's proposals. All project rules stay in `AGENTS.md`; `CLAUDE.md` holds only Claude-specific notes.
-- **Done:** new `AGENTS.md` (one session per step, definition of done, spec walk-through, targeted edits instead of rebuilding modules, local commit per step), `CLAUDE.md`, skills `gk-step` and `gk-art-brief` in `.claude/skills/`, shorter log and plan with archives in `docs/`.
-- **Permanent checks** in `scripts/qa/` ([how to use](scripts/qa/README.md)): `npm run qa:layout` (855 dialog and HUD views at 5 screen sizes) and `npm run qa:sim` (6 scenarios, 113 checks in the real game). About 16 s together, no new dependency. Not covered: wave spawning, natural Dawn, zombie spitting, rare-drop odds, performance.
-- **Refactoring plan** in `docs/REFACTORING_PLAN.md` (plan only, no code moved).
-- **Fixed, found by the new layout check:** on phones up to 345 px high, the funeral dialog's consecration buttons are now 40 px high (were 38), and the "Not enough daylight" version no longer scrolls.
-
-### Verification
-- `npm test` 23 files, 205/205; `npm run build` clean; `qa:layout` and `qa:sim` pass with an empty exception list.
-
----
-
-## Entry 35 — 2026-12-25 · Process Review (DONE)
-
-- `RETROSPECTIVE.md` rewritten with measured token use, causes of past problems, and an ordered list of changes. Approved by the user the same day; applied in Entry 36.

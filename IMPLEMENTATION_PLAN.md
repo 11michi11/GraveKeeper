@@ -69,14 +69,15 @@ flowchart LR
 - [x] **Step 2 — Instant Skills:** *Shovel Sweep*, *Sanctuary Ward*, *Evade Roll*, *Fan Volley*, cooldowns, and Mana.
 - [x] **Step 3 — Keeper Screen:** Equipment and Skills tabs, own copies of guns, selling guns; shops only sell and upgrade.
 - [ ] **Code split before Step 4:** steps S1–S3 and C1–C3 of [docs/REFACTORING_PLAN.md](docs/REFACTORING_PLAN.md) (moves code, no behaviour change). S4 and S5 can wait.
+- [ ] **Step 3b — Blacksmith & inventory redesign** (own session, after the code split): Sacrificial Altar opens at the altar; RPG-style Blacksmith with Shop and Upgrade tabs, inventory grid, item dialog, drag and drop; the same grid on the Keeper Screen; leveled spikes and lanterns; 5 rare spades; sale price 50% of value. Item names stand in for icons.
 - [ ] **Step 4 — Aimed Skills:** pause-to-aim and the other 6 skills.
 
 ### Deliverables
 - **Daytime Station Dialogs (`src/ui/dialogs/`, built on `DialogFrame` and its dialog rules):**
   - **Blacksmith (Gold):** Buy/upgrade/sell Firearms (Revolver, Blunderbuss, Crossbow + zombie-dropped Rare Variants), Funeral Speed upgrades (`Lv 0–4`), HP & Mana Potions, and Iron Spikes / Lantern Posts inventory + blueprint upgrades.
   - **Weapons Master (Gold):** Learn & upgrade (`Lv 1–3`) the **5 Martial skills** unlocked per zone.
-  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per zone, upgrade **Max Mana (`Lv 0–5`)**, and unlock the **Sacrificial Altar** (`40 Faith`).
-  - **Sacrificial Altar:** Convert **Relics → Faith** (`1 → 25`, Sacrifice 1 or Sacrifice All).
+  - **Chapel Altar (Faith):** Learn & upgrade (`Lv 1–3`) the **5 Spirit skills** unlocked per zone, upgrade **Max Mana (`Lv 0–5`)**, without the altar unlock.
+  - **Sacrificial Altar:** Opened here for `40 Faith`. Convert **Relics → Faith** (`1 → 25`, Sacrifice 1 or Sacrifice All).
 - **Keeper Screen (`PlayerDialog.tsx`):** Equipment tab (gun and rare spade slots, supplies) and Skills tab (4 slots); changes by Day, view-only at Night.
 - **Bottom Action Bar (`src/ui/hud/`):**
   - **4 customizable Skill Slots (`S1–S4`)** with cooldown sweeps, Mana indicators, and desktop hotkeys (`1–4`).

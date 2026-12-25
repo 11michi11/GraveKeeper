@@ -3,6 +3,25 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 36 — 2026-12-25 · New Way of Working (DONE)
+
+- User approved the retrospective's proposals. All project rules stay in `AGENTS.md`; `CLAUDE.md` holds only Claude-specific notes.
+- **Done:** new `AGENTS.md` (one session per step, definition of done, spec walk-through, targeted edits instead of rebuilding modules, local commit per step), `CLAUDE.md`, skills `gk-step` and `gk-art-brief` in `.claude/skills/`, shorter log and plan with archives in `docs/`.
+- **Permanent checks** in `scripts/qa/` ([how to use](scripts/qa/README.md)): `npm run qa:layout` (855 dialog and HUD views at 5 screen sizes) and `npm run qa:sim` (6 scenarios, 113 checks in the real game). About 16 s together, no new dependency. Not covered: wave spawning, natural Dawn, zombie spitting, rare-drop odds, performance.
+- **Refactoring plan** in `docs/REFACTORING_PLAN.md` (plan only, no code moved).
+- **Fixed, found by the new layout check:** on phones up to 345 px high, the funeral dialog's consecration buttons are now 40 px high (were 38), and the "Not enough daylight" version no longer scrolls.
+
+### Verification
+- `npm test` 23 files, 205/205; `npm run build` clean; `qa:layout` and `qa:sim` pass with an empty exception list.
+
+---
+
+## Entry 35 — 2026-12-25 · Process Review (DONE)
+
+- `RETROSPECTIVE.md` rewritten with measured token use, causes of past problems, and an ordered list of changes. Approved by the user the same day; applied in Entry 36.
+
+---
+
 ## Entry 34 — 2026-12-25 · Bug Fixes: Daytime Shooting, Solid Bodies, Zone 1 Vertical Vines (1 and 2 DONE, awaiting playtest; 3 DONE in Entry 37)
 
 - User reports: (1) shooting should work at all times; (2) zombies stack on each other and on the Keeper, contact damage should apply when hitboxes touch; (3) vertical Zone 1 walls have no vines on top.

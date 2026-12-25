@@ -1,22 +1,17 @@
 import Phaser from 'phaser';
 import {
-  DEFENSES,
   FIREARMS,
   SKILLS,
   TILE_SIZE,
-  ZOMBIE_ARCHETYPES,
-  type FacingDirection,
   type FirearmId,
   type GraveyardMapData,
   type InputState,
   type RareItemId,
   type RareToolId,
-  type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
 import {
   KEEPER_BODY_RADIUS_PX,
-  isTouching,
   moveKeeperAmongBodies,
   resolveBodies,
   type KeeperBody,
@@ -29,10 +24,7 @@ import {
   moveWithTileCollision,
 } from '../core/collision';
 import {
-  applySpeedModifiers,
   computeDamageAgainstZombie,
-  computeEffectiveZombieStats,
-  computeKnockbackImpulse,
   computeScreenEdgeIndicator,
   computeWeaponShotSpecs,
   hasProjectileLineOfSight,
@@ -42,16 +34,7 @@ import {
   KEEPER_COLLISION_RADIUS_PX,
   KEEPER_HIT_IFRAMES_SEC,
 } from '../core/combat';
-import {
-  computeFlowField,
-  computeSeparationVector,
-  findSpawnStandTile,
-  sampleFlowDirection,
-  type FlowField,
-  type SeparationBody,
-} from '../core/flowField';
-import { isInsideLanternLight } from '../core/defenses';
-import { defenseTileKey, type GraveRecord, type PlacedDefenseState } from '../core/graves';
+import type { GraveRecord } from '../core/graves';
 import {
   FAN_VOLLEY_SHOTS,
   getFanVolleyAngle,
@@ -65,11 +48,12 @@ import {
 } from '../core/spawner';
 import { Effects } from './combat/Effects';
 import { LootSystem } from './combat/LootSystem';
+import { NO_WEAR, ZombieHorde } from './combat/ZombieHorde';
 import type {
   ActiveZombie,
-  ArchetypeVisualSpec,
   GunContext,
   GunTickResult,
+  KeeperHurt,
   NightCombatTickResult,
   NightCombatUpdateContext,
   SkillAttack,
@@ -83,68 +67,15 @@ export type {
   SkillAttack,
 } from './combat/types';
 
-const FLOW_FIELD_REFRESH_SEC = 0.2;
 const PROJECTILE_SUBSTEP_PX = 14;
-const HIT_FLASH_DURATION_SEC = 0.09;
-const SPIT_WINDUP_SEC = 0.38;
-const KNOCKBACK_DECAY_RATE = 10;
-const KNOCKBACK_VELOCITY_MULT = 6.5;
 const SHOVEL_SWING_SEC = 0.2;
-const BURN_TICK_SEC = 0.5;
 const BULLET_HIT_PADDING_PX = 7;
 const BILE_HIT_RADIUS_PX = KEEPER_COLLISION_RADIUS_PX + 8;
 const KEEPER_TORSO_OFFSET_Y = -14;
 
-const ZOMBIE_ORIGIN_Y = 152 / 160;
-const ZOMBIE_FOOT_OFFSET_Y = 6;
-
 const DEPTH_TELEGRAPH = 18;
 const DEPTH_PLAYER_PROJECTILE = 14000;
 const DEPTH_INDICATOR = 26000;
-
-/**
- * TEMPORARY PLACEHOLDER (Option A): All 4 archetypes reuse `zombie_shambler_sheet`
- * with distinct scale, tint, and animation cadence until dedicated Nano Banana sheets
- * are delivered on Dec 25.
- */
-const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
-  shambler: {
-    scale: 0.48,
-    tint: 0xffffff,
-    timeScale: 1.0,
-    barWidth: 30,
-    headOffsetY: 70,
-    shadowWidth: 28,
-    shadowHeight: 11,
-  },
-  ghoul: {
-    scale: 0.41,
-    tint: 0x9fe6b8,
-    timeScale: 1.45,
-    barWidth: 28,
-    headOffsetY: 60,
-    shadowWidth: 24,
-    shadowHeight: 10,
-  },
-  blight_spitter: {
-    scale: 0.46,
-    tint: 0xb8f26b,
-    timeScale: 0.95,
-    barWidth: 30,
-    headOffsetY: 68,
-    shadowWidth: 28,
-    shadowHeight: 11,
-  },
-  dread_brute: {
-    scale: 0.62,
-    tint: 0xd98a8a,
-    timeScale: 0.78,
-    barWidth: 38,
-    headOffsetY: 88,
-    shadowWidth: 38,
-    shadowHeight: 15,
-  },
-};
 
 interface PlayerBullet {
   x: number;
@@ -188,35 +119,6 @@ interface ShovelSwing {
   ageSec: number;
 }
 
-const NO_WEAR: ReadonlyMap<string, number> = new Map();
-
-function resolveFacingDirection(
-  x: number,
-  y: number,
-  fallback: FacingDirection,
-): FacingDirection {
-  if (Math.abs(x) < 0.08 && Math.abs(y) < 0.08) {
-    return fallback;
-  }
-  if (Math.abs(x) >= Math.abs(y)) {
-    return x < 0 ? 'left' : 'right';
-  }
-  return y < 0 ? 'up' : 'down';
-}
-
-function buildUnlockedZonesKey(
-  unlockedZone: ZoneId,
-  unlockedZones: ReadonlySet<ZoneId>,
-): string {
-  const parts: number[] = [unlockedZone];
-  for (let z = 1; z <= 5; z++) {
-    if (unlockedZones.has(z as ZoneId)) {
-      parts.push(z);
-    }
-  }
-  return parts.join(',');
-}
-
 /**
  * Self-contained Night Combat simulation and Phaser visual manager.
  * Drives flow-field pathing, staggered grave eruption telegraphs, all 4 zombie
@@ -225,7 +127,6 @@ function buildUnlockedZonesKey(
  * loot drops with Dawn auto-magnetization, and the off-screen last-zombie chevron.
  */
 export class NightCombatManager {
-  private readonly scene: Phaser.Scene;
   private readonly map: GraveyardMapData;
 
   private readonly telegraphGraphics: Phaser.GameObjects.Graphics;
@@ -233,33 +134,42 @@ export class NightCombatManager {
   private readonly indicatorGraphics: Phaser.GameObjects.Graphics;
   private readonly effects: Effects;
   private readonly loot: LootSystem;
+  private readonly horde: ZombieHorde;
 
   private spawnerState: NightSpawnerState = createNightSpawnerState([]);
-  private flowField: FlowField | null = null;
-  private flowFieldTimerSec = 0;
-  private lastPlayerTileX = -1;
-  private lastPlayerTileY = -1;
-  private lastUnlockedZonesKey = '';
 
-  private zombies: ActiveZombie[] = [];
   private bullets: PlayerBullet[] = [];
   private bileOrbs: EnemyBileOrb[] = [];
-  private readonly separationBuffer: SeparationBody[] = [];
 
-  private nextZombieId = 1;
   private volley: PendingVolley | null = null;
   private shovelSwing: ShovelSwing | null = null;
-  private slainThisTick = 0;
-  private lanterns: readonly PlacedDefenseState[] = [];
-  private lanternSource: ReadonlyMap<string, PlacedDefenseState> | null = null;
   private fireCooldownSec = 0;
-  private keeperIframeSec = 0;
   private animTimeSec = 0;
   private active = false;
   private destroyed = false;
 
+  /** Damage to the Keeper in this tick; one reused object for everything that can hurt. */
+  private readonly keeperHurt = {
+    taken: 0,
+    iframeSec: 0,
+    ctx: null as NightCombatUpdateContext | null,
+    hurt(amount: number): void {
+      const ctx = this.ctx!;
+      if (amount <= 0 || this.iframeSec > 0 || ctx.isRolling) {
+        return;
+      }
+      this.taken += amount;
+      this.iframeSec = KEEPER_HIT_IFRAMES_SEC;
+      if (ctx.screenShakeEnabled) {
+        ctx.camera.shake(120, 0.004);
+      }
+    },
+  };
+
+  private readonly spitBile = (z: ActiveZombie, targetX: number, targetY: number): void =>
+    this.spawnEnemyBileOrb(z, targetX, targetY);
+
   constructor(scene: Phaser.Scene, map: GraveyardMapData) {
-    this.scene = scene;
     this.map = map;
 
     this.telegraphGraphics = scene.add.graphics();
@@ -270,6 +180,7 @@ export class NightCombatManager {
 
     this.effects = new Effects(scene);
     this.loot = new LootSystem(scene, this.effects);
+    this.horde = new ZombieHorde(scene, map, this.effects, this.loot);
 
     this.indicatorGraphics = scene.add.graphics();
     this.indicatorGraphics.setScrollFactor(0);
@@ -284,11 +195,7 @@ export class NightCombatManager {
     this.reset();
     this.active = true;
     this.spawnerState = createNightSpawnerState(activeUnconsecratedGraves);
-    this.lastUnlockedZonesKey = buildUnlockedZonesKey(unlockedZone, unlockedZones);
-    this.flowField = null;
-    this.flowFieldTimerSec = 0;
-    this.lastPlayerTileX = -1;
-    this.lastPlayerTileY = -1;
+    this.horde.beginNight(unlockedZone, unlockedZones);
   }
 
   update(ctx: NightCombatUpdateContext): NightCombatTickResult {
@@ -311,16 +218,18 @@ export class NightCombatManager {
     }
 
     const dt = this.tickGunTimers(ctx.dtSec);
-    this.keeperIframeSec = Math.max(0, this.keeperIframeSec - dt);
+    const hurt = this.keeperHurt;
+    hurt.iframeSec = Math.max(0, hurt.iframeSec - dt);
+    hurt.taken = 0;
+    hurt.ctx = ctx;
 
-    let keeperDamageTaken = 0;
     let keeperHealedHp = 0;
     let relicsCollected = 0;
     const rareItemsCollected: RareItemId[] = [];
-    this.slainThisTick = 0;
+    this.horde.slainThisTick = 0;
 
     // 1. Refresh BFS Flow-Field at 5 Hz or when Keeper changes tile / unlocked zones change.
-    this.refreshFlowFieldIfNeeded(
+    this.horde.refreshFlowFieldIfNeeded(
       dt,
       ctx.playerX,
       ctx.playerY,
@@ -329,10 +238,10 @@ export class NightCombatManager {
     );
 
     // 2. Step staggered cluster grave spawner & spawn erupted zombies.
-    const spawnerStep = stepNightSpawner(this.spawnerState, dt, this.zombies.length);
+    const spawnerStep = stepNightSpawner(this.spawnerState, dt, this.horde.list.length);
     this.spawnerState = spawnerStep.state;
     for (const grave of spawnerStep.spawnedGraves) {
-      this.spawnZombieFromGrave(grave, ctx.unlockedZone, ctx.unlockedZones);
+      this.horde.spawn(grave, ctx.unlockedZone, ctx.unlockedZones);
     }
     this.renderGraveTelegraphs();
 
@@ -346,29 +255,18 @@ export class NightCombatManager {
     const isFiring = this.stepGun(ctx, inputAngleRad);
 
     // 4. Update living zombies (flow-field, separation, melee & blight spitter ranged AI).
-    const applyDamageToKeeper = (amount: number): void => {
-      if (amount <= 0 || this.keeperIframeSec > 0 || ctx.isRolling) {
-        return;
-      }
-      keeperDamageTaken += amount;
-      this.keeperIframeSec = KEEPER_HIT_IFRAMES_SEC;
-      if (ctx.screenShakeEnabled) {
-        ctx.camera.shake(120, 0.004);
-      }
-    };
-
-    const spikeWear = this.updateZombieEffects(dt, ctx);
-    this.updateZombies(dt, ctx);
+    const spikeWear = this.horde.applyEffects(dt, ctx);
+    this.horde.move(dt, ctx, this.spitBile);
 
     // Contact is judged on final positions, so what hurts is what is seen touching.
     const keeper = this.createKeeperBody(ctx.playerX, ctx.playerY);
     resolveBodies(
-      this.zombies,
+      this.horde.list,
       ctx.isRolling ? null : keeper,
       this.createWallMover(ctx.unlockedZone, ctx.unlockedZones),
     );
-    this.applyContactDamage(keeper, applyDamageToKeeper);
-    this.syncZombieVisuals();
+    this.horde.contact(keeper, hurt);
+    this.horde.syncViews();
 
     // 5. Step player bullets (sub-stepped <= 14px to prevent body/wall tunneling).
     this.updatePlayerBullets(
@@ -379,10 +277,10 @@ export class NightCombatManager {
     );
 
     // 6. Step enemy toxic bile orbs (blocked by walls/buildings/locked gates, passes over plots).
-    this.updateBileOrbs(dt, ctx, applyDamageToKeeper);
+    this.updateBileOrbs(dt, ctx, hurt);
 
     // 7. Update loot drops & Dawn auto-magnetization.
-    if (this.spawnerState.isComplete && this.zombies.length === 0) {
+    if (this.spawnerState.isComplete && this.horde.list.length === 0) {
       this.loot.startDawnMagnet();
     }
     const lootResult = this.loot.update(dt, ctx.playerX, ctx.playerY);
@@ -403,23 +301,23 @@ export class NightCombatManager {
       0,
       this.spawnerState.totalExpectedZombies - this.spawnerState.spawnedCount,
     );
-    const zombiesRemaining = this.zombies.length + unspawnedCount;
+    const zombiesRemaining = this.horde.list.length + unspawnedCount;
     const dawnReady =
       this.spawnerState.isComplete &&
-      this.zombies.length === 0 &&
+      this.horde.list.length === 0 &&
       this.loot.count === 0;
 
     return {
       keeperX: keeper.x,
       keeperY: keeper.y,
-      keeperDamageTaken,
+      keeperDamageTaken: hurt.taken,
       keeperHealedHp,
       relicsCollected,
       rareItemsCollected,
-      zombiesSlainThisTick: this.slainThisTick,
+      zombiesSlainThisTick: this.horde.slainThisTick,
       spikeWear,
       zombiesRemaining,
-      keeperIframeSec: this.keeperIframeSec,
+      keeperIframeSec: hurt.iframeSec,
       isFiring: isFiring || ctx.skillAttack !== null,
       aimAngleRad,
       dawnReady,
@@ -453,7 +351,7 @@ export class NightCombatManager {
       this.createKeeperBody(x, y),
       dx,
       dy,
-      this.zombies,
+      this.horde.list,
       this.createWallMover(unlockedZone, unlockedZones),
     );
   }
@@ -493,33 +391,20 @@ export class NightCombatManager {
   }
 
   reset(): void {
-    for (const z of this.zombies) {
-      z.sprite.destroy();
-      z.shadow.destroy();
-      z.hpBarBg.destroy();
-      z.hpBarFill.destroy();
-    }
-    this.zombies = [];
-
+    this.horde.clear();
     this.loot.clear();
     this.effects.clear();
 
     this.bullets = [];
     this.bileOrbs = [];
-    this.separationBuffer.length = 0;
 
     this.spawnerState = createNightSpawnerState([]);
-    this.flowField = null;
-    this.flowFieldTimerSec = 0;
-    this.lastPlayerTileX = -1;
-    this.lastPlayerTileY = -1;
-    this.lastUnlockedZonesKey = '';
     this.volley = null;
     this.shovelSwing = null;
-    this.lanterns = [];
-    this.lanternSource = null;
     this.fireCooldownSec = 0;
-    this.keeperIframeSec = 0;
+    this.keeperHurt.taken = 0;
+    this.keeperHurt.iframeSec = 0;
+    this.keeperHurt.ctx = null;
     this.active = false;
 
     if (!this.destroyed) {
@@ -540,135 +425,6 @@ export class NightCombatManager {
     this.projectileGraphics.destroy();
     this.effects.graphics.destroy();
     this.indicatorGraphics.destroy();
-  }
-
-  private refreshFlowFieldIfNeeded(
-    dt: number,
-    playerX: number,
-    playerY: number,
-    unlockedZone: ZoneId,
-    unlockedZones: ReadonlySet<ZoneId>,
-  ): void {
-    this.flowFieldTimerSec -= dt;
-    const playerTileX = Math.floor(playerX / TILE_SIZE);
-    const playerTileY = Math.floor(playerY / TILE_SIZE);
-    const zonesKey = buildUnlockedZonesKey(unlockedZone, unlockedZones);
-
-    if (
-      this.flowField !== null &&
-      this.flowFieldTimerSec > 0 &&
-      playerTileX === this.lastPlayerTileX &&
-      playerTileY === this.lastPlayerTileY &&
-      zonesKey === this.lastUnlockedZonesKey
-    ) {
-      return;
-    }
-
-    this.flowField = computeFlowField(
-      this.map,
-      playerTileX,
-      playerTileY,
-      unlockedZone,
-      unlockedZones,
-    );
-    this.flowFieldTimerSec = FLOW_FIELD_REFRESH_SEC;
-    this.lastPlayerTileX = playerTileX;
-    this.lastPlayerTileY = playerTileY;
-    this.lastUnlockedZonesKey = zonesKey;
-  }
-
-  private spawnZombieFromGrave(
-    grave: GraveRecord,
-    unlockedZone: ZoneId,
-    unlockedZones: ReadonlySet<ZoneId>,
-  ): void {
-    const plot = this.map.plots.find((p) => p.plotId === grave.plotId);
-    const standTile = findSpawnStandTile(
-      this.map,
-      grave.tileX,
-      grave.tileY,
-      unlockedZone,
-      unlockedZones,
-      plot?.width,
-      plot?.height,
-    );
-    const x = (standTile.x + 0.5) * TILE_SIZE;
-    const y = (standTile.y + 0.5) * TILE_SIZE;
-    const stats = computeEffectiveZombieStats(
-      grave.zombieArchetype,
-      grave.zoneId,
-      grave.plotTier,
-      grave.toolWeakeningPct,
-    );
-    const visual = ARCHETYPE_VISUALS[grave.zombieArchetype];
-
-    const shadow = this.scene.add.ellipse(
-      x,
-      y + ZOMBIE_FOOT_OFFSET_Y,
-      visual.shadowWidth,
-      visual.shadowHeight,
-      0x000000,
-      0.42,
-    );
-    shadow.setDepth(Math.round(y) - 1);
-
-    const sprite = this.scene.add.sprite(
-      x,
-      y + ZOMBIE_FOOT_OFFSET_Y,
-      'zombie_shambler_sheet',
-      0,
-    );
-    sprite.setOrigin(0.5, ZOMBIE_ORIGIN_Y);
-    sprite.setScale(visual.scale);
-    sprite.setTint(visual.tint);
-    sprite.anims.timeScale = visual.timeScale;
-    sprite.setDepth(Math.round(y));
-    sprite.play('zombie_shambler_walk_down');
-
-    const barY = y - visual.headOffsetY;
-    const hpBarBg = this.scene.add.rectangle(x, barY, visual.barWidth + 2, 5, 0x0b0c10, 0.92);
-    hpBarBg.setDepth(Math.round(y) + 2);
-    hpBarBg.setStrokeStyle(1, 0x262933, 0.9);
-
-    const hpBarFill = this.scene.add.rectangle(
-      x - visual.barWidth * 0.5,
-      barY,
-      visual.barWidth,
-      3,
-      0xd9434b,
-      1,
-    );
-    hpBarFill.setOrigin(0, 0.5);
-    hpBarFill.setDepth(Math.round(y) + 3);
-
-    this.zombies.push({
-      id: this.nextZombieId++,
-      x,
-      y,
-      radius: stats.collisionRadiusPx,
-      hp: stats.maxHp,
-      stats,
-      facing: 'down',
-      attackCooldownSec: 0.35,
-      spitWindupSec: 0,
-      hitFlashSec: 0,
-      knockVx: 0,
-      knockVy: 0,
-      isInLanternLight: false,
-      isOnSpikes: false,
-      spikeCooldownSec: 0,
-      burnDps: 0,
-      burnRemainingSec: 0,
-      burnTickSec: 0,
-      sprite,
-      shadow,
-      hpBarBg,
-      hpBarFill,
-      visual,
-    });
-
-    // Brief eerie dirt burst when erupting from the grave.
-    this.effects.spark(x, y, 0x6dd985, 6, 95, 0.28);
   }
 
   private renderGraveTelegraphs(): void {
@@ -743,8 +499,8 @@ export class NightCombatManager {
     damage: number,
     ctx: NightCombatUpdateContext,
   ): void {
-    for (let zi = this.zombies.length - 1; zi >= 0; zi--) {
-      const z = this.zombies[zi]!;
+    for (let zi = this.horde.list.length - 1; zi >= 0; zi--) {
+      const z = this.horde.list[zi]!;
       const dx = z.x - ctx.playerX;
       const dy = z.y - ctx.playerY;
       const isHit =
@@ -762,22 +518,15 @@ export class NightCombatManager {
         continue;
       }
       const pushAngle = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : aimAngleRad;
-      this.pushZombie(z, pushAngle, SKILLS.shovel_sweep.knockbackPx ?? 0);
+      this.horde.push(z, pushAngle, SKILLS.shovel_sweep.knockbackPx ?? 0);
       this.effects.spark(z.x, z.y - 24, 0xe8edf5, 6, 150, 0.22);
-      this.damageZombieAtIndex(
+      this.horde.damageAt(
         zi,
-        this.scaleDamageInLight(z, damage),
+        this.horde.scaleDamageInLight(z, damage),
         '#f4f7ff',
         ctx.ownedRareTools,
       );
     }
-  }
-
-  private pushZombie(z: ActiveZombie, angleRad: number, knockbackPx: number): void {
-    const impulse =
-      computeKnockbackImpulse(knockbackPx, z.stats.knockbackResistance) * KNOCKBACK_VELOCITY_MULT;
-    z.knockVx += Math.cos(angleRad) * impulse;
-    z.knockVy += Math.sin(angleRad) * impulse;
   }
 
   /** Fires the shots of a Fan Volley one after another, sweeping across the fan. */
@@ -902,264 +651,6 @@ export class NightCombatManager {
     this.effects.flash(muzzleX, muzzleY, aimAngleRad);
   }
 
-  /** Applies placed defenses and burning, and returns the durability each Iron Spikes lost. */
-  private updateZombieEffects(
-    dt: number,
-    ctx: NightCombatUpdateContext,
-  ): ReadonlyMap<string, number> {
-    if (this.lanternSource !== ctx.placedDefenses) {
-      this.lanternSource = ctx.placedDefenses;
-      this.lanterns = [...ctx.placedDefenses.values()].filter((d) => d.type === 'lantern_post');
-    }
-    let spikeWear: Map<string, number> | null = null;
-
-    for (let zi = this.zombies.length - 1; zi >= 0; zi--) {
-      const z = this.zombies[zi]!;
-      z.isInLanternLight = isInsideLanternLight(z.x, z.y, this.lanterns, ctx.lanternRadiusPx);
-      z.spikeCooldownSec = Math.max(0, z.spikeCooldownSec - dt);
-
-      const key = defenseTileKey(Math.floor(z.x / TILE_SIZE), Math.floor(z.y / TILE_SIZE));
-      const defense = ctx.placedDefenses.get(key);
-      const wear = spikeWear?.get(key) ?? 0;
-      z.isOnSpikes = defense?.type === 'iron_spikes' && wear < defense.durability;
-      if (z.isOnSpikes && z.spikeCooldownSec <= 0) {
-        spikeWear ??= new Map();
-        spikeWear.set(key, wear + 1);
-        z.spikeCooldownSec = DEFENSES.iron_spikes.tickIntervalSec ?? 0.6;
-        const damage = this.scaleDamageInLight(z, ctx.spikeDamage);
-        if (this.damageZombieAtIndex(zi, damage, '#d8dde6', ctx.ownedRareTools)) {
-          continue;
-        }
-      }
-
-      if (z.burnRemainingSec > 0) {
-        z.burnRemainingSec -= dt;
-        z.burnTickSec += dt;
-        if (z.burnTickSec >= BURN_TICK_SEC - 1e-6) {
-          z.burnTickSec -= BURN_TICK_SEC;
-          this.effects.spark(z.x, z.y - 24, 0xff8a3d, 4, 60, 0.3);
-          const damage = this.scaleDamageInLight(z, z.burnDps * BURN_TICK_SEC);
-          this.damageZombieAtIndex(zi, damage, '#ff9a4d', ctx.ownedRareTools);
-        }
-      } else {
-        z.burnTickSec = 0;
-      }
-    }
-    return spikeWear ?? NO_WEAR;
-  }
-
-  private scaleDamageInLight(z: ActiveZombie, damage: number): number {
-    return computeDamageAgainstZombie(damage, z.stats.archetypeId, null, z.isInLanternLight);
-  }
-
-  private resolveZombieSpeed(z: ActiveZombie): number {
-    if (!z.isOnSpikes && !z.isInLanternLight) {
-      return z.stats.speedPx;
-    }
-    return applySpeedModifiers(
-      z.stats.speedPx,
-      [
-        z.isOnSpikes ? 1 - DEFENSES.iron_spikes.slowPct : 1,
-        z.isInLanternLight ? 1 - DEFENSES.lantern_post.slowPct : 1,
-      ],
-      ZOMBIE_ARCHETYPES[z.stats.archetypeId].speedPx,
-    );
-  }
-
-  /** Shows the damage and removes the zombie if it dies. Returns whether it died. */
-  private damageZombieAtIndex(
-    index: number,
-    damage: number,
-    color: string,
-    ownedRareTools: readonly RareToolId[],
-  ): boolean {
-    const z = this.zombies[index]!;
-    z.hp -= damage;
-    z.hitFlashSec = HIT_FLASH_DURATION_SEC;
-    z.sprite.setTintFill(0xffffff);
-    this.effects.text(
-      z.x + (Math.random() - 0.5) * 14,
-      z.y - z.visual.headOffsetY - 8,
-      `${damage}`,
-      color,
-      15,
-    );
-    if (z.hp > 0) {
-      return false;
-    }
-    this.killZombieAtIndex(index, ownedRareTools);
-    this.slainThisTick += 1;
-    return true;
-  }
-
-  private updateZombies(dt: number, ctx: NightCombatUpdateContext): void {
-    const sep = this.separationBuffer;
-    sep.length = 0;
-    for (let i = 0; i < this.zombies.length; i++) {
-      const z = this.zombies[i]!;
-      sep.push({
-        id: z.id,
-        x: z.x,
-        y: z.y,
-        radius: z.stats.collisionRadiusPx + 4,
-      });
-    }
-
-    const knockDecay = Math.exp(-KNOCKBACK_DECAY_RATE * dt);
-
-    for (let i = 0; i < this.zombies.length; i++) {
-      const z = this.zombies[i]!;
-      z.attackCooldownSec = Math.max(0, z.attackCooldownSec - dt);
-
-      if (z.hitFlashSec > 0) {
-        z.hitFlashSec -= dt;
-        if (z.hitFlashSec <= 0) {
-          z.sprite.clearTint();
-          z.sprite.setTint(z.visual.tint);
-        }
-      }
-
-      const toPlayerX = ctx.playerX - z.x;
-      const toPlayerY = ctx.playerY - z.y;
-      const distToPlayer = Math.hypot(toPlayerX, toPlayerY);
-
-      let moveVx = 0;
-      let moveVy = 0;
-      let holdingToSpit = false;
-
-      if (z.stats.archetypeId === 'blight_spitter') {
-        const inRange = distToPlayer <= (z.stats.attackRangePx ?? 0);
-        const hasLos =
-          inRange &&
-          hasProjectileLineOfSight(
-            this.map,
-            z.x,
-            z.y,
-            ctx.playerX,
-            ctx.playerY,
-            ctx.unlockedZone,
-            ctx.unlockedZones,
-          );
-
-        if (hasLos) {
-          holdingToSpit = true;
-          z.facing = resolveFacingDirection(toPlayerX, toPlayerY, z.facing);
-          if (z.spitWindupSec > 0) {
-            z.spitWindupSec -= dt;
-            if (z.spitWindupSec <= 0) {
-              this.spawnEnemyBileOrb(z, ctx.playerX, ctx.playerY);
-              z.attackCooldownSec = z.stats.attackCooldownSec;
-            }
-          } else if (z.attackCooldownSec <= 0) {
-            z.spitWindupSec = SPIT_WINDUP_SEC;
-          }
-        } else {
-          z.spitWindupSec = 0;
-        }
-      }
-
-      if (!holdingToSpit && this.flowField !== null) {
-        const flowDir = sampleFlowDirection(
-          this.flowField,
-          this.map,
-          z.x,
-          z.y,
-          ctx.playerX,
-          ctx.playerY,
-          ctx.unlockedZone,
-          ctx.unlockedZones,
-        );
-        const push = computeSeparationVector(sep[i]!, sep, 1.0);
-        let dirX = flowDir.x + push.x * 0.85;
-        let dirY = flowDir.y + push.y * 0.85;
-        const len = Math.hypot(dirX, dirY);
-        const isAtKeeper =
-          !ctx.isRolling && distToPlayer <= z.radius + KEEPER_BODY_RADIUS_PX + 1;
-        if (isAtKeeper) {
-          // Stop pressing, which would only jitter; still edge sideways to make room.
-          const nx = toPlayerX / (distToPlayer || 1);
-          const ny = toPlayerY / (distToPlayer || 1);
-          const side = push.y * nx - push.x * ny;
-          const speedPx = this.resolveZombieSpeed(z);
-          moveVx = -ny * side * speedPx;
-          moveVy = nx * side * speedPx;
-          z.facing = resolveFacingDirection(nx, ny, z.facing);
-        } else if (len > 0.05) {
-          dirX /= len;
-          dirY /= len;
-          const speedPx = this.resolveZombieSpeed(z);
-          moveVx = dirX * speedPx;
-          moveVy = dirY * speedPx;
-          z.facing = resolveFacingDirection(dirX, dirY, z.facing);
-        }
-      }
-
-      const totalDx = (moveVx + z.knockVx) * dt;
-      const totalDy = (moveVy + z.knockVy) * dt;
-      if (totalDx !== 0 || totalDy !== 0) {
-        const nextPos = moveWithTileCollision(
-          this.map,
-          z.x,
-          z.y,
-          totalDx,
-          totalDy,
-          z.stats.collisionRadiusPx,
-          z.stats.collisionRadiusPx,
-          ctx.unlockedZone,
-          ctx.unlockedZones,
-        );
-        z.x = nextPos.x;
-        z.y = nextPos.y;
-      }
-
-      z.knockVx *= knockDecay;
-      z.knockVy *= knockDecay;
-      if (Math.abs(z.knockVx) < 2) z.knockVx = 0;
-      if (Math.abs(z.knockVy) < 2) z.knockVy = 0;
-    }
-  }
-
-  private applyContactDamage(
-    keeper: KeeperBody,
-    applyDamageToKeeper: (amount: number) => void,
-  ): void {
-    for (const z of this.zombies) {
-      if (
-        z.stats.archetypeId !== 'blight_spitter' &&
-        z.attackCooldownSec <= 0 &&
-        isTouching(z, keeper)
-      ) {
-        applyDamageToKeeper(z.stats.damage);
-        z.attackCooldownSec = z.stats.attackCooldownSec;
-      }
-    }
-  }
-
-  private syncZombieVisuals(): void {
-    for (const z of this.zombies) {
-      const depth = Math.round(z.y);
-      z.shadow.setPosition(z.x, z.y + ZOMBIE_FOOT_OFFSET_Y);
-      z.shadow.setDepth(depth - 1);
-
-      z.sprite.setPosition(z.x, z.y + ZOMBIE_FOOT_OFFSET_Y);
-      z.sprite.setDepth(depth);
-
-      const animKey = `zombie_shambler_walk_${z.facing}`;
-      if (z.sprite.anims.currentAnim?.key !== animKey) {
-        z.sprite.play(animKey, true);
-      }
-
-      const barY = z.y - z.visual.headOffsetY;
-      const hpRatio = Math.max(0, Math.min(1, z.hp / z.stats.maxHp));
-      z.hpBarBg.setPosition(z.x, barY);
-      z.hpBarBg.setDepth(depth + 2);
-      z.hpBarFill.setPosition(z.x - z.visual.barWidth * 0.5, barY);
-      z.hpBarFill.setDisplaySize(Math.max(1, z.visual.barWidth * hpRatio), 3);
-      z.hpBarFill.setVisible(hpRatio > 0);
-      z.hpBarFill.setDepth(depth + 3);
-    }
-  }
-
   private spawnEnemyBileOrb(z: ActiveZombie, targetX: number, targetY: number): void {
     const angle = Math.atan2(targetY + KEEPER_TORSO_OFFSET_Y - (z.y - 12), targetX - z.x);
     const speed = z.stats.projectileSpeedPx ?? 320;
@@ -1202,8 +693,8 @@ export class NightCombatManager {
         }
 
         // Check full-silhouette zombie body hitbox impacts.
-        for (let zi = this.zombies.length - 1; zi >= 0; zi--) {
-          const z = this.zombies[zi]!;
+        for (let zi = this.horde.list.length - 1; zi >= 0; zi--) {
+          const z = this.horde.list[zi]!;
           if (b.hitZombieIds.has(z.id)) {
             continue;
           }
@@ -1227,14 +718,14 @@ export class NightCombatManager {
             b.rareFirearm,
             z.isInLanternLight,
           );
-          this.pushZombie(z, Math.atan2(b.vy, b.vx), b.knockbackPx);
+          this.horde.push(z, Math.atan2(b.vy, b.vx), b.knockbackPx);
 
           if (b.burnDps > 0) {
             z.burnDps = b.burnDps;
             z.burnRemainingSec = b.burnDurationSec;
           }
           this.effects.spark(b.x, b.y, 0xffd166, 5, 140, 0.2);
-          this.damageZombieAtIndex(zi, dmg, '#ffe58f', ownedRareTools);
+          this.horde.damageAt(zi, dmg, '#ffe58f', ownedRareTools);
 
           if (b.hitZombieIds.size > b.pierceCount) {
             removeBullet = true;
@@ -1254,24 +745,10 @@ export class NightCombatManager {
     }
   }
 
-  private killZombieAtIndex(index: number, ownedRareTools: readonly RareToolId[]): void {
-    const z = this.zombies[index]!;
-    this.zombies.splice(index, 1);
-
-    this.effects.spark(z.x, z.y - 12, 0xd9434b, 8, 130, 0.28);
-
-    this.loot.dropFrom(z, ownedRareTools);
-
-    z.sprite.destroy();
-    z.shadow.destroy();
-    z.hpBarBg.destroy();
-    z.hpBarFill.destroy();
-  }
-
   private updateBileOrbs(
     dt: number,
     ctx: NightCombatUpdateContext,
-    applyDamageToKeeper: (amount: number) => void,
+    hurt: KeeperHurt,
   ): void {
     const keeperTorsoY = ctx.playerY + KEEPER_TORSO_OFFSET_Y;
 
@@ -1310,7 +787,7 @@ export class NightCombatManager {
           Math.hypot(orb.x - ctx.playerX, orb.y - ctx.playerY) <= BILE_HIT_RADIUS_PX ||
           Math.hypot(orb.x - ctx.playerX, orb.y - keeperTorsoY) <= BILE_HIT_RADIUS_PX
         ) {
-          applyDamageToKeeper(orb.damage);
+          hurt.hurt(orb.damage);
           this.effects.spark(orb.x, orb.y, 0xa8f542, 6, 110, 0.24);
           removeOrb = true;
           break;
@@ -1373,18 +850,7 @@ export class NightCombatManager {
     const g = this.effects.graphics;
     g.clear();
 
-    // Blight Spitter toxic-lime charge telegraph glows.
-    for (const z of this.zombies) {
-      if (z.spitWindupSec > 0) {
-        const progress = 1 - z.spitWindupSec / SPIT_WINDUP_SEC;
-        const pulse = 0.65 + 0.35 * Math.sin(this.animTimeSec * 36);
-        g.fillStyle(0xa8ff3e, (0.28 + progress * 0.45) * pulse);
-        g.fillCircle(z.x, z.y - 24, 9 + progress * 8);
-        g.lineStyle(2, 0xe8ffb0, 0.75);
-        g.strokeCircle(z.x, z.y - 24, 10 + progress * 7);
-      }
-    }
-
+    this.horde.renderSpitGlows(g, this.animTimeSec);
     this.effects.render(dt);
   }
 
@@ -1392,7 +858,7 @@ export class NightCombatManager {
     const g = this.indicatorGraphics;
     g.clear();
 
-    if (!this.spawnerState.isComplete || this.zombies.length !== 1) {
+    if (!this.spawnerState.isComplete || this.horde.list.length !== 1) {
       return;
     }
 
@@ -1412,7 +878,7 @@ export class NightCombatManager {
     const viewLeft = worldView.width > 0 ? worldView.x : camera.scrollX;
     const viewTop = worldView.width > 0 ? worldView.y : camera.scrollY;
 
-    const lastZombie = this.zombies[0]!;
+    const lastZombie = this.horde.list[0]!;
     const indicator = computeScreenEdgeIndicator(
       lastZombie.x,
       lastZombie.y,

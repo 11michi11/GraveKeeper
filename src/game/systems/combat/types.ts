@@ -102,3 +102,8 @@ export interface NightCombatTickResult extends GunTickResult {
   readonly keeperIframeSec: number;
   readonly dawnReady: boolean;
 }
+
+/** What can hurt the Keeper reports it here; i-frames and rolling are applied by the receiver. */
+export interface KeeperHurt {
+  hurt(amount: number): void;
+}

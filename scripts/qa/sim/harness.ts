@@ -108,7 +108,7 @@ async function boot() {
       return scene.nightCombat;
     },
     get zombies(): any[] {
-      return scene.nightCombat.zombies;
+      return scene.nightCombat.horde.list;
     },
     run: () => scene.dayState,
     hud: () => bridge.getState().hud,
@@ -155,13 +155,13 @@ async function boot() {
      * none. Only the kill itself is affected, because Phaser needs real random numbers for texts.
      */
     withLootRoll(value: number, action: () => void) {
-      const night = scene.nightCombat;
-      const kill = night.killZombieAtIndex;
-      night.killZombieAtIndex = (...args: unknown[]) => {
+      const horde = scene.nightCombat.horde;
+      const kill = horde.killAt;
+      horde.killAt = (...args: unknown[]) => {
         const random = Math.random;
         Math.random = () => value;
         try {
-          kill.apply(night, args);
+          kill.apply(horde, args);
         } finally {
           Math.random = random;
         }
@@ -169,7 +169,7 @@ async function boot() {
       try {
         action();
       } finally {
-        night.killZombieAtIndex = kill;
+        horde.killAt = kill;
       }
     },
 
@@ -281,8 +281,8 @@ async function boot() {
       options: { still?: boolean; harmless?: boolean; hp?: number } = {},
     ): any {
       const night = scene.nightCombat;
-      night.spawnZombieFromGrave(graveOf(archetype), 1, scene.getEffectiveUnlockedZones());
-      const zombie = night.zombies.at(-1);
+      night.horde.spawn(graveOf(archetype), 1, scene.getEffectiveUnlockedZones());
+      const zombie = night.horde.list.at(-1);
       zombie.x = centre.x + dx;
       zombie.y = centre.y + dy;
       if (options.still) zombie.stats = { ...zombie.stats, speedPx: 0 };

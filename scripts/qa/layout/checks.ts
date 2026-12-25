@@ -24,6 +24,13 @@ function nameOf(element: Element): string {
   return text ? `.${kind} "${text}"` : `.${kind}`;
 }
 
+/** Pictures that did not load. */
+function missingImages(root: Element): Problem[] {
+  return [...root.querySelectorAll('img')]
+    .filter((image) => image.naturalWidth === 0)
+    .map((image) => ({ rule: 'missing', text: `no picture at ${image.getAttribute('src')}` }));
+}
+
 const isShown = (element: Element) => element.getClientRects().length > 0;
 
 function outside(inner: DOMRect, outer: { left: number; top: number; right: number; bottom: number }) {
@@ -93,7 +100,7 @@ export function checkDialog(isTouch: boolean): Problem[] {
     }
   }
 
-  problems.push(...textOverflow(backdrop));
+  problems.push(...textOverflow(backdrop), ...missingImages(backdrop));
 
   if (isTouch) {
     for (const button of backdrop.querySelectorAll('button')) {
@@ -147,5 +154,5 @@ export function checkHud(): Problem[] {
       }
     }
   });
-  return [...problems, ...textOverflow(hud)];
+  return [...problems, ...textOverflow(hud), ...missingImages(hud)];
 }

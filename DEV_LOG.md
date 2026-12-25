@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–40 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -44,6 +44,7 @@ Summary of Entries 1–40 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - The Sacrificial Altar is opened at the altar itself.
 - Everything sells for half its value, except starting items and items in use. Selling a gun or spade takes two taps, supplies one.
 - The inventory grid may scroll (the only exception to the no-scrolling rule).
+- Items show their Nano Banana icons in all slots, the Building Bar and the potion buttons. The Ghoul has its own walking sheet.
 
 ### Bug fixes and process
 - Shooting works by Day too (hold 0.18 s; silent in Build Mode).
@@ -76,15 +77,16 @@ Summary of Entries 1–40 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 **Waiting for the user**
 - Playtest step 3b (Entry 40): Blacksmith and Keeper Screen on a real phone (taps, scrolling the grid) and with a real mouse (drag and drop).
-- Generate the Nano Banana images: 12 ready orders in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md), Order 1 (item icons) first.
+- Playtest Entry 41: are the icons clear enough on a real phone without names, and does the Ghoul's walk look right?
+- Generate the remaining 10 Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md); Orders 5 and 6 (Blight Spitter, Dread Brute) are next.
 - Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
 
 **Art (Nano Banana, sample and approve first; prompts in [ORDERS.md](docs/art-samples/ORDERS.md))**
-- Zombie sheets for Ghoul, Blight Spitter and Dread Brute (now tinted and scaled Shamblers).
+- Zombie sheets for Blight Spitter and Dread Brute (now tinted and scaled Shamblers).
 - Keeper shooting animation, and a Keeper portrait (now the enlarged sprite).
 - Grave tiers 4 and 5 (now tier 3 art), and `1×2` / `2×2` graves (now enlarged `1×1` art).
 - Final ivy for the vertical Zone 1 walls ([order](docs/art-samples/zone1-vertical-ivy/nano_banana_brief.md)); the current one is an approved placeholder.
-- 26 icons for skills, potions, spikes, lanterns, guns and spades (now names).
+- 10 skill icons (now names).
 - Pickups on the ground, bile and the money symbols (now drawn by code or CSS; never listed before).
 - App icon (now a placeholder made from the Chapel medallion).
 
@@ -101,11 +103,24 @@ Summary of Entries 1–40 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 40):**
+**Latest Verified Build (Entry 41):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **25 test files, 224/224 tests passing**
-- `npm run qa:layout`: **1511 views, 172 action checks pass**; `npm run qa:sim`: **13 scenarios, 224 checks pass**
+- `vitest run`: **25 test files, 225/225 tests passing**
+- `npm run qa:layout`: **1511 views, 172 action checks pass**; `npm run qa:sim`: **14 scenarios, 234 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 41 — 2026-12-25 · Item Icons and Ghoul Sheet (DONE, awaiting playtest)
+
+- Orders 1 and 4 cut from the approved pictures, following their integration notes. Only cutting, scaling, background removal and the requested clean-up; nothing redrawn.
+- **Icons:** 16 files in `public/assets/ui/`, shown by the new `ItemIcon` in the inventory grid, shop goods, upgrade slot, Keeper Screen, item dialog, Building Bar, potion buttons and while dragging. Names moved to the item dialog, tooltip and screen-reader label. Slots are lighter in the middle so dark iron stands out; rare items have a violet background instead of a violet name.
+- **Ghoul:** own sheet without tint, at the Shambler's scale (0.48). It stands 52 px high, which matches its unchanged hitbox. Columns 2 and 4 of the right-facing row are swapped, as noted in the order.
+- **Checks:** `qa:layout` reports pictures that do not load (tried by hiding one icon: reported), a unit test compares the icon files with the items, and the new scenario `zombie-sheets` checks the Ghoul's sheet in all 4 directions.
+
+### Verification
+- All checks pass (see Latest Verified Build); the determinism digest did not change. Icons and Ghoul compared side by side with their references; no key colour is left at the edges, no half-transparent pixels, all 16 Ghoul frames stand on the same line.
+- **Limits:** the walk was judged from still pictures, and nothing was tested on a real phone.
 
 ---
 
@@ -137,13 +152,3 @@ Summary of Entries 1–40 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - All checks pass on the merged code (see Latest Verified Build). Both diffs were compared with the old code for order, resets, death, Dawn and New Run.
 - The same scripted night rendered with old and new code: 5 pictures, no pixel off by more than 2 of 255.
 - **Limits of the checks:** the digest notices a changed zombie update order, but not contact damage applied after bullets (tried on purpose). Order changes still need reading. Not played by hand or on a phone.
-
----
-
-## Entry 38 — 2026-12-25 · Design: Altar, Blacksmith and Inventory (DONE, specs only)
-
-- User's playtest wishes, clarified in 8 questions. Written into the specs, not built yet (step 3b).
-- **Altar:** opened for 40 Faith at the Sacrificial Altar itself; removed from the Chapel Altar.
-- **Blacksmith:** inventory grid on the right, Shop and Upgrade tabs on the left, item dialog, drag and drop with the mouse. Full width allowed; only the inventory grid scrolls. The Keeper Screen gets the same grid.
-- **Items:** one own spade that is only upgraded, never sold or bought; one rare spade per spade level. Spikes and lanterns have levels: the shop sells the level of the open Zone, held ones are upgraded in the slot. Everything sells for 50% of its value except starting items and items in use.
-- **Art:** 11 new Nano Banana orders plus the ivy order in `docs/art-samples/ORDERS.md`.

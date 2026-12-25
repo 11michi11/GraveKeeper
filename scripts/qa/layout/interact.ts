@@ -165,14 +165,14 @@ export async function runInteractions(
   await tab(1);
   await click(item('gun:1'), 'the Revolver');
   await click(action(), 'Upgrade');
-  check('the item moves into the slot', slot()?.textContent?.includes('Revolver') === true);
+  check('the item moves into the slot', slot()?.ariaLabel?.includes('Revolver') === true);
   check('the slotted item leaves the grid', item('gun:1') === null && itemDialog() === null);
   await click(item('own_spade'), 'the own spade');
   await click(action(), 'Upgrade');
   check('a second item swaps with it', item('gun:1') !== null && item('own_spade') === null);
   await click(find('.upgrade-bench .shop-action'), 'Upgrade');
   check('the own spade upgrades while a rare spade is in use', run().funeralToolLevel === 1);
-  check('it stays in the slot', slot()?.textContent?.includes('Iron Spade') === true);
+  check('it stays in the slot', slot()?.ariaLabel?.includes('Iron Spade') === true);
   await click(slot(), 'the slot');
   check('tapping the slot takes the item out', slot() === null && item('own_spade') !== null);
 
@@ -281,7 +281,7 @@ export async function runKeeperInteractions(
   };
   const action = () => find<HTMLButtonElement>('.is-item-dialog .shop-action');
   const itemDialog = () => find('.is-item-dialog');
-  const slotName = (slot: string) => find(`[data-slot="${slot}"] .item-name`)?.textContent;
+  const slotName = (slot: string) => find(`[data-slot="${slot}"]`)?.ariaLabel?.match(/: (.*), Lv/)?.[1];
   const press = async (key: string, code: string) => {
     document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }),

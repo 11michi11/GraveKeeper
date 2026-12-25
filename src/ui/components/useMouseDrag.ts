@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ItemIconId } from '../itemInfo';
 
 const DRAG_START_PX = 6;
 const SNAP_BACK_MS = 150;
 
 export interface Drag<T> {
   readonly source: T;
-  /** Text of the ghost that follows the pointer. */
-  readonly label: string;
+  /** Picture of the ghost that follows the pointer. */
+  readonly icon: ItemIconId;
   readonly x: number;
   readonly y: number;
   readonly isReturning: boolean;
@@ -46,7 +47,7 @@ export function useMouseDrag<T>(onDrop: (source: T, area: string | null) => bool
   };
   useEffect(() => cleanUp, []);
 
-  const start = (source: T, label: string, down: PointerEvent) => {
+  const start = (source: T, icon: ItemIconId, down: PointerEvent) => {
     if (down.pointerType !== 'mouse' || down.button !== 0) {
       return;
     }
@@ -61,7 +62,7 @@ export function useMouseDrag<T>(onDrop: (source: T, area: string | null) => bool
         isDragging = true;
         swallowNextClick();
       }
-      setDrag({ source, label, x, y, isReturning: false });
+      setDrag({ source, icon, x, y, isReturning: false });
     };
     const cancel = () => {
       stop();
@@ -78,7 +79,7 @@ export function useMouseDrag<T>(onDrop: (source: T, area: string | null) => bool
         setDrag(null);
         return;
       }
-      setDrag({ source, label, x: down.clientX, y: down.clientY, isReturning: true });
+      setDrag({ source, icon, x: down.clientX, y: down.clientY, isReturning: true });
       returnTimer.current = window.setTimeout(() => setDrag(null), SNAP_BACK_MS);
     };
     const onKeyDown = (event: KeyboardEvent) => {

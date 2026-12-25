@@ -15,6 +15,7 @@ import { ActionButton, type ShopProps } from './ActionButton';
 import { DialogFrame } from './DialogFrame';
 import { InventoryGrid } from './InventoryGrid';
 import { describeState, ItemDialog } from './ItemDialog';
+import { ItemIcon } from './ItemIcon';
 import { StatList } from './StatList';
 import { useMouseDrag } from './useMouseDrag';
 
@@ -110,22 +111,27 @@ function ShopGoods({
     <>
       <div class="goods-grid">
         {GOODS.map((good) => {
-          const { name, level } = describeGood(good, dialog.unlockedZone);
+          const { icon, name, level } = describeGood(good, dialog.unlockedZone);
           const quote = getShopQuote(dialog.run, good, dialog.unlockedZone);
           const isLocked = quote.blocked !== null;
+          const price = isLocked ? quote.blocked!.replace('Opens in ', '') : formatPrice(quote);
           return (
             <button
               key={name}
               type="button"
               class={`item-slot${isLocked ? ' is-unavailable' : ''}`}
               data-good={name}
+              title={name}
+              aria-label={`${name}, ${price}`}
               onClick={() => onSelect(good)}
               onPointerDown={(event) => onPointerDown(good, event)}
             >
-              <span class="item-name">{name}</span>
-              {good.kind === 'buy_defense' && <span class="item-note">Lv {level}</span>}
-              <span class={`item-note shop-price ${quote.canAfford ? 'is-gold' : 'is-short'}`}>
-                {isLocked ? quote.blocked!.replace('Opens in ', '') : formatPrice(quote)}
+              <ItemIcon icon={icon} />
+              <span class="item-notes">
+                {good.kind === 'buy_defense' && <span class="item-note">Lv {level}</span>}
+                <span class={`item-note shop-price ${quote.canAfford ? 'is-gold' : 'is-short'}`}>
+                  {price}
+                </span>
               </span>
             </button>
           );
@@ -157,11 +163,12 @@ function UpgradeBench({
           <button
             type="button"
             class={`item-slot upgrade-slot${slot.isInUse ? ' is-in-use' : ''}`}
+            title={info.name}
             aria-label={`${info.name}, take it out`}
             onClick={onTakeOut}
             onPointerDown={onPointerDown}
           >
-            <span class="item-name">{info.name}</span>
+            <ItemIcon icon={info.icon} />
             <span class="item-note">Lv {info.level}</span>
           </button>
         ) : (
@@ -334,7 +341,7 @@ export function BlacksmithDialog({
                   {...props}
                   onSelect={(good) => setOpened({ good })}
                   onPointerDown={(good, event) =>
-                    start({ from: 'shop', good }, describeGood(good, unlockedZone).name, event)
+                    start({ from: 'shop', good }, describeGood(good, unlockedZone).icon, event)
                   }
                 />
               ) : (
@@ -343,18 +350,19 @@ export function BlacksmithDialog({
                   slot={slot}
                   onTakeOut={() => setSlotRef(null)}
                   onUpgraded={setSlotRef}
-                  onPointerDown={(event) => start({ from: 'slot' }, slot!.name, event)}
+                  onPointerDown={(event) => start({ from: 'slot' }, describeItem(run, slot!.ref).icon, event)}
                 />
               )}
             </div>
           </section>
           <section class={`smithy-right${dropClass('inventory')}`} data-drop="inventory">
             <InventoryGrid
+              run={run}
               items={items}
               onSelect={({ ref }) => setOpened({ item: ref })}
               isDimmed={tab === 'Upgrade' ? ({ ref }) => !canEnterSlot(ref) : undefined}
               onPointerDown={(item, event) =>
-                start({ from: 'inventory', item }, item.name, event)
+                start({ from: 'inventory', item }, describeItem(run, item.ref).icon, event)
               }
             />
           </section>
@@ -370,7 +378,7 @@ export function BlacksmithDialog({
           style={{ left: `${drag.x}px`, top: `${drag.y}px` }}
           aria-hidden="true"
         >
-          {drag.label}
+          <ItemIcon icon={drag.icon} />
         </div>
       )}
 

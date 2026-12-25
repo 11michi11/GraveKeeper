@@ -6,17 +6,12 @@ const ZOMBIE_ORIGIN_Y = 152 / 160;
 const ZOMBIE_FOOT_OFFSET_Y = 6;
 
 /**
- * TEMPORARY PLACEHOLDER (Option A): All 4 archetypes reuse `zombie_shambler_sheet`
- * with distinct scale, tint, and animation cadence until dedicated Nano Banana sheets
- * are delivered on Dec 25.
- */
-/**
- * TEMPORARY PLACEHOLDER (Option A): All 4 archetypes reuse `zombie_shambler_sheet`
- * with distinct scale, tint, and animation cadence until dedicated Nano Banana sheets
- * are delivered on Dec 25.
+ * PLACEHOLDER: Blight Spitter and Dread Brute are tinted, scaled Shamblers until their own
+ * Nano Banana sheets are approved.
  */
 const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
   shambler: {
+    sheet: 'zombie_shambler',
     scale: 0.48,
     tint: 0xffffff,
     timeScale: 1.0,
@@ -26,15 +21,17 @@ const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
     shadowHeight: 11,
   },
   ghoul: {
-    scale: 0.41,
-    tint: 0x9fe6b8,
+    sheet: 'zombie_ghoul',
+    scale: 0.48,
+    tint: 0xffffff,
     timeScale: 1.45,
     barWidth: 28,
-    headOffsetY: 60,
-    shadowWidth: 24,
+    headOffsetY: 58,
+    shadowWidth: 30,
     shadowHeight: 10,
   },
   blight_spitter: {
+    sheet: 'zombie_shambler',
     scale: 0.46,
     tint: 0xb8f26b,
     timeScale: 0.95,
@@ -44,6 +41,7 @@ const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
     shadowHeight: 11,
   },
   dread_brute: {
+    sheet: 'zombie_shambler',
     scale: 0.62,
     tint: 0xd98a8a,
     timeScale: 0.78,
@@ -80,7 +78,7 @@ export function createZombieView(
   const sprite = scene.add.sprite(
     x,
     y + ZOMBIE_FOOT_OFFSET_Y,
-    'zombie_shambler_sheet',
+    `${visual.sheet}_sheet`,
     0,
   );
   sprite.setOrigin(0.5, ZOMBIE_ORIGIN_Y);
@@ -88,7 +86,7 @@ export function createZombieView(
   sprite.setTint(visual.tint);
   sprite.anims.timeScale = visual.timeScale;
   sprite.setDepth(Math.round(y));
-  sprite.play('zombie_shambler_walk_down');
+  sprite.play(`${visual.sheet}_walk_down`);
 
   const barY = y - visual.headOffsetY;
   const hpBarBg = scene.add.rectangle(x, barY, visual.barWidth + 2, 5, 0x0b0c10, 0.92);
@@ -118,7 +116,7 @@ export function syncZombieView(z: ActiveZombie): void {
   z.sprite.setPosition(z.x, z.y + ZOMBIE_FOOT_OFFSET_Y);
   z.sprite.setDepth(depth);
 
-  const animKey = `zombie_shambler_walk_${z.facing}`;
+  const animKey = `${z.visual.sheet}_walk_${z.facing}`;
   if (z.sprite.anims.currentAnim?.key !== animKey) {
     z.sprite.play(animKey, true);
   }

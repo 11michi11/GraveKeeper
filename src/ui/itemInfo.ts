@@ -10,6 +10,7 @@ import {
   type DefenseType,
   type ItemRef,
   type PotionType,
+  type RareItemId,
   type ShopAction,
   type WeaponId,
   type ZoneId,
@@ -27,7 +28,17 @@ export interface StatLine {
   readonly unit?: string;
 }
 
+/** Each one is a picture `public/assets/ui/icon_<id>.png`. */
+export type ItemIconId =
+  | WeaponId
+  | RareItemId
+  | DefenseType
+  | 'own_spade'
+  | 'hp_potion'
+  | 'mana_potion';
+
 export interface ItemInfo {
+  readonly icon: ItemIconId;
   readonly name: string;
   readonly level: number | null;
   /** The level after one upgrade, when compared and there is one. */
@@ -72,6 +83,7 @@ function gunInfo(weaponId: WeaponId, level: number, compare: boolean): ItemInfo 
   const damage = (at: number) =>
     `${Math.round(def.baseDamage * (1 + (at - 1) * def.upgradeDamagePctPerLevel))}${pellets}`;
   return {
+    icon: weaponId,
     name,
     level,
     nextLevel,
@@ -89,6 +101,7 @@ function defenseInfo(type: DefenseType, level: DefenseLevel, compare: boolean): 
   const power = (at: number) => getDefensePower(type, at as DefenseLevel);
   const lasts = (at: number) => `${getDefenseMaxDurability(type, at as DefenseLevel)}`;
   return {
+    icon: type,
     name: DEFENSES[type].name,
     level,
     nextLevel,
@@ -109,6 +122,7 @@ function defenseInfo(type: DefenseType, level: DefenseLevel, compare: boolean): 
 function potionInfo(type: PotionType): ItemInfo {
   const restores = `${POTIONS[type].restoreAmount} ${type === 'hp' ? 'HP' : 'Mana'}`;
   return {
+    icon: `${type}_potion`,
     name: POTIONS[type].name,
     level: null,
     nextLevel: null,
@@ -132,6 +146,7 @@ export function describeItem(
       const level = state.funeralToolLevel;
       const nextLevel = compare && FUNERAL_TOOLS[level + 1] ? level + 1 : null;
       return {
+        icon: 'own_spade',
         name: FUNERAL_TOOLS[level]!.name,
         level,
         nextLevel,
@@ -144,6 +159,7 @@ export function describeItem(
     case 'rare_spade': {
       const { name, description, spadeLevel } = RARE_ITEMS[ref.itemId];
       return {
+        icon: ref.itemId,
         name,
         level: spadeLevel,
         nextLevel: null,

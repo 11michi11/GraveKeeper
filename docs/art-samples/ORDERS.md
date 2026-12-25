@@ -1,28 +1,30 @@
 # Nano Banana orders (2026-12-25)
 
-All graphics the game still needs. Each order is one image: attach the files, paste the prompt into Gemini, and bring the result back. Every result goes through Sample-and-Approve (compare, place beside its real neighbours, your approval) before it enters the game. Paths are relative to `C:\Users\11mic\Desktop\Projekty\GraveKeeper\`.
+All graphics the game still needs. Each order is one image: fulfill via Antigravity's `gk-art-fulfill` skill (paste `docs/art-samples/ART_RESUME.txt` into a fresh session), or attach the prepared files, paste the prompt into Gemini, and bring the result back. Every result goes through Sample-and-Approve (compare, place beside its real neighbours, your approval) before it enters the game. Paths are relative to `C:\Users\11mic\Desktop\Projekty\GraveKeeper\`.
 
-**Suggested order:** 1 first, because the new Blacksmith needs it. Then 2 (skills), 4 to 6 (zombies), 7 and 8 (graves), and the rest.
+**Single-session mode & status lifecycle:** Work `1–2` independent orders per fresh session using [ART_RESUME.txt](ART_RESUME.txt). Statuses move `Open` → `Sampled` → `Partial` (good cells kept, misses queued in `## Patch Sheet`) or `Approved` (archived to `docs/art-references/`) → `Integrated` (sliced into `public/assets/` and wired by Claude via `gk-art-brief` Part 2).
 
-| # | Image | Contents | Status |
-| :---: | :--- | :--- | :--- |
-| 1 | Item icons | 6 guns, 6 spades, 2 potions, spikes, lantern | Open |
-| 2 | Skill icons | 10 skills | Open |
-| 3 | Pickups and money | Relic, Healing Soul, rare item, Gold, Faith, bile | Open; now simple shapes drawn by code or CSS |
-| 4 | Ghoul | walking sheet | Open |
-| 5 | Blight Spitter | walking sheet | Open |
-| 6 | Dread Brute | walking sheet | Open |
-| 7 | Standard graves `1x2` | empty, tiers 1-5, consecrated | Open |
-| 8 | Large graves `2x2` | empty, tiers 1-5, consecrated | Open, after 7 is approved |
-| 9 | Keeper shooting | 4-way sheet | Open |
-| 10 | Keeper portrait | Keeper Screen | Open |
-| 11 | App icon | phone home screen | Open |
-| 12 | Vertical ivy, Zone 1 | [separate order](zone1-vertical-ivy/nano_banana_brief.md) | Open |
+**Suggested quota-safe rollout:** Pilot: **1 + 4** → Wave 2: **5 + 6 + 2** *(optional: merge 10 skills + 6 pickups into one `4x4` `1:1` sheet to save 1 call)* → Wave 3: **7** (gate) → Wave 4: **8 + 9 + 10** → Wave 5: **3 (if separate) + 11 + 12**, plus 1 final **Patch Sheet** if any single cells missed.
+
+| # | Image | Aspect | Key | Depends on | Status | Attempts | Candidate |
+| :---: | :--- | :---: | :---: | :--- | :--- | :---: | :--- |
+| 1 | Item icons | `1:1` | `#00FFFF` | none | Integrated | 2 | docs/art-references/ref_item_icons_base.jpg + docs/art-references/ref_item_icons_row3_patch.jpg |
+| 2 | Skill icons | `16:9` *(pad)* | `#FF00FF` | none | Open | 0 | — |
+| 3 | Pickups and money | `3:2` | `#00FFFF` | none | Open | 0 | — |
+| 4 | Ghoul | `4:5` | `#FF00FF` | none | Integrated | 2 | docs/art-references/ref_zombie_ghoul_spritesheet.jpg |
+| 5 | Blight Spitter | `4:5` | `#FF00FF` | none | Open | 0 | — |
+| 6 | Dread Brute | `4:5` | `#FF00FF` | none | Open | 0 | — |
+| 7 | Standard graves `1x2` | `1:1` | `#FF00FF` | none | Open | 0 | — |
+| 8 | Large graves `2x2` | `16:9` *(pad)* | `#FF00FF` | Order 7 Approved | Open | 0 | — |
+| 9 | Keeper shooting | `4:5` | `#00FFFF` | none | Open | 0 | — |
+| 10 | Keeper portrait | `2:3` | `#00FFFF` | none | Open | 0 | — |
+| 11 | App icon | `1:1` | `opaque` | none | Open | 0 | — |
+| 12 | Vertical ivy, Zone 1 ([separate order](zone1-vertical-ivy/nano_banana_brief.md)) | `9:16` *(pad)* | `#FF00FF` | none | Open | 0 | — |
 
 ---
 ## Order 1: Item icons
 
-**Used for:** inventory grid, Blacksmith, Keeper Screen, Building Bar, potion buttons. Now names.
+**Used for:** inventory grid, Blacksmith, Keeper Screen, Building Bar, potion buttons.
 **Becomes:** 16 icons, `128x128 px` each, in `public/assets/ui/`
 
 **Attach, in this order**
@@ -51,16 +53,21 @@ Rules:
 - No slot background, no border, no glow around the object unless named. No hands, no characters.
 - The rare guns in row 2 keep the exact shape of the guns above them; only material and decoration change.
 
-Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
 ```
 
 **Check in the result:** can you tell all 6 spades apart at a small size? Do the rare guns share the shape of the normal ones?
+
+**Approved & archived:** `docs/art-references/ref_item_icons_base.jpg` (Rows 1, 2, 4; cyan `#00FFFF`) + `docs/art-references/ref_item_icons_row3_patch.jpg` (Row 3 replacement: patch `R1C1→R3C1`, `R1C2→R3C2`, `R2C1→R3C3`, `R2C2→R3C4`; magenta `#FF00FF`).
+**Integration notes for Claude (`gk-art-brief` Part 2):** (1) Use flood-fill keying + chroma despill/dark-outline cleanup on both cyan (R1/R2/R4) and magenta (R3) sources to remove JPEG fringe; (2) scale Row 3 patched spades down ~6% inside their `128x128` cells to match `R1C4`/`R2C4` fill (~84%); (3) neutralize the faint light-blue sheen on `R3C4`'s tiny glass reliquary highlights to warm cream/pale gold; (4) preserve bright rim/ember readability on `R3C3` and `R2C2` during despill. (All 6 spades intentionally point blade lower-left.)
+**Integrated 2026-12-25:** `public/assets/ui/icon_<id>.png`, hard alpha.
 
 ---
 ## Order 2: Skill icons
 
 **Used for:** skill bar, Weapons Master, Chapel Altar, Keeper Screen. Now names.
 **Becomes:** 10 icons, `128x128 px` each, in `public/assets/ui/`
+**Pre-flight:** pad to a `16:9` blueprint (`5x2` grid) via `prepare_order.ps1` so cells remain square without aspect distortion. *(Optional quota saver: combine these 10 icons + Order 3's 6 pickups into one `4x4` `1:1` sheet.)*
 
 **Attach, in this order**
 1. `public/assets/sprites/keeper_spritesheet.png` (style and equipment of the Keeper)
@@ -118,7 +125,7 @@ Rules:
 - All icons share one scale, outline weight and light direction, so they read as one set.
 - No slot background, no border, no glow around the object unless named. No hands, no characters.
 
-Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
 ```
 
 **Check in the result:** does each one still read at 24 px on the ground picture?
@@ -126,13 +133,13 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 ---
 ## Order 4: Ghoul walking sheet
 
-**Used for:** the Ghoul at night. Now a tinted, scaled Shambler.
+**Used for:** the Ghoul at night.
 **Becomes:** `public/assets/sprites/zombie_ghoul_spritesheet.png`, `512x640 px`
 
-**Attach, in this order**
-1. `public/assets/sprites/zombie_shambler_spritesheet.png` (the approved Shambler: style, layout, scale and poses to follow)
+**Attach, in this order** *(positive references only — do not attach the Keeper)*
+1. `public/assets/sprites/zombie_shambler_spritesheet.png` (the approved Shambler: style, layout, scale and poses to follow; upscale 4x in pre-flight)
 2. `docs/art-references/ref_zombie_shambler_spritesheet.jpg` (its approved reference picture)
-3. `public/assets/sprites/keeper_spritesheet.png` (the Keeper, only so that the new creature looks clearly different)
+3. *(prepared `4x4` `4:5` magenta blueprint grid from `prepare_order.ps1`)*
 
 **Prompt (paste as is)**
 
@@ -149,7 +156,7 @@ Rules:
 - Same character, height, proportions, clothes and colours in all 16 cells.
 - Feet stand on the same line in every cell, body centred, at least 6 px (native) free on every side. Nothing cut off.
 - Rows 2 and 3 show the same poses facing opposite ways. The walk must read as a loop.
-- Pallid, desaturated skin and cloth, so the creature stands out from dark soil and never resembles the dark-coated Keeper.
+- Pallid, desaturated skin and cloth, so the creature stands out from dark soil and never resembles a dark-coated human.
 - One creature per cell. No weapons unless named, no blood splashes, no effects around it.
 - It is lower than the Shambler: crouched, about 80% of its height in the cell.
 
@@ -158,16 +165,20 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Check in the result:** feet on one line in all rows, same height everywhere, silhouette recognisable at thumbnail size next to the Shambler, no pink fringe.
 
+**Approved & archived:** `docs/art-references/ref_zombie_ghoul_spritesheet.jpg` (`864x1152`, `3:4` JPEG; magenta `#FF00FF`).
+**Integration notes for Claude (`gk-art-brief` Part 2):** (1) Run flood-fill magenta keying + aggressive chroma despill and `#14151a` dark-outline cleanup to strip purple JPEG fringe against dark soil tiles; (2) preserve aspect without horizontal stretch by padding each `216x288` (`3:4`) cell by ~7 px transparent margin left and right (to `230x288`, exact `4:5`) before scaling to `128x160` (also widens tight `5.9 px` side margins); (3) swap `R3C2` and `R3C4` when slicing so Row 3 (right) mirrors Row 2 (left) column-for-column; (4) keep feet aligned on one baseline across all 16 cells (and optionally dampen the ~10 px crouch bob on `R1C3`/`R4C3` only if needed in-game).
+**Integrated 2026-12-25:** all notes applied, feet on row 152 of 160 in every cell; the crouch bob was kept.
+
 ---
 ## Order 5: Blight Spitter walking sheet
 
 **Used for:** the Blight Spitter at night. Now a tinted, scaled Shambler.
 **Becomes:** `public/assets/sprites/zombie_blight_spitter_spritesheet.png`, `512x640 px`
 
-**Attach, in this order**
-1. `public/assets/sprites/zombie_shambler_spritesheet.png` (the approved Shambler: style, layout, scale and poses to follow)
+**Attach, in this order** *(positive references only — do not attach the Keeper)*
+1. `public/assets/sprites/zombie_shambler_spritesheet.png` (the approved Shambler: style, layout, scale and poses to follow; upscale 4x in pre-flight)
 2. `docs/art-references/ref_zombie_shambler_spritesheet.jpg` (its approved reference picture)
-3. `public/assets/sprites/keeper_spritesheet.png` (the Keeper, only so that the new creature looks clearly different)
+3. *(prepared `4x4` `4:5` magenta blueprint grid from `prepare_order.ps1`)*
 
 **Prompt (paste as is)**
 
@@ -184,7 +195,7 @@ Rules:
 - Same character, height, proportions, clothes and colours in all 16 cells.
 - Feet stand on the same line in every cell, body centred, at least 6 px (native) free on every side. Nothing cut off.
 - Rows 2 and 3 show the same poses facing opposite ways. The walk must read as a loop.
-- Pallid, desaturated skin and cloth, so the creature stands out from dark soil and never resembles the dark-coated Keeper.
+- Pallid, desaturated skin and cloth, so the creature stands out from dark soil and never resembles a dark-coated human.
 - One creature per cell. No weapons unless named, no blood splashes, no effects around it.
 - Toxic green only on the pustules and jaw, as solid pixel highlights, visible from all four sides.
 
@@ -199,10 +210,10 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 **Used for:** the Dread Brute at night. Now a tinted, scaled Shambler.
 **Becomes:** `public/assets/sprites/zombie_dread_brute_spritesheet.png`, `512x640 px`
 
-**Attach, in this order**
-1. `public/assets/sprites/zombie_shambler_spritesheet.png` (the approved Shambler: style, layout, scale and poses to follow)
+**Attach, in this order** *(positive references only — do not attach the Keeper)*
+1. `public/assets/sprites/zombie_shambler_spritesheet.png` (the approved Shambler: style, layout, scale and poses to follow; upscale 4x in pre-flight)
 2. `docs/art-references/ref_zombie_shambler_spritesheet.jpg` (its approved reference picture)
-3. `public/assets/sprites/keeper_spritesheet.png` (the Keeper, only so that the new creature looks clearly different)
+3. *(prepared `4x4` `4:5` magenta blueprint grid from `prepare_order.ps1`)*
 
 **Prompt (paste as is)**
 
@@ -219,7 +230,7 @@ Rules:
 - Same character, height, proportions, clothes and colours in all 16 cells.
 - Feet stand on the same line in every cell, body centred, at least 6 px (native) free on every side. Nothing cut off.
 - Rows 2 and 3 show the same poses facing opposite ways. The walk must read as a loop.
-- Pallid, desaturated skin and cloth, so the creature stands out from dark soil and never resembles the dark-coated Keeper.
+- Pallid, desaturated skin and cloth, so the creature stands out from dark soil and never resembles a dark-coated human.
 - One creature per cell. No weapons unless named, no blood splashes, no effects around it.
 - It is much broader than the Shambler and fills the cell height, but arms and armour stay inside the cell.
 
@@ -267,6 +278,7 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Used for:** the big landmark graves, 2 by 2 squares. Now enlarged `1x1` art.
 **Becomes:** 7 images, `256x256 px` each, in `public/assets/tiles/`
+**Pre-flight:** pad to a `16:9` blueprint (`4x2` grid) via `prepare_order.ps1` so cells remain square without aspect distortion. **Depends on:** Order 7 `Approved`.
 
 **Attach, in this order**
 1. `docs/art-references/ref_graves_spikes_decals.jpg` (the approved graves: style and steps between tiers)
@@ -323,7 +335,7 @@ Rules:
 - Feet, body height and position in the cell match image 1 exactly, so switching between both sheets does not jump.
 - No muzzle flash, no smoke, no bullet: the game adds them. Coat and scarf may swing slightly.
 
-Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
 ```
 
 **Check in the result:** lay it over the walking sheet: hat and feet must not jump. The gun must stay in the same hand.
@@ -353,7 +365,7 @@ Rules:
 - Same face, wide-brimmed hat with brass band, charcoal greatcoat, crimson scarf and lit brass belt lantern as in image 1, with more detail because it is larger.
 - Calm, resolute stance. No scenery, no other characters.
 
-Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in empty cells. No ground, no cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
 ```
 
 **Check in the result:** is he clearly the same man as in the game? Spade and gun not cut off?
@@ -393,4 +405,14 @@ Background: the dark night sky described above, opaque to every edge. No text, n
 
 ## Order 12: Vertical ivy, Zone 1
 
-The full order is in [zone1-vertical-ivy/nano_banana_brief.md](zone1-vertical-ivy/nano_banana_brief.md), with its attachments in the same folder.
+The full order is in [zone1-vertical-ivy/nano_banana_brief.md](zone1-vertical-ivy/nano_banana_brief.md), with its attachments in the same folder. **Pre-flight:** pad `source_strip.png` (`512x2048`, `1:4`) onto a native `9:16` magenta canvas via `prepare_order.ps1 -PadSource` before sending, so Nano Banana does not crop the wall ends.
+
+---
+
+## Patch Sheet
+
+Single-cell misses from `Partial` multi-cell sheets are queued here and generated together in one cleanup Nano Banana call instead of regenerating entire sheets.
+
+| Patch # | Source Order | Cell | What to fix | Status |
+| :---: | :---: | :---: | :--- | :--- |
+| — | — | — | *(none yet)* | — |

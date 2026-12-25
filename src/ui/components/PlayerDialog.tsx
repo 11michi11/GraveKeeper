@@ -15,6 +15,7 @@ import { describeItem } from '../itemInfo';
 import { DialogFrame } from './DialogFrame';
 import { InventoryGrid } from './InventoryGrid';
 import { describeState, ItemDialog } from './ItemDialog';
+import { ItemIcon } from './ItemIcon';
 import { ItemPicker, Tabs, type PickerItem } from './ItemPicker';
 
 interface PlayerDialogProps {
@@ -78,10 +79,12 @@ function EquipmentTab({
       type="button"
       class={`item-slot equipped-slot is-in-use${item.isRare ? ' is-rare' : ''}`}
       data-slot={label}
+      title={item.name}
+      aria-label={`${label}: ${item.name}, Lv ${item.level}`}
       onClick={() => onSelect(item.ref)}
     >
       <span class="item-note">{label}</span>
-      <span class="item-name">{item.name}</span>
+      <ItemIcon icon={describeItem(run, item.ref).icon} />
       <span class="item-note">Lv {item.level}</span>
     </button>
   );
@@ -100,7 +103,11 @@ function EquipmentTab({
         </p>
       </div>
       <div class="equipment-items">
-        <InventoryGrid items={getInventory(run)} onSelect={({ ref }) => onSelect(ref)} />
+        <InventoryGrid
+          run={run}
+          items={getInventory(run)}
+          onSelect={({ ref }) => onSelect(ref)}
+        />
       </div>
     </div>
   );

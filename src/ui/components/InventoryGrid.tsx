@@ -1,6 +1,10 @@
+import type { DaySimulationState } from '../../game/core/graves';
 import type { InventoryItem } from '../../game/core/inventory';
+import { describeItem } from '../itemInfo';
+import { ItemIcon } from './ItemIcon';
 
 interface InventoryGridProps {
+  run: DaySimulationState;
   items: readonly InventoryItem[];
   onSelect: (item: InventoryItem) => void;
   /** Items the current screen cannot use; they stay tappable. */
@@ -9,7 +13,13 @@ interface InventoryGridProps {
 }
 
 /** Everything the Keeper owns. Only this box may scroll. */
-export function InventoryGrid({ items, onSelect, isDimmed, onPointerDown }: InventoryGridProps) {
+export function InventoryGrid({
+  run,
+  items,
+  onSelect,
+  isDimmed,
+  onPointerDown,
+}: InventoryGridProps) {
   return (
     <div class="inventory-grid is-long-list" role="group" aria-label="Inventory">
       {items.map((item) => {
@@ -27,13 +37,14 @@ export function InventoryGrid({ items, onSelect, isDimmed, onPointerDown }: Inve
             type="button"
             class={classes.filter(Boolean).join(' ')}
             data-item={key}
+            title={name}
             aria-label={[name, levelText, count > 1 && `×${count}`, isInUse && 'in use']
               .filter(Boolean)
               .join(', ')}
             onClick={() => onSelect(item)}
             onPointerDown={(event) => onPointerDown?.(item, event)}
           >
-            <span class="item-name">{name}</span>
+            <ItemIcon icon={describeItem(run, item.ref).icon} />
             {(levelText || count > 1) && (
               <span class="item-note">
                 {[levelText, count > 1 && `×${count}`].filter(Boolean).join(' ')}

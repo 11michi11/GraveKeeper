@@ -3,6 +3,7 @@ import { useEffect } from 'preact/hooks';
 import type { InventoryItem } from '../../game/core/inventory';
 import type { ItemInfo } from '../itemInfo';
 import { DialogFrame } from './DialogFrame';
+import { ItemIcon } from './ItemIcon';
 import { StatList } from './StatList';
 
 interface ItemDialogProps {
@@ -52,7 +53,10 @@ export function ItemDialog({ info, note, owned, hint, onClose, children }: ItemD
       onClose={onClose}
     >
       <div class="shop-detail">
-        <p>{info.description}</p>
+        <div class="item-summary">
+          <ItemIcon icon={info.icon} />
+          <p>{info.description}</p>
+        </div>
         <StatList stats={info.stats} />
         {hint !== undefined && <p class="shop-stats">{hint}</p>}
         {owned !== undefined && <p class="shop-stats">You have {owned}</p>}

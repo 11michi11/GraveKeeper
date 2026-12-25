@@ -3,6 +3,16 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 38 — 2026-12-25 · Design: Altar, Blacksmith and Inventory (DONE, specs only)
+
+- User's playtest wishes, clarified in 8 questions. Written into the specs, not built yet (step 3b).
+- **Altar:** opened for 40 Faith at the Sacrificial Altar itself; removed from the Chapel Altar.
+- **Blacksmith:** inventory grid on the right, Shop and Upgrade tabs on the left, item dialog, drag and drop with the mouse. Full width allowed; only the inventory grid scrolls. The Keeper Screen gets the same grid.
+- **Items:** one own spade that is only upgraded, never sold or bought; one rare spade per spade level. Spikes and lanterns have levels: the shop sells the level of the open Zone, held ones are upgraded in the slot. Everything sells for 50% of its value except starting items and items in use.
+- **Art:** 11 new Nano Banana orders plus the ivy order in `docs/art-samples/ORDERS.md`.
+
+---
+
 ## Entry 37 — 2026-12-25 · Vines on Vertical Zone 1 Walls (DONE)
 
 - User approved the vine sample. `public/assets/tiles/wall_hedge.png` is replaced by it; the previous sheet is in git (`1520739`). Only vertical wall pieces changed, no code.

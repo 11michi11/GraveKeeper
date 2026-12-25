@@ -704,7 +704,14 @@ body {
 }
 
 .build-slot {
-  min-width: calc(156 * var(--u));
+  min-width: calc(96 * var(--u));
+  padding: calc(2 * var(--u)) calc(12 * var(--u)) calc(2 * var(--u)) calc(16 * var(--u));
+}
+
+.build-slot .item-icon {
+  flex: none;
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
 }
 
 .build-slot:hover:not(:disabled),
@@ -730,10 +737,6 @@ body {
   box-shadow:
     inset 0 0 0 1px rgba(217, 174, 84, 0.3),
     0 0 calc(10 * var(--u)) rgba(217, 174, 84, 0.45);
-}
-
-.build-slot-label {
-  padding-left: calc(8 * var(--u));
 }
 
 .build-slot-count {
@@ -838,8 +841,12 @@ body {
 }
 
 .potion-count {
+  position: absolute;
+  right: calc(3 * var(--u));
+  bottom: calc(1 * var(--u));
   font-size: calc(12 * var(--u));
   font-weight: 700;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000;
 }
 
 .hotkey-badge {
@@ -1542,7 +1549,8 @@ body {
   padding: calc(2 * var(--u));
   border: 2px solid var(--panel-border);
   border-radius: calc(4 * var(--u));
-  background: #1b1f2b;
+  /* Lighter in the middle, so dark iron stands out. */
+  background: radial-gradient(circle, var(--slot-light, #434b5f), #1b1f2b 75%);
   color: var(--text-primary);
   font-family: inherit;
   font-size: calc(11 * var(--u));
@@ -1553,7 +1561,7 @@ body {
 }
 
 button.item-slot:hover {
-  background: #4d3f2c;
+  --slot-light: #6b583d;
 }
 
 .item-slot.is-in-use {
@@ -1561,8 +1569,39 @@ button.item-slot:hover {
   box-shadow: inset 0 0 0 1px var(--border-in-use);
 }
 
-.item-slot.is-rare .item-name {
-  color: var(--accent-relic);
+.item-slot.is-rare {
+  --slot-light: #58416e;
+}
+
+/* Fills what the slot's texts leave free. */
+.item-icon {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  object-fit: contain;
+  /* Presses belong to the button around it. */
+  pointer-events: none;
+}
+
+.item-notes {
+  display: flex;
+  justify-content: center;
+  gap: calc(5 * var(--u));
+  white-space: nowrap;
+}
+
+.item-summary {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  text-align: left;
+}
+
+.item-summary .item-icon {
+  flex: none;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
 }
 
 .item-slot.is-unavailable {
@@ -1655,17 +1694,12 @@ button.item-slot:hover {
 .drag-ghost {
   position: fixed;
   z-index: 30;
+  display: flex;
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
   transform: translate(-50%, -50%);
-  padding: calc(6 * var(--u)) calc(10 * var(--u));
-  border: 2px solid var(--accent-gold);
-  border-radius: calc(4 * var(--u));
-  background: #2e2820;
-  color: var(--text-primary);
-  font-size: calc(12 * var(--u));
-  font-weight: 700;
-  white-space: nowrap;
+  filter: drop-shadow(0 calc(5 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, 0.7));
   pointer-events: none;
-  box-shadow: 0 calc(6 * var(--u)) calc(16 * var(--u)) rgba(0, 0, 0, 0.6);
 }
 
 .drag-ghost.is-returning {

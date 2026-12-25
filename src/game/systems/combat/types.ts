@@ -12,6 +12,8 @@ import type { EffectiveZombieStats } from '../../core/combat';
 import type { PlacedDefenseState } from '../../core/graves';
 
 export interface ArchetypeVisualSpec {
+  /** Prefix of the texture and animation keys. */
+  readonly sheet: 'zombie_shambler' | 'zombie_ghoul';
   readonly scale: number;
   readonly tint: number;
   readonly timeScale: number;

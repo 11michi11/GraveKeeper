@@ -7,6 +7,7 @@ import {
   subscribeFullscreenChange,
   toggleDocumentFullscreen,
 } from '../fullscreen';
+import { ItemIcon } from './ItemIcon';
 
 interface HudOverlayProps {
   hud: HudSnapshot;
@@ -443,6 +444,8 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                     type="button"
                     class={`build-slot${isSelected ? ' is-selected' : ''}`}
                     disabled={isDisabled}
+                    title={label}
+                    aria-label={`${label}, ${count}`}
                     aria-pressed={isSelected}
                     onClick={() =>
                       bridge.dispatchIntent({
@@ -452,7 +455,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                     }
                   >
                     {isDesktop && <span class="hotkey-badge">{hotkey}</span>}
-                    <span class="build-slot-label">{label}</span>
+                    <ItemIcon icon={defenseType} />
                     <span class="build-slot-count">{count}</span>
                   </button>
                 );
@@ -485,7 +488,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                 {...onPress(() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' }))}
               >
                 {isDesktop && <span class="hotkey-badge">Q</span>}
-                <span class="slot-label">HP</span>
+                <ItemIcon icon="hp_potion" />
                 <span class="potion-count">{hud.potions.hp}</span>
               </button>
 
@@ -528,7 +531,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                 )}
               >
                 {isDesktop && <span class="hotkey-badge">E</span>}
-                <span class="slot-label">MP</span>
+                <ItemIcon icon="mana_potion" />
                 <span class="potion-count">{hud.potions.mana}</span>
               </button>
             </div>

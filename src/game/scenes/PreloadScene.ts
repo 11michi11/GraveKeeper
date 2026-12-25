@@ -139,6 +139,14 @@ const CHARACTER_SHEET_MANIFEST: readonly CharacterSheetSpec[] = [
     frameHeight: 160,
     walkFrameRate: 7,
   },
+  {
+    textureKey: 'zombie_ghoul_sheet',
+    url: 'assets/sprites/zombie_ghoul_spritesheet.png',
+    animPrefix: 'zombie_ghoul',
+    frameWidth: 128,
+    frameHeight: 160,
+    walkFrameRate: 7,
+  },
 ];
 
 const SHEET_DIRECTIONS: readonly FacingDirection[] = ['down', 'left', 'right', 'up'];

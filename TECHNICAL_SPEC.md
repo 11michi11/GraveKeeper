@@ -233,6 +233,7 @@ GraveKeeper/
 │   └── assets/
 │       ├── tiles/           # 128×128 PNG tiles (ground, Option B courtyard, path↔dirt & courtyard transitions, 1×1 structures, decals, plots/graves), multi-tile locked gates (h2/h3/v3), wall-matched gateway pillars (gate_pillars.png 896×128 7×1) & 1024×768 47-tile wall auto-tile sheets
 │       ├── sprites/         # Landmarks, stations, props, defenses, 4×4 character & enemy spritesheets
+│       ├── ui/              # 16 item icons `icon_<id>.png`, 128×128, shown by `ItemIcon` (id from `describeItem` / `describeGood`)
 │       └── audio/           # SFX & ambient audio (Milestone 6) + PWA icons
 ├── src/
 │   ├── main.ts              # Application bootstrap (mounts Phaser + UI overlay)

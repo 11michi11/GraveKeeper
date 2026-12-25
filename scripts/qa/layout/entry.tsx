@@ -18,9 +18,13 @@ const bridge = new GameBridge();
 const dialogs = dialogStates();
 const huds = hudStates();
 
-/** Long enough for Preact to render and run its effects. */
-const settle = () =>
-  new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))));
+/** Long enough for Preact to render and run its effects, and for pictures to load. */
+const settle = async () => {
+  await new Promise<void>((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))),
+  );
+  await Promise.all([...document.images].map((image) => image.decode().catch(() => {})));
+};
 
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(`.dialog-backdrop ${selector}`)];
 
@@ -46,7 +50,7 @@ async function* walkBlacksmith(isTouch: boolean): AsyncGenerator<View> {
     if (isNew) shots.add(shot);
     return { view, problems: checkDialog(isTouch), shot: isNew ? shot : undefined };
   };
-  const nameIn = (element: HTMLElement) => element.querySelector('.item-name')!.textContent!;
+  const nameIn = (element: HTMLElement) => element.getAttribute('aria-label')!.split(',')[0]!;
   const keys = () => all('[data-item]').map((element) => element.dataset.item!);
   const closeItem = () => tap('.is-item-dialog .dialog-close-btn');
 

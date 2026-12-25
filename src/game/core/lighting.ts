@@ -64,7 +64,8 @@ export type LightSourceKind =
   | 'courtyard_lantern'
   | 'lantern_post'
   | 'consecrated_grave'
-  | 'brazier';
+  | 'brazier'
+  | 'skill';
 
 export interface WorldLightSource {
   readonly id: string;

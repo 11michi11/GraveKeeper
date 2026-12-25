@@ -219,6 +219,12 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 
 **Aimed skills:** Cast ranges from the Keeper to the centre of the circle: *Hallowed Chains* `560 px`, *Lantern Flare* `600 px`, *Lead Tempest* `640 px`, *Divine Judgment* `680 px`. A circle hits every zombie whose ground shadow touches it. A line starts at the Keeper's chest, like bullets, and hits every zombie whose body it touches. Damage over time lands every `0.5 s`, for *Hallowed Chains* every `1 s`. Lantern Post light raises skill damage as usual. All running effects end at Dawn, on death and with a new run.
 
+**Landing:** Circle skills fall from the sky and work from the moment they land, on the zombies that are inside then. Mana and cooldown are spent when casting.
+- *Hallowed Chains* and *Lantern Flare* land `0.25 s` after casting. Their durations start then.
+- *Lead Tempest:* the first of its 10 hits lands `0.3 s` after casting, the last after `3.0 s`.
+- *Divine Judgment:* spears of light fall for `0.6 s`, then the pillar strikes with the `180 DMG` and the stun. The burning ground (`4.0 s`) starts with the pillar.
+- **The projectiles are only for show:** damage depends on standing in the circle at the time of a hit, never on being touched by a projectile. For *Lead Tempest* walls still protect.
+
 ### 5.1 Martial Skills (Weapons Master — Gold)
 
 | Unlock Zone | Skill Name | Targeting | Learn Cost | Cooldown | Mana | MVP Effect (Lv 1 Baseline) |

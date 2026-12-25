@@ -15,9 +15,9 @@ import { FACING_ANGLES, type RunState } from './runState';
 /** Above the night lighting, below the floating numbers. */
 const DEPTH_PREVIEW = 26000;
 /** Size of one drawn pixel of the preview, in world pixels. */
-const PX = 4;
+const PX = 2;
 /** Wall check grid of Lead Tempest, in world pixels. */
-const WALL_CELL_PX = 16;
+const WALL_CELL_PX = 8;
 /** Drawn past the view, so a small camera step shows no gap. */
 const VIEW_MARGIN_PX = 96;
 /** How far a touch target stays from the edge of the view. */
@@ -25,7 +25,7 @@ const SCREEN_EDGE_PX = 12;
 const TOUCH_START_DISTANCE_PX = 240;
 const DIM_ALPHA = 0.35;
 const BLOCKED_ALPHA = 0.55;
-const FILL_ALPHA = 0.16;
+const FILL_ALPHA = 0.08;
 const BRANCH_COLORS = { spirit: 0xf3dc9a, martial: 0xc9d6e4 } as const;
 
 type Span = readonly [left: number, right: number] | null;
@@ -217,46 +217,44 @@ export class TargetingController {
 
     const g = this.graphics;
     g.clear();
-    const fill = (from: number, to: number, y: number, shade: number, alpha: number) => {
-      if (to > from) {
+    const fill = (from: number, to: number, y: number, height: number, shade: number, alpha: number) => {
+      if (to > from && height > 0) {
         g.fillStyle(shade, alpha);
-        g.fillRect(from, y, to - from, PX);
+        g.fillRect(from, y, to - from, height);
       }
     };
     const left = snap(view.x - VIEW_MARGIN_PX);
     const right = snap(view.right + VIEW_MARGIN_PX);
     const top = snap(view.y - VIEW_MARGIN_PX);
     const bottom = snap(view.bottom + VIEW_MARGIN_PX);
-    let above: Span = spanAt(top - PX / 2);
-    let span: Span = spanAt(top + PX / 2);
+    // Row by row across the shape only; above and below it the dimming is one rectangle each.
+    let first = bottom;
+    let last = top;
     for (let y = top; y < bottom; y += PX) {
-      const below = spanAt(y + PX * 1.5);
+      const span = spanAt(y + PX / 2);
       if (!span) {
-        fill(left, right, y, 0x000000, DIM_ALPHA);
-      } else {
-        const [a, b] = span;
-        fill(left, a, y, 0x000000, DIM_ALPHA);
-        fill(b, right, y, 0x000000, DIM_ALPHA);
-        if (walls) {
-          this.fillBehindWalls(walls, a, b, y, color, fill);
-        } else {
-          fill(a, b, y, color, FILL_ALPHA);
-        }
-        // Outline: the ends of the row, and whatever has no neighbour above or below.
-        const inner = above && below ? Math.max(a + PX, above[0], below[0]) : b;
-        const outer = above && below ? Math.min(b - PX, above[1], below[1]) : b;
-        if (inner < outer) {
-          fill(a, inner, y, color, 0.95);
-          fill(outer, b, y, color, 0.95);
-        } else {
-          fill(a, b, y, color, 0.95);
-        }
+        continue;
       }
-      above = span;
-      span = below;
+      first = Math.min(first, y);
+      last = y + PX;
+      const [a, b] = span;
+      fill(left, a, y, PX, 0x000000, DIM_ALPHA);
+      fill(b, right, y, PX, 0x000000, DIM_ALPHA);
+      if (walls) {
+        this.fillBehindWalls(walls, a, b, y, color, fill);
+      } else {
+        fill(a, b, y, PX, color, FILL_ALPHA);
+      }
+    }
+    fill(left, right, top, Math.min(first, bottom) - top, 0x000000, DIM_ALPHA);
+    if (last > top) {
+      fill(left, right, last, bottom - last, 0x000000, DIM_ALPHA);
     }
 
-    if (!isLine) {
+    if (isLine) {
+      this.drawLineEdges(aim, color);
+    } else {
+      this.drawCircleEdge(aim, skill.radiusPx, color);
       this.drawCentreMark(aim, color);
       this.drawRangeRing(skill.rangePx, color);
     }
@@ -285,14 +283,24 @@ export class TargetingController {
     };
   }
 
-  /** The beam from the chest: a rectangle of the skill's width. */
-  private lineSpans(aim: { skillId: SkillId; x: number; y: number }): (y: number) => Span {
+  /** Start, direction and length of the aimed line. */
+  private line(aim: { skillId: SkillId; x: number; y: number }) {
     const angle = this.angle(aim);
     const length = getLineLength(aim.skillId, this.origin(), angle, this.wallContext());
+    return {
+      chest: this.clampOrigin(aim.skillId),
+      cos: Math.cos(angle),
+      sin: Math.sin(angle),
+      length,
+    };
+  }
+
+  /** The beam from the chest: a rectangle of the skill's width. */
+  private lineSpans(aim: { skillId: SkillId; x: number; y: number }): (y: number) => Span {
+    const { chest, cos, sin, length } = this.line(aim);
     const half = SKILLS[aim.skillId].radiusPx;
-    const chest = this.clampOrigin(aim.skillId);
-    const along = { x: Math.cos(angle) * length, y: Math.sin(angle) * length };
-    const side = { x: -Math.sin(angle) * half, y: Math.cos(angle) * half };
+    const along = { x: cos * length, y: sin * length };
+    const side = { x: -sin * half, y: cos * half };
     const corners = [
       { x: chest.x + side.x, y: chest.y + side.y },
       { x: chest.x + side.x + along.x, y: chest.y + side.y + along.y },
@@ -311,8 +319,64 @@ export class TargetingController {
         min = Math.min(min, x);
         max = Math.max(max, x);
       });
-      return snap(max) > snap(min) ? [snap(min), snap(max)] : null;
+      return max - min >= 1 ? [Math.round(min), Math.round(max)] : null;
     };
+  }
+
+  /** A thin worn line around the circle, with small ticks pointing in. */
+  private drawCircleEdge(centre: Vec2, radius: number, color: number): void {
+    const g = this.graphics;
+    const pieces = 48;
+    for (let i = 0; i < pieces; i++) {
+      g.lineStyle(2, color, 0.65 + 0.35 * wear(i, 1));
+      g.beginPath();
+      g.arc(centre.x, centre.y, radius - 1, (i / pieces) * Math.PI * 2, ((i + 1.04) / pieces) * Math.PI * 2);
+      g.strokePath();
+    }
+    const ticks = Math.round(radius / 7);
+    for (let i = 0; i < ticks; i++) {
+      const angle = ((i + 0.6 * wear(i, 2)) / ticks) * Math.PI * 2;
+      const inner = radius - 5 - 7 * wear(i, 3);
+      g.lineStyle(2, color, 0.5 + 0.4 * wear(i, 4));
+      g.lineBetween(
+        centre.x + Math.cos(angle) * (radius - 1),
+        centre.y + Math.sin(angle) * (radius - 1),
+        centre.x + Math.cos(angle) * inner,
+        centre.y + Math.sin(angle) * inner,
+      );
+    }
+  }
+
+  /** Two side lines that taper out; a shot that ends at a wall gets a small cross there. */
+  private drawLineEdges(aim: { skillId: SkillId; x: number; y: number }, color: number): void {
+    const g = this.graphics;
+    const { chest, cos, sin, length } = this.line(aim);
+    const half = SKILLS[aim.skillId].radiusPx - 1;
+    const pieces = Math.max(1, Math.ceil(length / 40));
+    for (const side of [-1, 1]) {
+      const at = (d: number, inward = 0) =>
+        [
+          chest.x + cos * d - sin * side * (half - inward),
+          chest.y + sin * d + cos * side * (half - inward),
+        ] as const;
+      for (let i = 0; i < pieces; i++) {
+        const t = i / pieces;
+        g.lineStyle(2.5 - 1.8 * t, color, (0.95 - 0.55 * t) * (0.75 + 0.25 * wear(i, side + 5)));
+        g.lineBetween(...at(t * length), ...at(((i + 1) / pieces) * length));
+        const d = (i + 0.3 + 0.5 * wear(i, side + 7)) * (length / pieces);
+        g.lineStyle(2 - t, color, 0.7 - 0.45 * t);
+        g.lineBetween(...at(d), ...at(d, 4 + 6 * wear(i, side + 9)));
+      }
+    }
+    if (length < SKILLS[aim.skillId].rangePx) {
+      const x = chest.x + cos * length;
+      const y = chest.y + sin * length;
+      for (const [width, shade] of [[5, 0x14151a], [2, color]] as const) {
+        g.lineStyle(width, shade, 0.95);
+        g.lineBetween(x - 9, y - 9, x + 9, y + 9);
+        g.lineBetween(x - 9, y + 9, x + 9, y - 9);
+      }
+    }
   }
 
   /** One row of the Lead Tempest circle: tinted where the bullets reach, dark behind walls. */
@@ -322,12 +386,18 @@ export class TargetingController {
     to: number,
     y: number,
     color: number,
-    fill: (from: number, to: number, y: number, shade: number, alpha: number) => void,
+    fill: (from: number, to: number, y: number, height: number, shade: number, alpha: number) => void,
   ): void {
     const row = Math.floor(y / WALL_CELL_PX);
+    let runFrom = from;
+    let runReaches: boolean | undefined;
+    const flush = (end: number) => {
+      if (runReaches !== undefined) {
+        fill(runFrom, end, y, PX, runReaches ? color : 0x000000, runReaches ? FILL_ALPHA : BLOCKED_ALPHA);
+      }
+    };
     for (let x = from; x < to; ) {
       const column = Math.floor(x / WALL_CELL_PX);
-      const next = Math.min(to, (column + 1) * WALL_CELL_PX);
       const key = `${column},${row}`;
       let reaches = this.reachable.get(key);
       if (reaches === undefined) {
@@ -335,18 +405,29 @@ export class TargetingController {
         reaches = isReachable('lead_tempest', this.origin(), centre, walls);
         this.reachable.set(key, reaches);
       }
-      fill(x, next, y, reaches ? color : 0x000000, reaches ? FILL_ALPHA : BLOCKED_ALPHA);
-      x = next;
+      if (reaches !== runReaches) {
+        flush(x);
+        runFrom = x;
+        runReaches = reaches;
+      }
+      x = (column + 1) * WALL_CELL_PX;
     }
+    flush(to);
   }
 
-  private drawCentreMark(centre: Vec2, color: number): void {
-    const x = snap(centre.x) - PX / 2;
-    const y = snap(centre.y) - PX / 2;
-    this.graphics.fillStyle(color, 0.95);
-    this.graphics.fillRect(x, y, PX, PX);
+  private drawCentreMark({ x, y }: Vec2, color: number): void {
+    const g = this.graphics;
+    g.fillStyle(color, 0.95);
+    g.fillRect(x - 1, y - 1, 2, 2);
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-      this.graphics.fillRect(x + dx * PX * 2, y + dy * PX * 2, PX, PX);
+      g.fillTriangle(
+        x + dx * 4,
+        y + dy * 4,
+        x + dx * 12 - dy * 3,
+        y + dy * 12 + dx * 3,
+        x + dx * 12 + dy * 3,
+        y + dy * 12 - dx * 3,
+      );
     }
   }
 
@@ -360,11 +441,17 @@ export class TargetingController {
       this.graphics.fillRect(
         snap(x + Math.cos(angle) * rangePx),
         snap(y + Math.sin(angle) * rangePx),
-        PX,
-        PX,
+        3,
+        3,
       );
     }
   }
+}
+
+/** Fixed unevenness 0..1 of the drawn lines. */
+function wear(index: number, salt: number): number {
+  const raw = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+  return raw - Math.floor(raw);
 }
 
 function circleSpans(centre: Vec2, radius: number): (y: number) => Span {
@@ -374,8 +461,6 @@ function circleSpans(centre: Vec2, radius: number): (y: number) => Span {
       return null;
     }
     const half = Math.sqrt(radius * radius - dy * dy);
-    const left = snap(centre.x - half);
-    const right = snap(centre.x + half);
-    return right > left ? [left, right] : null;
+    return [Math.round(centre.x - half), Math.round(centre.x + half)];
   };
 }

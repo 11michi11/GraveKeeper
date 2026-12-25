@@ -44,6 +44,8 @@ export class DayNightLightingRenderer {
 
   private staticSources: readonly WorldLightSource[] = [];
   private dynamicSources: readonly WorldLightSource[] = [];
+  private effectSources: readonly WorldLightSource[] = [];
+  private effectCount = 0;
   private sourcesDirty = true;
 
   private lastViewOriginX = Number.NaN;
@@ -91,6 +93,16 @@ export class DayNightLightingRenderer {
   setDynamicLightSources(sources: readonly WorldLightSource[]): void {
     this.dynamicSources = sources;
     this.sourcesDirty = true;
+  }
+
+  /**
+   * Short-lived lights of running skills, passed every frame. The array and its lights may change in
+   * place; the normal 30 Hz redraw picks that up, only their number forces a redraw.
+   */
+  setEffectSources(sources: readonly WorldLightSource[]): void {
+    this.sourcesDirty ||= sources.length !== this.effectCount;
+    this.effectSources = sources;
+    this.effectCount = sources.length;
   }
 
   update(
@@ -220,6 +232,9 @@ export class DayNightLightingRenderer {
     for (let i = 0; i < this.dynamicSources.length; i++) {
       pushIfVisible(this.dynamicSources[i]!);
     }
+    for (let i = 0; i < this.effectSources.length; i++) {
+      pushIfVisible(this.effectSources[i]!);
+    }
     pushIfVisible(keeperLight);
 
     // Layer 1: Darkness & radial cutout mask (depth 25000, normal blend).
@@ -246,10 +261,12 @@ export class DayNightLightingRenderer {
             continue;
           }
 
-          const cutStrength = Math.min(
-            0.95,
-            Math.max(0, state.warmLightIntensity * (0.78 + 0.17 * source.intensity)),
-          );
+          // A skill light fades out as a whole; the others stay open at any intensity.
+          const cutStrength =
+            Math.min(
+              0.95,
+              Math.max(0, state.warmLightIntensity * (0.78 + 0.17 * source.intensity)),
+            ) * (source.kind === 'skill' ? Math.min(1, source.intensity) : 1);
           if (cutStrength <= 0.01) {
             continue;
           }

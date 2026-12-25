@@ -1,4 +1,4 @@
-/** Lantern Flare: burn ticks, late walkers, weakened hits and bile, walls, end of night. */
+/** Lantern Flare: landing, burn ticks, late walkers, weakened hits and bile, walls, end of night. */
 import { TILE_SIZE } from '../../../../src/data';
 import { isPointBlockedForProjectile } from '../../../../src/game/core/collision';
 import type { Scenario, Sim } from '../harness';
@@ -49,9 +49,9 @@ const scenario: Scenario = async (sim) => {
   const inside = put(100);
   const outside = put(100 + 250);
   cast(1, 100);
-  sim.step(0.4);
-  sim.equal('no burn before 0.5 s', lost(inside), 0);
-  sim.step(0.2);
+  sim.step(0.7);
+  sim.equal('no burn before 0.75 s, half a second after the landing', lost(inside), 0);
+  sim.step(0.1);
   sim.equal('first tick', lost(inside), 18);
   const walker = put(160, 60);
   put(40, -50);
@@ -80,8 +80,12 @@ const scenario: Scenario = async (sim) => {
     biter.attackCooldownSec = 9;
     return hp - sim.hud().hp;
   };
+  /** From the frame of the cast to the frame in which the lanterns land, 0.25 s after it. */
+  const land = () => sim.step(14 / 60);
   cast(1, -240);
-  sim.equal('hit inside the flare', bite(), Math.round(damage * 0.75));
+  sim.check('not weakened before the landing', !biter.isWeakened);
+  land();
+  sim.equal('hit inside the landed flare', bite(), Math.round(damage * 0.75));
   sim.step(0.7);
   biter.x = sim.centre.x - 320;
   cast(1, 100);
@@ -93,7 +97,10 @@ const scenario: Scenario = async (sim) => {
   leaver.stats = { ...leaver.stats, damage };
   leaver.attackCooldownSec = 9;
   cast(1, -240);
-  sim.check('weakened inside', leaver.isWeakened);
+  sim.step(13 / 60);
+  sim.check('nothing before the landing', !leaver.isWeakened);
+  sim.frame();
+  sim.check('weakened from the landing', leaver.isWeakened);
   leaver.x = sim.centre.x + 100;
   sim.frame();
   sim.check('not weakened after leaving', !leaver.isWeakened);
@@ -103,6 +110,7 @@ const scenario: Scenario = async (sim) => {
   const spitter = sim.spawn('blight_spitter', -40, 0, { still: true, hp: 1000 });
   spitter.attackCooldownSec = 9;
   cast(1, -40);
+  land();
   sim.spit(spitter, sim.keeper().x, sim.keeper().y);
   sim.equal('weakened bile', sim.bile[0]?.damage, Math.round(spitter.stats.damage * 0.75));
 
@@ -114,7 +122,7 @@ const scenario: Scenario = async (sim) => {
   hidden.x = above.x;
   hidden.y = above.y;
   castAt(1, above.x, above.y);
-  sim.step(1);
+  sim.step(1.3);
   sim.check('burns behind a wall', lost(hidden) === 36, lost(hidden));
 
   sim.scene.completeDawn(false);

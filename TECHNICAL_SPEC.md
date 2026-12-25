@@ -128,6 +128,7 @@ All control schemes map into a single per-frame `InputState` contract:
       - `src/game/core/shop.ts` — One quote function and one purchase function for all four stations; the UI and the game use the same rules.
       - `src/game/core/bodyCollision.ts` — Solid circular bodies: blocks the Keeper's steps at zombies, separates overlapping zombies without entering walls, and tests contact.
       - `src/game/core/skills.ts` — Skill numbers by level, cooldowns, holy shield, roll, shovel arc, and volley fan.
+      - `src/game/core/fallPattern.ts` — The fixed, evenly spread sequence in which falling objects land.
       - `src/game/core/aimedSkills.ts` — Aimed skills: range clamp, circle and line hit tests, wall cut-off, and damage per tick. Preview and combat both use it, so they always agree.
       - `src/game/core/defenses.ts` — Defense stats by level, wear, nightly lantern burn-down, and lantern light checks.
     - **Scene Combat Manager (`src/game/systems/NightCombatManager.ts`):** Orchestrates projectiles, zombies, pickups, floating damage numbers (`1.0 s` rise & fade), always-visible zombie HP bars, Gravekeeper hit flash / screen shake / `0.6 s` invulnerability frames, off-screen last-zombie directional indicator, twin-stick firing (no auto-aim), and the signal that Dawn may come. It keeps the frame order and the spawner; its parts live in `src/game/systems/combat/`, each importing only from files above it in this list (no cycles):
@@ -138,6 +139,7 @@ All control schemes map into a single per-frame `InputState` contract:
       - `Projectiles.ts` — Bullets, bile, and the fire cooldown.
       - `overlays.ts` — Grave telegraphs and the last-zombie arrow.
       - `skills/instantSkills.ts` — Shovel sweep and fan volley.
+      - `skills/SkillFx.ts` — Looks of the skills: falling objects, impacts, ground marks, and their light. Rules never depend on it.
       - `skills/lineSkills.ts` — Gravebreaker Shot and Consecrated Bolt.
       - `skills/areaSkills.ts` — Hallowed Chains, Lantern Flare, Lead Tempest, and Divine Judgment; owns the active ground areas.
     - **Chapel Foundation Collision & Translucent Roof Occlusion (`src/data/mapLayout.ts`, `GameplayScene`):** The Chapel's solid collision footprint covers its actual **`8×4` stone foundation (`x = 44..51, y = 44..47`)**, keeping the visual Chapel sprite positioned identically (`chapelBottomY` at `y = 48`) so the courtyard flooring behind it (`y = 42..43`, total `4` north rows `y = 40..43`) is walkable. When the Keeper walks behind the Chapel's upper roofline/spire, the Chapel sprite smoothly crossfades to **translucent occlusion (`alpha ~0.48`)** so the player remains clearly visible. The 5 stations follow the same rule: `mapLayout.ts` marks only their front base row as `STATION`, the row behind as walkable `CHAPEL_FLOOR` that keeps its `stationId`, and `GraveyardRenderer.updateStructureOcclusion` fades the Chapel and stations alike.

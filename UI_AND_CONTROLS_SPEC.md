@@ -147,7 +147,7 @@ stateDiagram-v2
 ### 5.1 Targeting Preview
 - Entering `TargetingPaused` freezes enemy movement, projectiles, timers, and animations, dims non-target areas slightly, and renders a clear pixel-styled AoE circle or directional beam preview on the canvas (clamped to the skill's max range: aiming too far keeps the target at the maximum, and confirming casts there).
 - **Freeze:** Everything on the field stops: zombies, the Keeper, bullets, cooldowns, floating numbers, sprite animations, tweens, mist and lantern flicker. This is true for every pause and dialog, not only for targeting. Messages keep running.
-- **Preview shape:** Always the exact hit area. *Gravebreaker Shot* ends at the first wall. *Lead Tempest* darkens the parts of the circle that are behind walls. The previews are drawn by code for good, because they must match the hit area.
+- **Preview shape:** Always the exact hit area. *Gravebreaker Shot* ends at the first wall. *Lead Tempest* darkens the parts of the circle that are behind walls. The previews are drawn by code, because they must match the hit area: a thin line with small worn tick marks, never a thick blocky border. The rune ring of Order 14 will replace the line of circles, scaled to the exact radius.
 - **Start position:** Desktop at the mouse cursor; mobile `240 px` from the Keeper in the direction last aimed or faced.
 - **Other controls while targeting:** Pressing another ready aimed skill switches to it. Instant skills, potions, movement and the gun do nothing. The menu and Keeper buttons cancel the targeting first, then open. Turning the phone to portrait keeps it. The targeted slot is highlighted, and instant skills and potions are dimmed.
 

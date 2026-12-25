@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–44 (2026-12-18 to 2026-12-26). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -36,7 +36,7 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ### M5 — Stations, skills, Keeper Screen (all steps built)
 - Shops for guns, spades, potions, defenses and skills. Iron Spikes and Lantern Posts work in combat (moved here from M6).
-- 10 skills can be learned and upgraded (Lv 1–3). All 10 work; the 6 aimed ones freeze the night while the player picks the target.
+- 10 skills can be learned and upgraded (Lv 1–3). All 10 work; the 6 aimed ones freeze the night while the player picks the target. Circle skills fall from the sky and light up the night.
 - Keeper Screen (Equipment and Skills tabs): changes only by day, view-only at night. One gun is carried per night.
 - Shops only sell and upgrade. Gun copies are allowed, each with its own level. Rare guns can drop again; a rare spade only while it is not owned.
 - The Blacksmith has Shop and Upgrade tabs beside the inventory grid, with an item dialog and drag and drop for the mouse. The Keeper Screen uses the same grid.
@@ -55,7 +55,7 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-## Current Snapshot (2026-12-25)
+## Current Snapshot (2026-12-26)
 
 | Milestone | Status |
 | :--- | :--- |
@@ -64,7 +64,7 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 | **M2.5 — Hi-Bit Graphics** | Done in code; some Nano Banana art still pending |
 | **M3 — Day Loop, Funerals & Zones** | Done |
 | **M4 — Night Combat & Dawn Loop** | Done (full loop confirmed by playtest) |
-| **M5 — Stations, Skills & Pause-to-Aim** | All steps built; steps 1–3b playtested, step 4 awaits playtest |
+| **M5 — Stations, Skills & Pause-to-Aim** | All steps built; step 4 playtested on desktop, its new effects await a playtest |
 | **M6 — Audio** | Planned (defenses moved to M5, lighting already done) |
 | **M7 — Saves, PWA & Polish** | Planned (PWA install and fullscreen already done) |
 
@@ -73,10 +73,10 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Fix what the step 4 playtest finds, then integrate the approved Orders 5 and 6 (Blight Spitter, Dread Brute), then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
+1. Fix what the playtest of the new skill effects finds, then integrate the approved Orders 5 and 6 (Blight Spitter, Dread Brute), then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
-- Playtest step 4 (Entry 43): aimed skills with a mouse and on a real phone.
+- Playtest the new skill effects (Entry 44) with a mouse, and the aimed skills on a real phone.
 - Where exactly do collisions at wall ends feel wrong? (Idea 6 in `IDEAS_TO_EXPLORE.md`)
 - Generate the remaining Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md).
 
@@ -86,12 +86,13 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - Grave tiers 4 and 5 (now tier 3 art), and `1×2` / `2×2` graves (now enlarged `1×1` art).
 - Final ivy for the vertical Zone 1 walls ([order](docs/art-samples/zone1-vertical-ivy/nano_banana_brief.md)); the current one is an approved placeholder.
 - 10 skill icons (now names).
-- Skill effects of all 10 skills (now simple shapes drawn by code; no order written yet). The targeting preview stays drawn by code.
+- Skill effects (now drawn by code): Orders 13 and 14 for the 6 aimed skills, then Order 15 for the four older ones, which still have their first simple shapes.
 - Pickups on the ground, bile and the money symbols (now drawn by code or CSS; never listed before).
 - App icon (now a placeholder made from the Chapel medallion).
 
 **Testing and known gaps**
-- Not confirmed on a real phone: the third-finger skill tap, the camera cutout fix, ground repaint, and Entry 43. The user playtested steps 3b, Entry 34 and Entry 42 with no problems.
+- Not confirmed on a real phone: the third-finger skill tap, the camera cutout fix, ground repaint, and Entries 43 and 44. The user playtested steps 3b, Entry 34 and Entry 42 with no problems.
+- The graphics load of the skill effects on a phone was not measured (Lead Tempest is the heaviest).
 - A crowded night and long sessions (heat) were not measured with the performance recorder.
 - Never decided: moving the lighting to the GPU (Entry 25).
 - Minor: the top ~6 px of a Dread Brute's head cannot be hit when it stands right below a wall. Courtyard lantern posts can be walked through.
@@ -102,15 +103,34 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 43):**
+**Latest Verified Build (Entry 44):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **27 test files, 240/240 tests passing**
-- `npm run qa:layout`: **1480 views, 200 action checks pass**; `npm run qa:sim`: **22 scenarios, 354 checks pass**
+- `vitest run`: **28 test files, 247/247 tests passing**
+- `npm run qa:layout`: **1480 views, 200 action checks pass**; `npm run qa:sim`: **23 scenarios, 400 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
 
 ---
 
-## Entry 43 — 2026-12-25 · Milestone 5 Step 4: Pause-to-Aim and the 6 Aimed Skills (DONE, awaiting playtest)
+## Entry 44 — 2026-12-25 · Skill Effects: Falling Objects, Light, Layers (DONE, awaiting playtest)
+
+Playtest of Entry 43: the skills work, but the code-drawn effects look raw and boxy. The user approved: Nano Banana art moved by code; circle skills fall from the sky and hit when they land; fixed but random-looking sequences; damage comes from standing in the circle, not from touching a projectile; light and layers; a thin preview; new looks for the four older skills too.
+
+- **Rules:** Chains and Flare work 0.25 s after the cast, when their objects land. The pillar of Divine Judgment strikes after 0.6 s of falling spears, then the ground burns for 4 s. Lead Tempest keeps its 10 hits over 3 s.
+- **Falling objects:** `core/fallPattern.ts` makes one fixed sequence per count: even over the circle, never two in a row next to each other. It is computed once, when the game loads.
+- **Looks:** `skills/SkillFx.ts` (time, movement, layers, light) and `skills/fxShapes.ts` (one drawing function per future sprite, PLACEHOLDER). Rules never depend on them.
+- **Light:** skills light up the night and fade out (`skill` lights in the lighting renderer).
+- **Preview:** a thin worn line with small ticks instead of blocks; a cross marks where a wall stops the shot.
+- **Art orders:** 13 (falling objects), 14 (ground marks), 15 (four older skills). Every order now has an import recipe; Orders 2 and 8 had cell sizes that did not match their padded picture, which is corrected.
+
+### Verification
+- All checks pass (see Latest Verified Build). New: scenario `aimed-looks` and unit tests for the sequence. The determinism digest did not change.
+- Diff read, pictures of all effects at several moments looked at. After that the rain became denser (128 to 210 bullets), the impacts and the foot of the pillar were redrawn, and falling objects moved above the mist of locked zones.
+- Processor time per frame on a desktop with 40 zombies, before the denser rain: 0.41 ms without skills, 0.77 ms with Tempest and Judgment.
+- **Limits:** nothing tested on a real phone. Stone splinters of Gravebreaker at a wall, and objects falling over mist, were not seen in a picture. The recipes were tested with stand-in pictures only.
+
+---
+
+## Entry 43 — 2026-12-25 · Milestone 5 Step 4: Pause-to-Aim and the 6 Aimed Skills (DONE, playtested on desktop)
 
 - The user approved: Lead Tempest bullets come from the casting spot and walls block them; its pushes are small; on phones a tap places the target and a drag moves it like a touchpad; skill effects are drawn by code as placeholders. Rules are in the specs (UI section 5, Data section 5).
 - **Shared rules:** `core/aimedSkills.ts` (range, circle and line hits, wall cut-off, damage per tick). Preview and combat both use it, so the preview shows the exact hit area. `radiusPx` of the two line skills is now half their width (Bolt 64 px wide, Gravebreaker 40 px).
@@ -141,22 +161,3 @@ Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - The determinism digest was recorded again: the first 5 samples are identical, the first difference is at second 12, after the old ward would have ended (cast at second 5).
 - `qa:layout` has fewer views than before because the question after a tap on Sell no longer exists.
 - **Limits:** nothing was tested on a real phone or with a real mouse.
-
----
-
-## Entry 41 — 2026-12-25 · Item Icons and Ghoul Sheet (DONE, awaiting playtest)
-
-- Orders 1 and 4 cut from the approved pictures, following their integration notes. Only cutting, scaling, background removal and the requested clean-up; nothing redrawn.
-- **Icons:** 16 files in `public/assets/ui/`, shown by the new `ItemIcon` in the inventory grid, shop goods, upgrade slot, Keeper Screen, item dialog, Building Bar, potion buttons and while dragging. Names moved to the item dialog, tooltip and screen-reader label. Slots are lighter in the middle so dark iron stands out; rare items have a violet background instead of a violet name.
-- **Ghoul:** own sheet without tint, at the Shambler's scale (0.48). It stands 52 px high, which matches its unchanged hitbox. Columns 2 and 4 of the right-facing row are swapped, as noted in the order.
-- **Checks:** `qa:layout` reports pictures that do not load (tried by hiding one icon: reported), a unit test compares the icon files with the items, and the new scenario `zombie-sheets` checks the Ghoul's sheet in all 4 directions.
-
-### Follow-up: Art import script (DONE)
-- `npm run art:import -- <order>` cuts approved pictures by a recipe in `ORDERS.md`; `--try <picture>` shows a candidate as the game will use it, before approval ([how to use](scripts/art/README.md)). Recipes exist for Orders 1, 2, 4, 5, 6 and 9; the others get theirs when their files are wired. New developer package `sharp`, not part of the game.
-- Both art skills use it. The prompt for an integration is now one line: `Integrate approved order 5.`
-- Orders 1 and 4 were imported again. Icons: at most 7 pixels per icon differ, by 1 of 255. Ghoul: moved by 0.1 px, because it is now centred exactly. Broken candidates (shifted grid, empty cell) are refused.
-
-### Verification
-- All checks pass (see Latest Verified Build); the determinism digest did not change. Icons and Ghoul compared side by side with their references; no key colour is left at the edges, no half-transparent pixels, all 16 Ghoul frames stand on the same line.
-- The user accepted the Ghoul's walk from the moving preview.
-- **Limits:** nothing was tested on a real phone.

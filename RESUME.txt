@@ -1,20 +1,24 @@
 Read AGENTS.md, then Progress So Far, Current Snapshot and Open Items in DEV_LOG.md.
 Read other documents only where the task needs them. Use the gk-step skill.
 
-Goal of this session: fix what my playtest of Milestone 5 step 4 (aimed skills) found. If my notes below
+Goal of this session: fix what my playtest of the new skill effects (Entry 44) found. If my notes below
 contain no bugs, integrate the approved Orders 5 and 6 instead (Blight Spitter, Dread Brute; gk-art-brief
 Part 2 and the integration notes in docs/art-samples/ORDERS.md). Milestone 6 (sound) comes after that.
 
 Keep in mind:
-- Skill effects are placeholders drawn by code; the targeting preview stays drawn by code.
+- Skill effects are placeholders drawn by code until Orders 13 to 15 are approved. One drawing function per
+  future sprite is in src/game/systems/combat/skills/fxShapes.ts.
 - If the determinism scenario changes, explain why before recording it again.
 - Messages: one at a time, 1.5 s, at most 45 characters (UI_AND_CONTROLS_SPEC.md, Messages).
 - Run the unit tests before the browser checks, not beside them (two tests have time limits).
 
-My playtest notes for step 4 (aimed skills, freeze; mouse): none yet.
-My playtest notes for step 4 on a real phone (tap, drag, Cast, Cancel): none yet.
+My playtest notes for the new skill effects (mouse): none yet.
+My playtest notes for the aimed skills on a real phone (tap, drag, Cast, Cancel, stutter): none yet.
 Where collisions at wall ends feel wrong: not described yet.
 Nano Banana images approved and not yet integrated: Orders 5 and 6.
+
+Integrate order 5.
+Integrate order 6.
 
 First walk through the step as a player, tell me in a few lines what you understand, and ask your open
 questions in one round. Then wait for me before you change anything.

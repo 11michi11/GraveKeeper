@@ -1,5 +1,6 @@
 /** Lead Tempest: ten hits, pushes away from the casting spot, short stops, walls. */
 import { TILE_SIZE } from '../../../../src/data';
+import { isReachable } from '../../../../src/game/core/aimedSkills';
 import { isPointBlockedForProjectile } from '../../../../src/game/core/collision';
 import type { Scenario, Sim } from '../harness';
 
@@ -22,6 +23,7 @@ function acrossWall(sim: Sim) {
 }
 
 const scenario: Scenario = async (sim) => {
+  const zones = new Set([1 as const]);
   const castAt = (level: number, x: number, y: number) => {
     const keeper = sim.keeper();
     sim.scene.aimedCast = {
@@ -81,6 +83,14 @@ const scenario: Scenario = async (sim) => {
   castAt(1, above.x, above.y);
   sim.step(1);
   sim.equal('walls stop the hail', lost(hidden), 0);
+  const drops: any[] = sim.night.skillFx.areas[0].drops;
+  const keeper = sim.keeper();
+  const walls = { map: sim.map, unlockedZone: 1 as const, unlockedZones: zones };
+  sim.check(
+    'no bullet lands behind a wall',
+    drops.length > 0 && drops.length < 112 && drops.every((d) => isReachable('lead_tempest', keeper, d, walls)),
+    drops.length,
+  );
 };
 
 export default scenario;

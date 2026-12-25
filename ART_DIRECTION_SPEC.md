@@ -119,6 +119,14 @@ Locked graveyard wings (`zoneId > unlockedZone`, Zones `2–5` at run start) **a
   4. **Floating Spectral Pixel Motes:** Crisp `2 px` and tiny `+`-cross cold-slate pixel motes drifting lazily across locked Zones and outer `VOID` with gentle sinusoidal twinkle.
 - **Zone Unlock Dissolve:** Upon Zone unlock, the Zone's mist smoothly dissolves and parts with swirling wispy erosion (~`1.6 s`) as the wrought-iron gate doors open, revealing the new wing cleanly; outer `VOID` mist remains permanent.
 
+### 3.4 Skill Effects
+- **Art and code:** The shapes are Nano Banana pixel art (Orders 13 to 15). Code only moves, turns, scales, fades and lights them. Until the art is approved, code-drawn shapes stand in and are labelled PLACEHOLDER.
+- **Falling from the sky:** Every circle skill has falling objects: *Hallowed Chains* spiked chains, *Lantern Flare* burning lanterns, *Lead Tempest* silver bullets, *Divine Judgment* spears of light and one large pillar. Each object has a small ground shadow while it falls and an impact (dust, splinters or sparks) where it lands.
+- **Pattern:** Objects land evenly spread over the circle and evenly spaced in time, but look random: no rings, rows, spirals or sweeps, and never all at once. The sequence is fixed, so a skill always plays the same. *Lead Tempest* rains for all `3.0 s`. After the pillar of *Divine Judgment* fewer, lighter spears keep falling while the ground burns.
+- **Layers:** Ground marks lie on the floor below all characters. Falling objects and flashes are above them. The brightest cores shine above the night darkness.
+- **Light:** Skills light up the graveyard around them like lanterns: chains pale blue, flare amber, bullets a short cold flicker, judgment and bolt pale gold, gravebreaker a short muzzle flash. The light fades with the effect.
+- **No drawn border after casting:** A ground mark breaks up into cracks, embers or sparks towards its edge.
+
 ---
 
 ## 4. Character & Enemy Spritesheet Standards
@@ -290,6 +298,7 @@ All assets in this folder are **transparent RGBA PNGs** (zero chroma fringe, no 
 | **Enemy Spritesheets (4)** | `zombie_shambler_spritesheet.png`, `zombie_ghoul_spritesheet.png`, `zombie_blight_spitter_spritesheet.png`, `zombie_dread_brute_spritesheet.png` | `4×4` grid, `128×160 px` / cell (`512×640 px`; larger uniform cell allowed for `dread_brute`) | `zombie_shambler_spritesheet.png` approved & integrated (`ref_zombie_shambler_spritesheet.jpg`). `zombie_ghoul_spritesheet.png` approved & integrated (`ref_zombie_ghoul_spritesheet.jpg`; drawn at the Shambler's scale, about 80% of its height). **Option A (still pending):** `Blight Spitter` and `Dread Brute` temporarily render as distinct scaled & tinted placeholder variants of `zombie_shambler_spritesheet.png` until their bespoke Nano Banana sheets pass Sample-and-Approve. |
 | **Item Icons (16)** | `public/assets/ui/icon_<id>.png`: 3 normal and 3 rare guns, own spade and 5 rare spades, HP Potion, Mana Potion, Iron Spikes, Lantern Post | `128×128 px` transparent icons, hard alpha; all spades point the blade to the lower left | Approved & integrated (`ref_item_icons_base.jpg` rows 1, 2, 4; `ref_item_icons_row3_patch.jpg` for the 4 rare spades of row 3). |
 | **Skill Icons (10, pending)** | 10 skills | `128×128 px` icons, cut from 1 sheet | **Pending Sample-and-Approve.** Order 2 in [`docs/art-samples/ORDERS.md`](docs/art-samples/ORDERS.md). Names are shown until then. |
+| **Skill Effects (pending)** | Falling objects, impacts, ground marks, rune ring, and the four older skills | See the orders | **Pending Sample-and-Approve.** Orders 13, 14 and 15 in [`docs/art-samples/ORDERS.md`](docs/art-samples/ORDERS.md). Code-drawn placeholders until then. |
 
 *(Note: `public/assets/sprites/sprite_keeper.png` is preserved as the original static Keeper reference anchor and may be used for UI portraits or title-screen art.)*
 

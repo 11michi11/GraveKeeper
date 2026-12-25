@@ -323,6 +323,7 @@ export class GameplayScene extends Phaser.Scene {
         this.run.devLighting,
       );
       this.lightingState = stepLightingState(this.lightingState, targetMood, fieldDt);
+      this.lightingRenderer.setEffectSources(this.nightCombat.skillLights);
       this.perf.measure('lighting', () =>
         this.lightingRenderer.update(
           this.cameras.main,

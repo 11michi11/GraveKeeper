@@ -21,6 +21,7 @@ import {
   stepNightSpawner,
   type NightSpawnerState,
 } from '../core/spawner';
+import type { WorldLightSource } from '../core/lighting';
 import { Effects } from './combat/Effects';
 import { LootSystem } from './combat/LootSystem';
 import { Overlays } from './combat/overlays';
@@ -28,6 +29,7 @@ import { Projectiles } from './combat/Projectiles';
 import { AreaSkills } from './combat/skills/areaSkills';
 import { InstantSkills } from './combat/skills/instantSkills';
 import { LineSkills } from './combat/skills/lineSkills';
+import { SkillFx } from './combat/skills/SkillFx';
 import { NO_WEAR, ZombieHorde } from './combat/ZombieHorde';
 import type {
   ActiveZombie,
@@ -61,6 +63,7 @@ export class NightCombatManager {
   private readonly skills: InstantSkills;
   private readonly lineSkills: LineSkills;
   private readonly areaSkills: AreaSkills;
+  private readonly skillFx: SkillFx;
 
   private spawnerState: NightSpawnerState = createNightSpawnerState([]);
 
@@ -98,8 +101,14 @@ export class NightCombatManager {
     this.horde = new ZombieHorde(scene, map, this.effects, this.loot);
     this.projectiles = new Projectiles(scene, map, this.effects, this.horde);
     this.skills = new InstantSkills(map, this.effects, this.horde, this.projectiles);
-    this.lineSkills = new LineSkills(map, this.effects, this.horde);
-    this.areaSkills = new AreaSkills(map, this.effects, this.horde);
+    this.skillFx = new SkillFx(scene, this.effects);
+    this.lineSkills = new LineSkills(map, this.effects, this.horde, this.skillFx);
+    this.areaSkills = new AreaSkills(map, this.horde, this.skillFx);
+  }
+
+  /** What the running aimed skills light up; empty when there are none. */
+  get skillLights(): readonly WorldLightSource[] {
+    return this.skillFx.lights;
   }
 
   beginNight(
@@ -211,8 +220,7 @@ export class NightCombatManager {
     this.projectiles.render();
     this.renderVfx(dt);
     this.skills.render(dt, ctx, this.animTimeSec);
-    this.areaSkills.render(this.animTimeSec);
-    this.lineSkills.render(dt);
+    this.skillFx.render(dt);
     this.effects.renderTexts(dt);
     this.overlays.renderLastZombie(
       this.spawnerState,
@@ -318,7 +326,7 @@ export class NightCombatManager {
 
     this.spawnerState = createNightSpawnerState([]);
     this.skills.clear();
-    this.lineSkills.clear();
+    this.skillFx.clear();
     this.areaSkills.clear();
     this.keeperHurt.taken = 0;
     this.keeperHurt.iframeSec = 0;
@@ -341,6 +349,7 @@ export class NightCombatManager {
     this.overlays.destroy();
     this.projectiles.graphics.destroy();
     this.effects.graphics.destroy();
+    this.skillFx.destroy();
   }
 
   private resolveAimAngle(

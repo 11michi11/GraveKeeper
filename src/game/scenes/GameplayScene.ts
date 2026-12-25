@@ -29,12 +29,9 @@ import {
   canStartNight,
   getFuneralDurationHours,
   isWithinInteractionRange,
-  startNextDay,
 } from '../core/dayLoop';
 import {
-  burnLanternsAtDawn,
   getDefensePower,
-  wearDefenses,
   type DefenseWearResult,
 } from '../core/defenses';
 import { calculateFuneralPayout, canAffordPlotTier } from '../core/economy';
@@ -67,7 +64,7 @@ import {
   type LightingState,
   type WorldLightSource,
 } from '../core/lighting';
-import { loadRecords, recordRunOutcome } from '../core/loot';
+import { loadRecords } from '../core/loot';
 import { applyShopAction } from '../core/shop';
 import { applyGearAction } from '../core/loadout';
 import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
@@ -75,6 +72,7 @@ import { GraveyardRenderer } from '../map/GraveyardRenderer';
 import { ZoneMistRenderer } from '../map/ZoneMistRenderer';
 import { NightCombatManager } from '../systems/NightCombatManager';
 import { syncHud } from './gameplay/hudSync';
+import { NightFlow } from './gameplay/nightFlow';
 import { KeeperView } from './gameplay/KeeperView';
 import {
   createRunState,
@@ -121,6 +119,7 @@ export class GameplayScene extends Phaser.Scene {
 
   private keeperView!: KeeperView;
   private skills!: SkillController;
+  private nightFlow!: NightFlow;
 
   private readonly run = createRunState();
   private lightingState: LightingState = createLightingState('day');
@@ -197,6 +196,20 @@ export class GameplayScene extends Phaser.Scene {
       onInputModeChange: (mode) => this.bridge.updateHud({ inputMode: mode }),
       isBuildMode: () => this.activeBuildDefense !== null,
     });
+    this.nightFlow = new NightFlow(
+      this.run,
+      this.bridge,
+      this.nightCombat,
+      this.inputManager,
+      this.mapRenderer,
+      this.keeperView,
+      this.skills,
+      {
+        syncHud: () => this.syncHudFromState(),
+        exitBuildMode: () => this.exitBuildMode(),
+        applyDefenseWear: (wear) => this.applyDefenseWear(wear),
+      },
+    );
 
     this.syncHudFromState();
 
@@ -359,74 +372,12 @@ export class GameplayScene extends Phaser.Scene {
         }),
       );
 
-      this.run.keeper.x = combatResult.keeperX;
-      this.run.keeper.y = combatResult.keeperY;
       if (combatResult.isFiring && combatResult.aimAngleRad !== null) {
         aimAngleOverride = combatResult.aimAngleRad;
       }
 
-      this.keeperView.setHurt(combatResult.keeperIframeSec, time);
-
-      let hudDirty = false;
-      if (combatResult.keeperDamageTaken > 0) {
-        const hpDamage = this.skills.absorb(combatResult.keeperDamageTaken);
-        this.run.keeper.hp = Math.max(0, this.run.keeper.hp - hpDamage);
-        hudDirty = true;
-      }
-      if (combatResult.keeperHealedHp > 0 && this.run.keeper.hp > 0) {
-        this.run.keeper.hp = Math.min(
-          KEEPER_BASE_STATS.baseHp,
-          this.run.keeper.hp + combatResult.keeperHealedHp,
-        );
-        hudDirty = true;
-      }
-      if (combatResult.relicsCollected > 0) {
-        this.run.day = {
-          ...this.run.day,
-          wallet: {
-            ...this.run.day.wallet,
-            relics: this.run.day.wallet.relics + combatResult.relicsCollected,
-          },
-        };
-        this.bridge.pushToast(
-          `+${combatResult.relicsCollected} Relic${combatResult.relicsCollected === 1 ? '' : 's'}`,
-          'gold',
-        );
-        hudDirty = true;
-      }
-      for (const rareId of combatResult.rareItemsCollected) {
-        this.run.day = collectRareItem(this.run.day, rareId);
-        this.bridge.pushToast(`Rare Drop: ${RARE_ITEMS[rareId].name}!`, 'gold');
-        hudDirty = true;
-      }
-      if (combatResult.spikeWear.size > 0) {
-        this.applyDefenseWear(wearDefenses(this.run.day, combatResult.spikeWear));
-      }
-      if (combatResult.zombiesSlainThisTick > 0) {
-        this.run.stats.zombiesSlain += combatResult.zombiesSlainThisTick;
-      }
-      if (combatResult.zombiesRemaining !== this.run.zombiesRemaining) {
-        this.run.zombiesRemaining = combatResult.zombiesRemaining;
-        hudDirty = true;
-      }
-
-      if (this.run.keeper.hp <= 0) {
-        this.keeperView.sync(this.run.keeper.x, this.run.keeper.y);
-        this.keeperView.playAnim(this.run.keeper.facing, false);
-        this.keeperView.clearOverlays();
-        this.syncHudFromState();
-        this.triggerGameOver();
+      if (this.nightFlow.applyTick(combatResult, time) !== 'alive') {
         return;
-      }
-
-      if (combatResult.dawnReady) {
-        this.keeperView.sync(this.run.keeper.x, this.run.keeper.y);
-        this.completeDawn(false);
-        return;
-      }
-
-      if (hudDirty) {
-        this.syncHudFromState();
       }
     } else {
       this.keeperView.setHurt(0, 0);
@@ -1058,86 +1009,6 @@ export class GameplayScene extends Phaser.Scene {
     });
   }
 
-  private handleBeginNight(): void {
-    if (this.run.phase !== 'day') {
-      return;
-    }
-    if (!canStartNight(this.run.day.funeralsDoneToday, this.run.day.graves.size)) {
-      this.bridge.pushToast(
-        'Perform at least 1 funeral before beginning the night.',
-        'danger',
-      );
-      return;
-    }
-
-    this.exitBuildMode();
-    this.mapRenderer.clearHighlight();
-    this.bridge.setDialog(null);
-
-    const activeGraves = [...this.run.day.graves.values()].filter((g) => !g.consecrated);
-    if (activeGraves.length === 0) {
-      this.completeDawn(true);
-      return;
-    }
-
-    this.run.devLighting = null;
-    this.skills.reset();
-    this.run.phase = 'night';
-    this.run.keeper.hp = KEEPER_BASE_STATS.baseHp;
-    this.run.keeper.mana = getMaxMana(this.run.day);
-    this.run.zombiesRemaining = activeGraves.length;
-    this.keeperView.setHurt(0, 0);
-    this.inputManager.setPhase('night');
-    this.nightCombat.beginNight(
-      activeGraves,
-      this.run.day.unlockedZone,
-      this.run.unlockedZones,
-    );
-
-    this.bridge.pushToast(
-      `Night ${this.run.day.dayNumber} begins — ${activeGraves.length} risen dead approach!`,
-      'danger',
-    );
-    this.syncHudFromState();
-  }
-
-  private completeDawn(peaceful: boolean): void {
-    this.nightCombat.reset();
-    this.skills.reset();
-    const nextDay = startNextDay(
-      this.run.day.dayNumber,
-      this.run.day.nightsSurvived,
-      this.run.day.graves.size,
-    );
-    this.run.day = {
-      ...this.run.day,
-      dayNumber: nextDay.dayNumber,
-      nightsSurvived: nextDay.nightsSurvived,
-      clockHours: nextDay.clockHours,
-      funeralsDoneToday: nextDay.funeralsDoneToday,
-    };
-    const burned = burnLanternsAtDawn(this.run.day);
-    this.applyDefenseWear(burned);
-    this.run.phase = 'day';
-    this.run.keeper.hp = KEEPER_BASE_STATS.baseHp;
-    this.run.keeper.mana = getMaxMana(this.run.day);
-    this.run.zombiesRemaining = 0;
-    this.keeperView.setHurt(0, 0);
-    this.inputManager.setPhase('day');
-
-    this.bridge.pushToast(
-      peaceful
-        ? 'All graves are consecrated — Night passes peacefully!'
-        : `Dawn breaks — Night ${nextDay.nightsSurvived} survived!`,
-      'gold',
-    );
-    if (burned.destroyedKeys.length > 0) {
-      const count = burned.destroyedKeys.length;
-      this.bridge.pushToast(`${count} Lantern Post${count === 1 ? '' : 's'} burned out.`, 'info');
-    }
-    this.syncHudFromState();
-  }
-
   // TEMPORARY QA: performance recorder
   private connectPerfRecorder(): void {
     let drawStart: (() => void) | null = null;
@@ -1184,29 +1055,6 @@ export class GameplayScene extends Phaser.Scene {
       `Locked zones: ${locked.join(', ') || 'none'}`,
     ]);
     this.bridge.updateHud({ devPerfRecording: false, devPerfReport: report });
-  }
-
-  private triggerGameOver(): void {
-    this.nightCombat.reset();
-    this.keeperView.setHurt(0, 0);
-    this.run.zombiesRemaining = 0;
-    this.inputManager.setEnabled(false);
-
-    const outcome = recordRunOutcome(this.run.day.nightsSurvived);
-    this.bridge.setRecords(
-      outcome.records.bestNightsSurvived,
-      this.bridge.getState().hasSavedRun,
-    );
-    this.bridge.setScreen('gameover');
-    this.bridge.setDialog({
-      kind: 'gameOver',
-      nightsSurvived: this.run.day.nightsSurvived,
-      isNewBest: outcome.isNewBest,
-      totalFunerals: this.run.stats.totalFunerals,
-      gravesConsecrated: this.run.stats.gravesConsecrated,
-      zombiesSlain: this.run.stats.zombiesSlain,
-      zonesUnlocked: getMaxUnlockedZone(this.run),
-    });
   }
 
   private handleResize(): void {
@@ -1442,7 +1290,7 @@ export class GameplayScene extends Phaser.Scene {
       }
 
       case 'BEGIN_NIGHT': {
-        this.handleBeginNight();
+        this.nightFlow.beginNight();
         break;
       }
 

@@ -349,6 +349,8 @@ function aliasScene(scene: any): void {
   });
   scene.getEffectiveUnlockedZones = () => run.unlockedZones;
   scene.syncKeeperTransform = () => scene.keeperView.sync(run.keeper.x, run.keeper.y);
+  scene.handleBeginNight = () => scene.nightFlow.beginNight();
+  scene.completeDawn = (peaceful: boolean) => scene.nightFlow.completeDawn(peaceful);
 }
 
 function findAlley(map: any): { x: number; y: number } {

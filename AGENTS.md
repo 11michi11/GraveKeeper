@@ -1,43 +1,53 @@
 # AGENTS.md
 
-## Workflow: Architect & Worker Split
+Project rules for every agent and tool. Tool-specific notes live elsewhere (Claude Code: `CLAUDE.md`).
 
-### Main Agent (Orchestrator / Architect)
-- Act as the architect, planner, and reviewer. Keep your own context lean.
+## Start of a Session
+- Read this file, then **Progress So Far**, **Current Snapshot** and **Open Items** in `DEV_LOG.md`. Open other documents only for the topic at hand, and search in them instead of reading them whole.
+- **One session per step.** A session covers one plan step or one round of bug fixes. When it is finished and logged, tell the user it is a good moment to start a fresh session, and give them the opening prompt.
+- **Raise conflicts early.** If a rule here cannot be followed, or contradicts another one, say so in the first answer instead of silently working around it.
+
+## Workflow: Orchestrator & Worker Split
+- **Orchestrator Model:** the better, more expensive model that runs the main session. It plans, decides, and reviews.
+- **Worker Model:** a cheaper but still capable model that runs the subagents. It explores, implements, and tests.
+- **Standing permission:** the user wants this split. Start workers for the work listed below without asking each time.
+
+### Main Agent (Orchestrator Model)
 - Handle directly: clarifying requirements, architectural decisions, breaking work into concrete tasks, and reviewing final diffs/results.
-- Delegate to `delegate_task` subagents:
-  - Codebase exploration and reading large sets of files
-  - Feature implementation, multi-file edits, boilerplate, and refactoring
-  - Writing tests and running build/test/fix loops
-- **Worker Model Selection (Cost Efficiency):** Always run code/spec/test/research worker subagents on **Gemini Helium** (default `Gemini Helium (Medium)` for standard tasks; `Gemini Helium (High)` for complex multi-file logic; `Gemini Helium (Low)` for trivial/mechanical tasks) rather than inheriting the orchestrator's heavier model. Keep `image-generator` subagents on Nano Banana.
-- Batch independent subtasks into a single parallel `delegate_task` call.
-- Because subagents start with a fresh context, always include in `context`:
-  - Exact absolute file paths and relevant symbols
-  - Concrete constraints, conventions, and acceptance criteria
-  - The exact build/test command the worker must run to verify its work
-- Never trust a worker's summary blindly — verify modified files/diffs and test output before finalizing.
-- Exception: for trivial 1–2 line edits where you already have the exact file open, make the edit directly instead of spawning a subagent.
+- Delegate to workers: codebase exploration and reading large files, features, multi-file edits, refactoring, tests, and build/test/fix loops.
+- **Keep your own context lean.** Every call re-reads the whole conversation, so this is the main cost. Read worker summaries, diffs, and the few lines a decision needs. Send long command output to a file and print only the result.
+- **Always name the Worker Model** when starting a worker; otherwise it may inherit the more expensive model.
+- Run independent tasks in parallel, as long as they do not edit the same files.
+- Workers start with a fresh context, so every brief includes: exact file paths and symbols, constraints and conventions, measurable acceptance criteria, the exact commands to verify the work, and which files the worker may change.
+- Never trust a worker's summary blindly: read the diff and rerun the checks.
+- **Match effort to the task.** Make edits of a few lines yourself when you know the place; a worker has to read its way in first.
 
-### Subagent (Worker)
+### Subagent (Worker Model)
 - Execute the assigned task directly; do not re-architect beyond the requested scope.
-- Read only the files relevant to your task before editing.
-- Keep changes minimal, idiomatic, and consistent with surrounding code.
-- Run the relevant build/lint/test command after editing and fix any failures you introduced.
-- Return a concise summary containing:
-  1. Files created/modified (exact paths)
-  2. Key changes made
-  3. Exact verification commands run and their results
-  4. Any blockers, assumptions, or follow-up items
+- Read only the files relevant to your task, and keep changes minimal, idiomatic, and consistent with the surrounding code.
+- Run the checks named in the brief and fix any failures you introduced.
+- Return a short summary: files changed, key changes, commands run with real results, and blockers, assumptions, or doubts.
+
+## Definition of Done
+A step is done only when all of these are true:
+1. The specs describe the new behaviour, and were updated before the code.
+2. `npm test`, `npm run build`, `npm run qa:layout` and `npm run qa:sim` pass. New behaviour has its own test or scenario.
+3. The orchestrator has read the diff and looked at a picture of every visible change.
+4. New or replaced assets were compared side by side with their approved reference.
+5. `DEV_LOG.md` is updated, and the step is committed locally.
+6. The user has a short playtest list. If controls or combat changed, it asks for a test on a real phone.
 
 ## Engineering Standards
-- Strictly follow all root `*_SPEC.md` files (including `ART_DIRECTION_SPEC.md`, `TECHNICAL_SPEC.md`, `GAME_DESIGN_SPEC.md`, `UI_AND_CONTROLS_SPEC.md`, `DATA_AND_BALANCE_SPEC.md`) and `IMPLEMENTATION_PLAN.md`.
-- **Rebuild Modified Modules From Scratch:** Keep and reuse the project scaffolding and untouched files, but whenever an existing code module needs modification to match updated specs, rebuild that module cleanly from scratch (delete/overwrite cleanly) rather than layering piecemeal patches onto stale code.
-- **Mandatory Sample-and-Approve Gate for All New Graphics:** Every new graphic or tileset **must** be sampled and approved by the user before final production or integration. Never substitute programmatically synthesized or procedural flat textures for hand-crafted, purpose-made hi-bit pixel art (including wall tops, vertical wall runs, corners, `2×2+` solid wall roofs, gates, enemies, props, or UI art). Always present crisp visual concept samples first, incorporate user feedback, archive approved references in `docs/art-references/`, and only then produce and integrate final assets.
-- **Art Comes From Nano Banana (Gemini):** All final graphics are generated with Nano Banana to keep one consistent style. Other agents may write art briefs and integrate approved files, but anything they crop, stitch, or assemble is a placeholder and must be labelled as one. Never modify an approved image unless the user asks for that specific change, keep the number of assets to a minimum, and leave characters out of samples.
-- **Highest Visual Cohesion:** Adjacent world assets (walls, corners, T-junctions, gateway pillars, gates, and floors) must share one unified palette, value range, brick/stone scale, coping height, and crisp dark-outlined pixel craft. Every Sample-and-Approve preview of a new or upgraded asset that borders existing in-game tiles must be shown directly against its real neighbor tiles—and when a newly approved style clashes with older stitched assets, unify the adjoining set rather than leaving mismatched styles side by side.
+- Strictly follow the root `*_SPEC.md` files and `IMPLEMENTATION_PLAN.md`.
+- **Walk Through the Game in Every Spec Review:** Go through one full day and night as a player, on desktop and on a phone. Ask "how do I do this?", "where do I see this?" and "what if I walk into it?". Questions about money say who pays whom.
+- **Targeted Edits:** Change only what the task needs. Rewrite a whole module only when its design changes, and remove the code it replaces.
+- **Mandatory `DEV_LOG.md` Update After Every Iteration:** Log work as in progress before starting it, and finish the entry before the next iteration, so work can be recovered after a crash. Record what changed, what is done or open, real verification results, and next steps. Keep **Current Snapshot** and **Open Items** in sync. Do not record commit status; git knows it. Keep the newest 3 entries and move older ones to `docs/dev-log-archive.md`. Only the main agent edits this file.
+- **Commit Locally After Each Finished Step, Push Only When Asked:** Commit on `main`, without feature branches or pull requests. When the user asks for a push, push `main` directly. The GitHub Pages deploy this triggers is intended; do not wait for it or check on it.
 - **Never Open Anything on the User's Screen:** Give full file paths instead, and run visual checks in a headless browser.
-- **Mandatory `DEV_LOG.md` Update After Every Implementation Iteration:** After each implementation iteration (feature, bug fix, refactor, asset integration, or spec change), update `DEV_LOG.md` before starting the next one, so work can be recovered after a session crash. Record what changed, what is done / in progress / not started, real verification results, and next steps; keep the **Current Snapshot** table in sync. Before launching long-running or parallel work, log it as in progress first. The main agent owns this file; subagents report their results instead of editing it.
-- **Push Straight to `main`, Then Move On:** When asked to commit and push, commit on `main` and push it directly (no feature branches or pull requests). The GitHub Pages deploy this triggers is intended; do not wait for it or check on it.
 - Never invent APIs, file paths, or test results — inspect the codebase and run real commands.
 - Do not touch unrelated files or reformat untouched code.
 
+## Graphics
+- **Mandatory Sample-and-Approve Gate for All New Graphics:** Every new graphic or tileset **must** be sampled and approved by the user before final production or integration. Never substitute programmatically synthesized or procedural flat textures for hand-crafted, purpose-made hi-bit pixel art (including wall tops, vertical wall runs, corners, `2×2+` solid wall roofs, gates, enemies, props, or UI art). Always present crisp visual concept samples first, incorporate user feedback, archive approved references in `docs/art-references/`, and only then produce and integrate final assets.
+- **Art Comes From Nano Banana (Gemini):** All final graphics are generated with Nano Banana to keep one consistent style. Other agents may write art briefs and integrate approved files, but anything they crop, stitch, or assemble is a placeholder and must be labelled as one. Never modify an approved image unless the user asks for that specific change, keep the number of assets to a minimum, and leave characters out of samples.
+- **Highest Visual Cohesion:** Adjacent world assets (walls, corners, T-junctions, gateway pillars, gates, and floors) must share one unified palette, value range, brick/stone scale, coping height, and crisp dark-outlined pixel craft. Every Sample-and-Approve preview of a new or upgraded asset that borders existing in-game tiles must be shown directly against its real neighbor tiles—and when a newly approved style clashes with older stitched assets, unify the adjoining set rather than leaving mismatched styles side by side.

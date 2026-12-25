@@ -60,8 +60,8 @@ Every contributor or AI coding agent working on this repository **must** follow 
      - `npm run build` (`vite build` + PWA generation — clean production build)
 7. **Park Out-of-Scope Ideas**
    - When good post-MVP ideas come up, document them in `IDEAS_TO_EXPLORE.md` rather than expanding the active milestone's scope.
-8. **Rebuild Modified Modules From Scratch**
-   - Keep and reuse the project scaffolding and untouched files, but whenever an existing code module needs modification to match updated specs, rebuild that module cleanly from scratch rather than layering piecemeal patches onto stale code.
+8. **Targeted Edits**
+   - Change only what the task needs. Rewrite a whole module only when its design changes, and remove the code it replaces.
 9. **Mandatory Sample-and-Approve Gate for All New Graphics**
    - **Every new graphic or tileset MUST be sampled and approved by the user before final production or integration.**
    - Never substitute programmatically synthesized or procedural flat textures for hand-crafted, purpose-made hi-bit pixel art (including wall tops, vertical wall runs, corners, `2×2+` solid wall roofs, gates, enemies, props, or UI art).

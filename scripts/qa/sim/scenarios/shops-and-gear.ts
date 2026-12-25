@@ -9,6 +9,23 @@ const scenario: Scenario = async (sim) => {
   const wallet = (gold: number) => sim.give({ wallet: { gold, faith: 500, relics: 5 } });
   const gold = () => sim.run().wallet.gold;
 
+  // A funeral takes as long as the spade in use needs, also after going back to the own one.
+  const funeralHours = (plot: number, itemId: 'blessed_spade' | null) => {
+    sim.go({ type: 'OPEN_PLAYER_SCREEN' });
+    sim.go({ type: 'GEAR_ACTION', action: { kind: 'equip_rare_tool', itemId } });
+    sim.go({ type: 'CLOSE_DIALOG' });
+    const before = sim.run().clockHours;
+    sim.funeral(plot);
+    return sim.run().clockHours - before;
+  };
+  sim.give({ ownedRareTools: ['blessed_spade'] });
+  sim.equal(
+    'funeral hours with a rare spade, then the own one',
+    [funeralHours(0, 'blessed_spade'), funeralHours(1, null)],
+    [3.5, FUNERAL_TOOLS[0]!.hoursPerFuneral],
+  );
+  sim.give({ graves: new Map(), clockHours: 8, funeralsDoneToday: 0, ownedRareTools: [] });
+
   wallet(1000);
   for (const item of ['silver_revolver', 'silver_revolver', 'blessed_spade', 'hellfire_blunderbuss'] as const) {
     sim.scene.dayState = collectRareItem(sim.run(), item);

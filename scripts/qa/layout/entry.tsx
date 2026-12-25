@@ -4,7 +4,7 @@ import { GameBridge } from '../../../src/bridge';
 import '../../../src/ui/styles.css';
 import { App } from '../../../src/ui/App';
 import { checkDialog, checkHud, type Problem } from './checks';
-import { createDrag, runInteractions } from './interact';
+import { createDrag, runInteractions, runKeeperInteractions } from './interact';
 import { baseHud, blacksmithSample, dialogStates, hudStates } from './states';
 
 interface View {
@@ -101,27 +101,42 @@ async function* walkBlacksmith(isTouch: boolean): AsyncGenerator<View> {
   yield measure('refused drag', 'refused');
 }
 
-/** Clicks through tabs, gear slots, items and choices; yields every resulting view. */
+/** Every slot and item dialog of the Equipment tab, then every skill. */
+async function* walkKeeper(isTouch: boolean): AsyncGenerator<View> {
+  const shots = new Set<string>();
+  const measure = (view: string, shot?: string): View => {
+    const isNew = shot !== undefined && !shots.has(shot);
+    if (isNew) shots.add(shot);
+    return { view, problems: checkDialog(isTouch), shot: isNew ? shot : undefined };
+  };
+  const selectors = [
+    ...all('[data-slot]').map((element) => `[data-slot="${element.dataset.slot}"]`),
+    ...all('[data-item]').map((element) => `[data-item="${element.dataset.item}"]`),
+  ];
+  yield measure('Equipment', 'equipment');
+  for (const selector of selectors) {
+    await tap(selector);
+    const kind = selector.split(/["=:]/)[2]!;
+    yield measure(`Equipment › ${selector}`, `item-${kind}`);
+    await tap('.is-item-dialog .dialog-close-btn');
+  }
+  await tap(all('.shop-tab')[1]!);
+  for (let item = 0; item < all('.shop-item').length; item++) {
+    const name = await select('.shop-item', item);
+    yield measure(`Skills › ${name}`, 'skills');
+  }
+}
+
+/** Clicks through tabs, items and choices; yields every resulting view. */
 async function* walkDialog(isTouch: boolean): AsyncGenerator<View> {
   const measure = (view: string): View => ({ view, problems: checkDialog(isTouch) });
   yield measure('opened');
   for (let tab = 0; tab < Math.max(1, all('.shop-tab').length); tab++) {
     const tabName = all('.shop-tab').length ? await select('.shop-tab', tab) : '';
-    for (let slot = 0; slot < Math.max(1, all('.gear-slot').length); slot++) {
-      if (all('.gear-slot').length) await select('.gear-slot', slot);
-      const items = all('.shop-item').length;
-      for (let item = 0; item < Math.max(1, items); item++) {
-        const itemName = items ? await select('.shop-item', item) : '';
-        const path = [tabName, itemName].filter(Boolean).join(' › ') || 'opened';
-        yield measure(path);
-        // Selling asks for a second tap with a longer label.
-        const sell = all('.shop-action').find((button) => button.textContent!.startsWith('Sell'));
-        if (sell && !(sell as HTMLButtonElement).disabled) {
-          sell.click();
-          await settle();
-          yield measure(`${path} › selling`);
-        }
-      }
+    const items = all('.shop-item').length;
+    for (let item = 0; item < Math.max(1, items); item++) {
+      const itemName = items ? await select('.shop-item', item) : '';
+      yield measure([tabName, itemName].filter(Boolean).join(' › ') || 'opened');
     }
   }
   for (let pill = 0; pill < all('.consecration-pill').length; pill++) {
@@ -143,7 +158,8 @@ async function* walk(name: string, isTouch: boolean): AsyncGenerator<View> {
   bridge.updateHud({ ...baseHud(), inputMode: isTouch ? 'touch' : 'desktop' });
   bridge.setDialog(dialogs[name]!);
   await settle();
-  yield* one('.smithy') ? walkBlacksmith(isTouch) : walkDialog(isTouch);
+  const walkScreen = one('.smithy') ? walkBlacksmith : one('.equipment') ? walkKeeper : walkDialog;
+  yield* walkScreen(isTouch);
 }
 
 // Opening animations would otherwise be measured half way.
@@ -161,7 +177,12 @@ let views: AsyncGenerator<View> | null = null;
   isTouchDevice: () => matchMedia('(pointer: coarse)').matches,
   async interact() {
     bridge.updateHud(baseHud());
-    return runInteractions(bridge, blacksmithSample(), settle);
+    const smithy = await runInteractions(bridge, blacksmithSample(), settle);
+    const keeper = await runKeeperInteractions(bridge, blacksmithSample().run, settle);
+    return {
+      checks: smithy.checks + keeper.checks,
+      failures: [...smithy.failures, ...keeper.failures],
+    };
   },
   open(name: string, isTouch: boolean) {
     views = walk(name, isTouch);

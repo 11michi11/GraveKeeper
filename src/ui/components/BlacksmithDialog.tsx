@@ -14,7 +14,7 @@ import { describeGood, describeItem, type BuyAction } from '../itemInfo';
 import { ActionButton, type ShopProps } from './ActionButton';
 import { DialogFrame } from './DialogFrame';
 import { InventoryGrid } from './InventoryGrid';
-import { ItemDialog } from './ItemDialog';
+import { describeState, ItemDialog } from './ItemDialog';
 import { StatList } from './StatList';
 import { useMouseDrag } from './useMouseDrag';
 
@@ -392,9 +392,7 @@ export function BlacksmithDialog({
       {openedItem && opened && 'item' in opened && (
         <ItemDialog
           info={describeItem(run, openedItem.ref)}
-          note={[openedItem.isRare && 'Rare', openedItem.isInUse && 'In use']
-            .filter(Boolean)
-            .join(' · ')}
+          note={describeState(openedItem)}
           owned={needsConfirm(openedItem.ref) ? undefined : openedItem.count}
           onClose={closeItem}
         >

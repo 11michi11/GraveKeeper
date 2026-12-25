@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 export interface PickerItem {
   readonly id: string;
@@ -15,37 +15,19 @@ export interface PickerItem {
 interface ItemPickerProps {
   items: readonly PickerItem[];
   initialId?: string;
-  /** For lists without a size limit: the tiles scroll inside their own box. */
-  isLongList?: boolean;
 }
 
 /** Selectable tiles with the details and buttons of the selected one below. */
-export function ItemPicker({ items, initialId, isLongList = false }: ItemPickerProps) {
+export function ItemPicker({ items, initialId }: ItemPickerProps) {
   const [selectedId, setSelectedId] = useState(initialId);
   const selected =
     items.find(({ id }) => id === selectedId) ??
     items.find(({ id }) => id === initialId) ??
     items[0]!;
 
-  const listRef = useRef<HTMLDivElement>(null);
-  // A long list opens at the selected item, which may lie below the visible part.
-  useEffect(() => {
-    const list = listRef.current;
-    const tile = list?.querySelector<HTMLElement>('.is-selected');
-    if (list && tile) {
-      const hiddenPx = tile.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
-      list.scrollTop += Math.max(0, hiddenPx);
-    }
-  }, []);
-
   return (
     <>
-      <div
-        ref={listRef}
-        class={`shop-items${isLongList ? ' is-long-list' : ''}`}
-        role="radiogroup"
-        aria-label="Items"
-      >
+      <div class="shop-items" role="radiogroup" aria-label="Items">
         {items.map((item) => (
           <button
             key={item.id}

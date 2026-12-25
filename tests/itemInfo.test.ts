@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialDayState } from '../src/game/core/graves';
-import { describeGood, describeGun, describeItem, formatStat } from '../src/ui/itemInfo';
+import { describeGood, describeItem, type StatLine } from '../src/ui/itemInfo';
 
 const run = () => createInitialDayState();
-const texts = (stats: readonly Parameters<typeof formatStat>[0][]) => stats.map(formatStat);
+/** A stat line as the screen shows it. */
+const formatStat = ({ label, value, next, unit }: StatLine) =>
+  [label, value, next && `→ ${next}`, unit].filter(Boolean).join(' ');
+const texts = (stats: readonly StatLine[]) => stats.map(formatStat);
 
 describe('item info', () => {
   it('compares a gun with its next level', () => {
@@ -46,7 +49,8 @@ describe('item info', () => {
     expect(describeGood({ kind: 'buy_potion', potionType: 'hp' }, 1).level).toBeNull();
   });
 
-  it('keeps the one-line gun stats of the Keeper Screen', () => {
-    expect(describeGun('blunderbuss', 1).stats).toBe('Damage 9 × 5 · 1.3 shots/s · Range 5.5');
+  it('shows every pellet of a blast', () => {
+    const { stats } = describeGood({ kind: 'buy_weapon', weaponId: 'blunderbuss' }, 2);
+    expect(texts(stats)).toEqual(['Damage 9 × 5', '1.3 shots/s', 'Range 5.5']);
   });
 });

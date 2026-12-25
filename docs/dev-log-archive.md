@@ -3,6 +3,14 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 37 — 2026-12-25 · Vines on Vertical Zone 1 Walls (DONE)
+
+- User approved the vine sample. `public/assets/tiles/wall_hedge.png` is replaced by it; the previous sheet is in git (`1520739`). Only vertical wall pieces changed, no code.
+- It is labelled a placeholder in `ART_DIRECTION_SPEC.md`, because it was assembled from existing pixels. Known flaws: the pattern repeats on every tile, and vines do not truly branch at junctions.
+- Verified in the real game, headless: long vertical runs, a corner and wall ends in Zone 1 show vines that join without visible seams. All checks rerun, see Latest Verified Build.
+
+---
+
 ## Entry 36 — 2026-12-25 · New Way of Working (DONE)
 
 - User approved the retrospective's proposals. All project rules stay in `AGENTS.md`; `CLAUDE.md` holds only Claude-specific notes.

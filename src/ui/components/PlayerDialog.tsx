@@ -1,20 +1,20 @@
-import { useState } from 'preact/hooks';
+import { useCallback, useState } from 'preact/hooks';
 import type { ActiveDialog, GameBridge } from '../../bridge';
 import {
-  FUNERAL_TOOLS,
   KEEPER_BASE_STATS,
-  RARE_ITEMS,
   SKILL_LIST,
   type GearAction,
+  type ItemRef,
   type SkillDefinition,
   type SkillSlotIndex,
 } from '../../data';
-import { getFuneralDurationHours } from '../../game/core/dayLoop';
-import { getDefenseCount } from '../../game/core/defenses';
-import { getEquippedGun, getMaxMana, resolveWeapon } from '../../game/core/gear';
+import { getEquippedGun, getMaxMana } from '../../game/core/gear';
+import { findItem, getInventory, type InventoryItem } from '../../game/core/inventory';
 import { getSkillStats } from '../../game/core/skills';
-import { describeGun } from '../itemInfo';
+import { describeItem } from '../itemInfo';
 import { DialogFrame } from './DialogFrame';
+import { InventoryGrid } from './InventoryGrid';
+import { describeState, ItemDialog } from './ItemDialog';
 import { ItemPicker, Tabs, type PickerItem } from './ItemPicker';
 
 interface PlayerDialogProps {
@@ -22,142 +22,85 @@ interface PlayerDialogProps {
   bridge: GameBridge;
 }
 
-type GearSlot = 'gun' | 'spade';
-
 const SLOT_INDICES: readonly SkillSlotIndex[] = [0, 1, 2, 3];
 /** PLACEHOLDER until a portrait is approved: first frame of the in-game Keeper. */
 const KEEPER_SHEET_URL = 'assets/sprites/keeper_spritesheet.png';
 
+/** Where supplies are used, for those whose description does not say it. */
+const PLACE_HINT = 'Placed by day from the building bar.';
+
+/** The one button of an item: equips it and closes its dialog. Supplies have none. */
 function EquipButton({
   dialog,
   bridge,
-  action,
-  label,
-  isDisabled = false,
-}: PlayerDialogProps & { action: GearAction; label: string; isDisabled?: boolean }) {
+  item,
+  onDone,
+}: PlayerDialogProps & { item: InventoryItem; onDone: () => void }) {
+  const { ref, isInUse } = item;
+  if (ref.kind === 'potion' || ref.kind === 'defense') {
+    return null;
+  }
+  const action: GearAction =
+    ref.kind === 'gun'
+      ? { kind: 'equip_gun', gunId: ref.gunId }
+      : { kind: 'equip_rare_tool', itemId: ref.kind === 'rare_spade' ? ref.itemId : null };
+  const blocked = isInUse ? 'In use' : dialog.canChange ? null : 'Only by day';
   return (
-    <div class="shop-actions">
-      <button
-        type="button"
-        class="shop-action"
-        disabled={isDisabled || !dialog.canChange}
-        onClick={() => bridge.dispatchIntent({ type: 'GEAR_ACTION', action })}
-      >
-        {label}
-      </button>
-    </div>
+    <button
+      type="button"
+      class="shop-action"
+      disabled={blocked !== null}
+      onClick={() => {
+        bridge.dispatchIntent({ type: 'GEAR_ACTION', action });
+        onDone();
+      }}
+    >
+      {blocked ?? 'Equip'}
+    </button>
   );
 }
 
-function GunList(props: PlayerDialogProps) {
-  const { run } = props.dialog;
-  const equippedId = getEquippedGun(run).id;
-  const items = run.guns.map(({ id, weaponId, level }): PickerItem => {
-    const isInUse = id === equippedId;
-    return {
-      ...describeGun(weaponId, level),
-      id: String(id),
-      note: `Lv ${level}${isInUse ? ' · In use' : ''}`,
-      isAvailable: true,
-      actions: (
-        <EquipButton
-          {...props}
-          action={{ kind: 'equip_gun', gunId: id }}
-          label={isInUse ? 'In use' : 'Equip'}
-          isDisabled={isInUse}
-        />
-      ),
-    };
-  });
-  return <ItemPicker items={items} initialId={String(equippedId)} isLongList />;
-}
-
-function SpadeList(props: PlayerDialogProps) {
-  const { run } = props.dialog;
-  const spade = FUNERAL_TOOLS[run.funeralToolLevel]!;
-  const rareSpades = run.ownedRareTools.map((itemId): PickerItem => {
-    const isInUse = run.equippedRareTool === itemId;
-    return {
-      id: itemId,
-      name: RARE_ITEMS[itemId].name,
-      note: isInUse ? 'Rare · In use' : 'Rare',
-      isAvailable: true,
-      description: RARE_ITEMS[itemId].description,
-      stats: `Funeral ${getFuneralDurationHours(run.funeralToolLevel, itemId)} h`,
-      actions: (
-        <EquipButton
-          {...props}
-          action={{ kind: 'equip_rare_tool', itemId: isInUse ? null : itemId }}
-          label={isInUse ? 'Put away' : 'Equip'}
-        />
-      ),
-    };
-  });
-  const items: PickerItem[] = [
-    {
-      id: 'spade',
-      name: spade.name,
-      note: `Lv ${spade.level}${run.equippedRareTool === null ? ' · In use' : ''}`,
-      isAvailable: true,
-      description:
-        rareSpades.length > 0
-          ? 'Your own spade. A rare spade is used instead: put it away to use this one.'
-          : 'Your own spade. Zombies rarely drop a rare one with a bonus.',
-      stats: `Funeral ${spade.hoursPerFuneral} h`,
-    },
-    ...rareSpades,
-  ];
-  return <ItemPicker items={items} initialId={run.equippedRareTool ?? 'spade'} isLongList />;
-}
-
-function EquipmentTab(props: PlayerDialogProps) {
-  const { run } = props.dialog;
-  const [openSlot, setOpenSlot] = useState<GearSlot>('gun');
-  const spadeName = run.equippedRareTool
-    ? RARE_ITEMS[run.equippedRareTool].name
-    : FUNERAL_TOOLS[run.funeralToolLevel]!.name;
-  const slots = [
-    { slot: 'gun', label: 'Gun', name: resolveWeapon(getEquippedGun(run).weaponId).name },
-    { slot: 'spade', label: 'Spade', name: spadeName },
-  ] as const;
+/** The Keeper with what is in use on the left, everything owned on the right. */
+function EquipmentTab({
+  dialog,
+  onSelect,
+}: PlayerDialogProps & { onSelect: (ref: ItemRef) => void }) {
+  const { run } = dialog;
+  const gun = findItem(run, { kind: 'gun', gunId: getEquippedGun(run).id })!;
+  const spade = findItem(
+    run,
+    run.equippedRareTool
+      ? { kind: 'rare_spade', itemId: run.equippedRareTool }
+      : { kind: 'own_spade' },
+  )!;
+  const slot = (label: string, item: InventoryItem) => (
+    <button
+      type="button"
+      class={`item-slot equipped-slot is-in-use${item.isRare ? ' is-rare' : ''}`}
+      data-slot={label}
+      onClick={() => onSelect(item.ref)}
+    >
+      <span class="item-note">{label}</span>
+      <span class="item-name">{item.name}</span>
+      <span class="item-note">Lv {item.level}</span>
+    </button>
+  );
 
   return (
-    <div class="gear">
-      <div class="gear-keeper">
-        <div class="gear-column">
-          {slots.map(({ slot, label, name }) => (
-            <button
-              key={slot}
-              type="button"
-              class={`shop-slot gear-slot${slot === openSlot ? ' is-selected' : ''}`}
-              aria-pressed={slot === openSlot}
-              onClick={() => setOpenSlot(slot)}
-            >
-              <span class="shop-item-note">{label}</span>
-              <span>{name}</span>
-            </button>
-          ))}
+    <div class="equipment">
+      <div class="equipment-keeper">
+        <div class="equipment-figure">
+          {slot('Gun', gun)}
+          <div class="keeper-portrait" style={{ backgroundImage: `url(${KEEPER_SHEET_URL})` }} />
+          {slot('Spade', spade)}
         </div>
-        <div class="gear-portrait" style={{ backgroundImage: `url(${KEEPER_SHEET_URL})` }} />
-        <div class="gear-column">
-          <div class="gear-supply is-hp">
-            <span class="shop-item-note">HP Potion</span>
-            <strong>{run.potions.hp}</strong>
-          </div>
-          <div class="gear-supply is-mana">
-            <span class="shop-item-note">Mana Potion</span>
-            <strong>{run.potions.mana}</strong>
-          </div>
-        </div>
-        <p class="gear-stats">
-          Max HP {KEEPER_BASE_STATS.baseHp} · Max Mana {getMaxMana(run)}
-          <br />
-          Iron Spikes {getDefenseCount(run.defenseInventory, 'iron_spikes')} · Lantern Posts{' '}
-          {getDefenseCount(run.defenseInventory, 'lantern_post')}
+        <p class="equipment-stats">
+          <span>Max HP {KEEPER_BASE_STATS.baseHp}</span>
+          <span>Max Mana {getMaxMana(run)}</span>
         </p>
       </div>
-      <div class={`gear-list is-${openSlot}`} key={openSlot}>
-        {openSlot === 'gun' ? <GunList {...props} /> : <SpadeList {...props} />}
+      <div class="equipment-items">
+        <InventoryGrid items={getInventory(run)} onSelect={({ ref }) => onSelect(ref)} />
       </div>
     </div>
   );
@@ -215,24 +158,48 @@ function SkillsTab({ dialog, bridge }: PlayerDialogProps) {
       ),
     };
   });
-  return <ItemPicker items={items} initialId={firstLearned?.id} />;
+  return (
+    <div class="keeper-skills">
+      <ItemPicker items={items} initialId={firstLearned?.id} />
+    </div>
+  );
 }
 
 /** The Keeper Screen: the only place where gear and skill slots are managed. */
 export function PlayerDialog(props: PlayerDialogProps) {
+  const { dialog, bridge } = props;
+  const [openedRef, setOpenedRef] = useState<ItemRef | null>(null);
+  const closeItem = useCallback(() => setOpenedRef(null), []);
+  const opened = openedRef && findItem(dialog.run, openedRef);
+  const isSupply = opened?.ref.kind === 'potion' || opened?.ref.kind === 'defense';
+
   return (
-    <DialogFrame
-      title="Keeper"
-      subtitle={props.dialog.canChange ? 'Get ready for the night' : 'You can change this by day'}
-      wide
-      onClose={() => props.bridge.dispatchIntent({ type: 'CLOSE_DIALOG' })}
-    >
-      <Tabs
-        tabs={[
-          { label: 'Equipment', content: <EquipmentTab {...props} /> },
-          { label: 'Skills', content: <SkillsTab {...props} /> },
-        ]}
-      />
-    </DialogFrame>
+    <>
+      <DialogFrame
+        title="Keeper"
+        subtitle={dialog.canChange ? 'Get ready for the night' : 'You can change this by day'}
+        className="is-full is-keeper"
+        onClose={() => bridge.dispatchIntent({ type: 'CLOSE_DIALOG' })}
+      >
+        <Tabs
+          tabs={[
+            { label: 'Equipment', content: <EquipmentTab {...props} onSelect={setOpenedRef} /> },
+            { label: 'Skills', content: <SkillsTab {...props} /> },
+          ]}
+        />
+      </DialogFrame>
+
+      {opened && (
+        <ItemDialog
+          info={describeItem(dialog.run, opened.ref)}
+          note={describeState(opened)}
+          owned={isSupply ? opened.count : undefined}
+          hint={opened.ref.kind === 'defense' ? PLACE_HINT : undefined}
+          onClose={closeItem}
+        >
+          {!isSupply && <EquipButton {...props} item={opened} onDone={closeItem} />}
+        </ItemDialog>
+      )}
+    </>
   );
 }

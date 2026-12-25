@@ -1,5 +1,10 @@
-/** Drives the real Blacksmith: taps, Esc, the upgrade slot and mouse drag and drop. */
+/**
+ * Drives the real Blacksmith (taps, Esc, the upgrade slot, mouse drag and drop) and the Equipment
+ * tab of the Keeper Screen.
+ */
 import type { ActiveDialog, GameBridge, GameIntent } from '../../../src/bridge';
+import type { DaySimulationState } from '../../../src/game/core/graves';
+import { applyGearAction } from '../../../src/game/core/loadout';
 import { applyShopAction } from '../../../src/game/core/shop';
 
 type Station = Extract<ActiveDialog, { kind: 'station' }>;
@@ -243,6 +248,107 @@ export async function runInteractions(
   );
 
   window.removeEventListener('keydown', gameListener);
+  stopIntents();
+  bridge.setDialog(null);
+  await settle();
+  return { checks, failures };
+}
+
+export async function runKeeperInteractions(
+  bridge: GameBridge,
+  sample: DaySimulationState,
+  settle: () => Promise<void>,
+): Promise<{ checks: number; failures: string[] }> {
+  const failures: string[] = [];
+  let checks = 0;
+  const check = (what: string, ok: boolean) => {
+    checks++;
+    if (!ok) failures.push(`Keeper: ${what}`);
+  };
+  type Player = Extract<ActiveDialog, { kind: 'player' }>;
+  const run = () => (bridge.getState().activeDialog as Player).run;
+  const open = async (canChange: boolean) => {
+    bridge.setDialog(null);
+    await settle();
+    bridge.setDialog({ kind: 'player', run: sample, unlockedZone: 2, canChange });
+    await settle();
+  };
+  const click = async (selector: string) => {
+    const element = find(selector);
+    check(`${selector} is there`, element !== null);
+    element?.click();
+    await settle();
+  };
+  const action = () => find<HTMLButtonElement>('.is-item-dialog .shop-action');
+  const itemDialog = () => find('.is-item-dialog');
+  const slotName = (slot: string) => find(`[data-slot="${slot}"] .item-name`)?.textContent;
+  const press = async (key: string, code: string) => {
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }),
+    );
+    await settle();
+  };
+  const closeItem = () => click('.is-item-dialog .dialog-close-btn');
+
+  // By day nothing but the Equip button changes anything.
+  const stopIntents = bridge.onIntent((intent: GameIntent) => {
+    const dialog = bridge.getState().activeDialog as Player;
+    if (intent.type !== 'GEAR_ACTION' || !dialog.canChange) return;
+    const next = applyGearAction(dialog.run, intent.action);
+    if (next) bridge.setDialog({ ...dialog, run: next });
+  });
+
+  await open(true);
+  const height = () => find('.dialog-card')!.getBoundingClientRect().height;
+  const equipmentHeight = height();
+  await click('.is-keeper .shop-tab:nth-child(2)');
+  check('both tabs have the same height', height() === equipmentHeight);
+  await click('.is-keeper .shop-tab:nth-child(1)');
+
+  await click('[data-item="gun:2"]');
+  await click('.is-item-dialog .shop-action');
+  check('Equip takes the other gun', run().equippedGunId === 2 && slotName('Gun') === 'Blunderbuss');
+  check('the item dialog closes after Equip', itemDialog() === null);
+  await click('[data-slot="Gun"]');
+  check('a gun in use cannot be equipped again', action()?.disabled === true);
+  check('its button says why', action()?.textContent === 'In use');
+  await closeItem();
+
+  await click('[data-item="own_spade"]');
+  await click('.is-item-dialog .shop-action');
+  check('the own spade replaces the rare one', run().equippedRareTool === null);
+  check('the Spade slot shows it', slotName('Spade') === 'Rusty Spade');
+  await click('[data-item="rare_spade:blessed_spade"]');
+  await click('.is-item-dialog .shop-action');
+  check('a rare spade can be equipped', run().equippedRareTool === 'blessed_spade');
+  await click('[data-slot="Spade"]');
+  check('a spade in use has no Put away', action()?.textContent === 'In use' && action()!.disabled);
+  await closeItem();
+
+  for (const key of ['potion:hp', 'defense:iron_spikes:1']) {
+    await click(`[data-item="${key}"]`);
+    check(`${key} has no button`, itemDialog() !== null && action() === null);
+    check(`${key} shows the count`, itemDialog()!.textContent!.includes('You have 2'));
+    await closeItem();
+  }
+
+  await click('[data-item="gun:1"]');
+  await press('Escape', 'Escape');
+  check('Esc closes the item dialog only', itemDialog() === null && find('.equipment') !== null);
+  await press('Escape', 'Escape');
+  check('the next Esc closes the screen', find('.equipment') === null);
+
+  // Night: the same screen, view only.
+  await open(false);
+  await click('[data-item="gun:2"]');
+  check('at night Equip is disabled', action()?.disabled === true);
+  check('the button says why at night', action()?.textContent === 'Only by day');
+  action()?.click();
+  await settle();
+  check('night changes nothing', run() === sample);
+  await press('i', 'KeyI');
+  check('I closes the whole screen', find('.equipment') === null && itemDialog() === null);
+
   stopIntents();
   bridge.setDialog(null);
   await settle();

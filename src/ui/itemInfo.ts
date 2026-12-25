@@ -48,12 +48,6 @@ const DEFENSE_COPY: Record<DefenseType, string> = {
 
 const MAX_ITEM_LEVEL = 5;
 
-export function formatStat({ label, value, next, unit }: StatLine): string {
-  return [label, value, next === undefined ? undefined : `→ ${next}`, unit]
-    .filter((part) => part !== undefined)
-    .join(' ');
-}
-
 /** One line of stats; `next` is left out when there is no level to compare with. */
 function line(
   label: string | undefined,
@@ -179,10 +173,4 @@ export function describeGood(action: BuyAction, zone: ZoneId): ItemInfo {
     case 'buy_defense':
       return defenseInfo(action.defenseType, zone, false);
   }
-}
-
-/** Name, description and one line of numbers of a gun, for the Keeper Screen. */
-export function describeGun(weaponId: WeaponId, level: number) {
-  const { name, description, stats } = gunInfo(weaponId, level, false);
-  return { name, description, stats: stats.map(formatStat).join(' · ') };
 }

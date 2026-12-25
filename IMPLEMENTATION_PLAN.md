@@ -69,7 +69,7 @@ flowchart LR
 - [x] **Step 2 — Instant Skills:** *Shovel Sweep*, *Sanctuary Ward*, *Evade Roll*, *Fan Volley*, cooldowns, and Mana.
 - [x] **Step 3 — Keeper Screen:** Equipment and Skills tabs, own copies of guns, selling guns; shops only sell and upgrade.
 - [x] **Code split before Step 4:** steps S1–S3 and C1–C3 of [docs/REFACTORING_PLAN.md](docs/REFACTORING_PLAN.md) (moves code, no behaviour change). S4 and S5 can wait.
-- [ ] **Step 3b — Blacksmith & inventory redesign** (own session, after the code split): Sacrificial Altar opens at the altar; RPG-style Blacksmith with Shop and Upgrade tabs, inventory grid, item dialog, drag and drop; the same grid on the Keeper Screen; leveled spikes and lanterns; 5 rare spades; sale price 50% of value. Item names stand in for icons.
+- [x] **Step 3b — Blacksmith & inventory redesign** (own session, after the code split): Sacrificial Altar opens at the altar; RPG-style Blacksmith with Shop and Upgrade tabs, inventory grid, item dialog, drag and drop; the same grid on the Keeper Screen; leveled spikes and lanterns; 5 rare spades; sale price 50% of value. Item names stand in for icons.
 - [ ] **Step 4 — Aimed Skills:** pause-to-aim and the other 6 skills.
 
 ### Deliverables
@@ -98,8 +98,8 @@ flowchart LR
 ### Deliverables
 - **Defense Placement & Lifecycle (`src/game/core/defenses.ts`) — moved to Milestone 5, Step 1:**
   - Tile Action Picker on empty `ALLEY` squares places **Iron Spikes** or **Lantern Posts** from inventory; occupied defense squares display remaining durability (non-pickable).
-  - **Iron Spikes:** `0.6 s` damage/slow tick on zombies walking across tile; decrements durability per hit; breaks at `0` freeing the tile. Upgrade tracks: **Durability** & **Damage** (zone-gated).
-  - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Upgrade tracks: **Durability** & **Light Radius** (zone-gated).
+  - **Iron Spikes:** `0.6 s` damage/slow tick on zombies walking across tile; decrements durability per hit; breaks at `0` freeing the tile. Each level raises durability and damage.
+  - **Lantern Posts:** Radial weaken (`+20%` damage taken) + slow (`20%`) aura for zombies inside light; decrements `1` oil/durability at Dawn; burns out at `0` freeing the tile. Each level raises durability and light radius.
 - **Dark Gothic Night Lighting & Visual Polish:**
   - Soft darkness overlay during Night with additive/cutout radial illumination around the Gravekeeper, active Lantern Posts, weapon muzzle flashes, and holy magic skills.
   - Final visual QA pass across all `128×128 px` hi-bit dark gothic PNG tiles, graves (empty, tiers 1–5, consecrated), defenses (`defense_spikes.png`, `defense_lantern.png`), central Chapel, multi-square stations, and `4×4` character/zombie spritesheets per [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) (zero procedural Canvas2D textures remaining).

@@ -58,7 +58,7 @@ const results = await runInBrowsers(
       const result = await browser.evaluate('window.qa.interact()');
       actions = result.checks;
       for (const text of result.failures) {
-        found.push({ size, state: 'blacksmith-actions', view: '', text });
+        found.push({ size, state: 'screen-actions', view: '', text });
       }
     }
     found.push(...browser.errors.map((text) => ({ size, state: 'run', view: '', text })));

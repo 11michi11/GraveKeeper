@@ -16,7 +16,7 @@ const HUD_GROUPS = [
   '.build-bar',
   '.action-bar',
 ];
-const TEXT_BOXES = 'button, h2, h3, p, li, span, strong, label, .gear-supply, .vital-bar';
+const TEXT_BOXES = 'button, h2, h3, p, li, span, strong, label, .vital-bar';
 
 function nameOf(element: Element): string {
   const text = (element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 30);
@@ -47,7 +47,7 @@ function textOverflow(root: Element): Problem[] {
     const isButton = element.matches('button');
     const wide = !isButton && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
     const tall =
-      element.matches('h2, h3, .gear-supply') &&
+      element.matches('h2, h3') &&
       element.clientHeight > 0 &&
       element.scrollHeight > element.clientHeight + 3;
     let escapes = 0;

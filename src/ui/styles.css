@@ -1277,115 +1277,74 @@ body {
   flex-basis: calc(100 * var(--u));
 }
 
-/* Lists of owned guns have no size limit: they scroll inside their own box. The box cuts the third
-   row in half, so it is clear that there is more. */
-.shop-items.is-long-list {
-  --tile: calc(44 * var(--u));
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: max-content;
-  max-height: calc(var(--tile) * 2.5 + 12 * var(--u));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--panel-highlight) transparent;
-}
-
-.shop-items.is-long-list .shop-item {
-  min-height: var(--tile);
-}
-
 .shop-action.is-asking {
   border-color: #d9434b;
   background: #5a2229;
 }
 
-/* Keeper Screen, Equipment tab: Keeper and slots on the left, matching items on the right. */
-.gear {
-  display: flex;
-  gap: calc(10 * var(--u));
+/* Keeper Screen: the same card as the Blacksmith, tabs above. */
+.is-keeper .dialog-body {
+  flex-direction: column;
 }
 
-.gear-keeper {
+/* Skills keep the width of a normal dialog. */
+.keeper-skills {
   flex: none;
-  width: calc(212 * var(--u));
-  display: grid;
-  grid-template-columns: 1fr calc(64 * var(--u)) 1fr;
-  align-content: center;
-  gap: calc(4 * var(--u));
+  width: min(calc(428 * var(--u)), 100%);
+  margin-left: auto;
+  margin-right: auto;
 }
 
-.gear-column {
+.is-keeper .shop-tabs {
+  flex: none;
+}
+
+.is-keeper [role='tabpanel'] {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(6 * var(--u));
 }
 
-.gear-slot,
-.gear-supply {
-  flex: none;
-  width: 100%;
-  height: calc(62 * var(--u));
-  font-size: calc(10 * var(--u));
-  line-height: 1.1;
-}
-
-.gear-supply {
+.equipment-keeper {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  border: 2px solid var(--panel-border);
-  border-radius: calc(4 * var(--u));
+  gap: calc(10 * var(--u));
 }
 
-.gear-supply.is-hp {
-  border-color: rgba(184, 55, 55, 0.85);
+.equipment-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
 }
 
-.gear-supply.is-mana {
-  border-color: rgba(58, 109, 184, 0.85);
-}
-
-.gear-supply strong {
-  font-size: calc(15 * var(--u));
+.equipped-slot {
+  position: relative;
+  z-index: 1;
+  width: calc(88 * var(--u));
+  height: calc(74 * var(--u));
 }
 
 /* One frame of the 4x4 Keeper sheet; its empty sides may reach under the slots. */
-.gear-portrait {
-  justify-self: center;
-  align-self: center;
+.keeper-portrait {
   width: calc(104 * var(--u));
   height: calc(130 * var(--u));
-  margin: 0 calc(-20 * var(--u));
+  margin: 0 calc(-18 * var(--u));
   background-size: 400% 400%;
   image-rendering: pixelated;
   pointer-events: none;
 }
 
-.gear-stats {
-  grid-column: 1 / -1;
+.equipment-stats {
+  display: flex;
+  gap: calc(16 * var(--u));
   margin: 0;
   color: var(--text-muted);
-  font-size: calc(11 * var(--u));
-  line-height: 1.35;
-  text-align: center;
-}
-
-.gear-list {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.gear-list .is-long-list {
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.gear-list .shop-detail {
-  flex: 1 0 auto;
+  font-size: calc(13 * var(--u));
 }
 
 .hud-keeper-btn {
@@ -1491,10 +1450,12 @@ body {
   overflow: hidden;
 }
 
-.smithy {
+.smithy,
+.equipment {
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
@@ -1503,7 +1464,8 @@ body {
 }
 
 .smithy-left,
-.smithy-right {
+.smithy-right,
+.equipment-items {
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1512,7 +1474,8 @@ body {
   border-radius: calc(4 * var(--u));
 }
 
-.smithy-right {
+.smithy-right,
+.equipment-items {
   background: rgba(255, 255, 255, 0.035);
   border-color: rgba(99, 88, 70, 0.55);
 }
@@ -2003,12 +1966,14 @@ button.item-slot:hover {
     grid-auto-rows: 54px;
   }
 
-  .smithy {
+  .smithy,
+  .equipment {
     gap: 6px;
   }
 
   .smithy-left,
-  .smithy-right {
+  .smithy-right,
+  .equipment-items {
     padding: 2px;
   }
 
@@ -2044,41 +2009,19 @@ button.item-slot:hover {
     font-size: 11px;
   }
 
-  .shop-items.is-long-list {
-    --tile: 40px;
-    max-height: 106px;
+  .equipped-slot {
+    width: 82px;
+    height: 68px;
   }
 
-  .gear {
-    gap: 8px;
-  }
-
-  .gear-keeper {
-    width: 200px;
-    grid-template-columns: 1fr 56px 1fr;
-    gap: 2px 4px;
-  }
-
-  .gear-column {
-    gap: 4px;
-  }
-
-  .gear-slot,
-  .gear-supply {
-    height: 58px;
-    padding: 1px;
-    font-size: 10px;
-  }
-
-  .gear-portrait {
+  .keeper-portrait {
     width: 92px;
     height: 115px;
-    margin: 0 -18px;
+    margin: 0 -17px;
   }
 
-  .gear-stats {
-    font-size: 11px;
-    line-height: 1.25;
+  .equipment-stats {
+    font-size: 12px;
   }
 
   .shop-detail {
@@ -2149,25 +2092,9 @@ button.item-slot:hover {
 
 /* The smallest phones: a little tighter still, so 4-5 graves fit without scrolling. */
 @media (max-height: 345px) {
-  .shop-items.is-long-list {
-    max-height: 98px;
-  }
-
-  .gear-list .shop-items.is-long-list {
-    max-height: 94px;
-  }
-
-  .gear-list .shop-action {
-    min-height: 40px;
-  }
-
   .shop-detail {
     min-height: 56px;
     margin-bottom: 3px;
-  }
-
-  .gear-list .shop-detail {
-    min-height: 44px;
   }
 
   .dialog-header {

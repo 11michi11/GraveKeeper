@@ -181,7 +181,6 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen .
    - Clicking/tapping an in-range (`<= 2.5` tiles) **Empty Grave Plot** opens the **`Perform Funeral` Dialog directly (1-step)**; other interactive squares (occupied graves, placed defenses, locked gates) open a compact contextual dialog with **zero debug coordinate footers** or internal tile type labels (never e.g. `"Square (55, 52) · STATION"`).
    - `Perform Funeral` shows **only currently unlocked Plot Tiers (`1–5`)**, with a single subtle note (*"Unlock more zones to see better options."*) when `unlockedZone < 5`. It clearly previews: **Time Cost** (e.g., `08:00 → 12:00`), clean **Plot Tier price** (`0 Gold`, `25 Gold`, `55 Gold`, `95 Gold`, `150 Gold` — no redundant `"Need X gold upfront"` text), **qualitative weakening wording** (`Standard` / `Slightly` / `Considerably` / `Significantly` / `Massively` — raw percentages hidden), **3-way Consecration choice (None / Faith / Relic, paid upfront)**, and **Gold / Faith Earned**. The consecration choice comes first; **clicking/tapping a grave then performs the funeral immediately** (each grave shows its total cost, e.g. `0 Gold + 35 Faith`). Global Upfront Resource Rule applies across all actions.
 3. **Blacksmith Dialog (Gold):**
-   - *(Approved 2026-12-25; built in Milestone 5 step 3b. Until then: tabs Guns, Spades, Supplies.)*
    - **Layout:** classic RPG screen. **Right:** the player's inventory grid, always visible. **Left:** the tabs **Shop** and **Upgrade**. Gold is shown under the title.
    - **Inventory grid:** order as in `DATA_AND_BALANCE_SPEC.md` 4.4; items in use come first and have a **blue border**. Each slot shows the item (icon or name), its level, and a count for stacks. Slots are at least `44×44 px` on touch.
    - **Item dialog:** tapping an item in any grid opens a small dialog on top with description, stats, price, and one button. It closes with its red X, `Esc` (closes only this dialog), or a tap beside it. For supplies it stays open, so several can be bought or sold in a row. A blocked button says why.
@@ -196,13 +195,12 @@ All dialogs are rendered as lightweight **Preact** overlays centered on screen .
    - View, unlock, and upgrade **Spirit Skills** (holy attacks, buffs, crowd control).
    - Upgrade **Max Mana**.
 6. **Sacrificial Altar Dialog (Relics → Faith):**
-   - While closed: explains the altar and has one button **Open** (`40 Faith`). After opening, the same dialog changes to the conversion at once. *(Approved 2026-12-25; built in Milestone 5 step 3b.)*
+   - While closed: explains the altar and has one button **Open** (`40 Faith`). After opening, the same dialog changes to the conversion at once.
    - Displays current Relic count and conversion rate; buttons to **Sacrifice 1** or **Sacrifice All** for immediate Faith gain.
 7. **Keeper Screen (Equipment & Skills):**
    - The only place where gear and skill slots are managed. Opened with the **Keeper** button beside the menu button or `I`; closed with the red X, `I`, or `Esc`.
    - **Day:** everything can be changed, anywhere on the map. **Night:** opening it pauses the fight and it is view-only.
-   - **Equipment tab, new layout** *(Approved 2026-12-25; built in Milestone 5 step 3b.)*: the Keeper with **Gun** and **Spade** slots, Max HP, and Max Mana on the left; the same inventory grid as at the Blacksmith on the right. Tapping an item opens the item dialog with **Equip**. A rare spade is used instead of the own spade. View-only at Night.
-   - **Equipment tab until then:** the Keeper in the middle, **Gun** and **Spade** slots on one side, HP and Mana Potion counts on the other; Max HP, Max Mana, spike and lantern counts below. Tapping the Gun or Spade slot lists what fits it. Tapping an item shows its details; **Equip** uses it. The Spade slot takes a rare spade, which adds its bonus on top of the permanent spade level.
+   - **Equipment tab:** the Keeper with **Gun** and **Spade** slots, Max HP, and Max Mana on the left; the same inventory grid as at the Blacksmith on the right. Tapping an item opens the item dialog with **Equip**. A rare spade is used instead of the own spade. View-only at Night.
    - **Skills tab:** all 10 skills, learned ones highlighted, with the 4 slots at the bottom. Tap a skill, then a slot. If the skill is already in another slot, the two slots swap. Tapping the slot that holds the selected skill empties it.
    - A new gun is never equipped automatically. A dot on the **Keeper** button marks a new gun, rare spade, or skill until the screen is opened. A newly learned skill still goes into the first free slot.
 8. **Pause & Save Menu (`=` / `Esc`):**

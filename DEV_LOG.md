@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–40 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -34,13 +34,16 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - Mist is drawn on the GPU (the processor version was the cause of ~20 FPS on the user's desktop). The ground is repainted after a lost graphics context.
 - Zombies, pickups and floating text are not pooled. Build pooling only if crowded nights stutter.
 
-### M5 — Stations, skills, Keeper Screen (steps 1–3 of 4)
+### M5 — Stations, skills, Keeper Screen (steps 1–3b of 4)
 - Shops for guns, spades, potions, defenses and skills. Iron Spikes and Lantern Posts work in combat (moved here from M6).
 - 10 skills can be learned and upgraded (Lv 1–3). The 4 instant skills work; the 6 aimed skills only show a message.
 - Keeper Screen (Equipment and Skills tabs): changes only by day, view-only at night. One gun is carried per night.
-- Shops only sell and upgrade. Gun copies are allowed, each with its own level. Rare guns can drop again; a rare spade drops only once.
-- Guns sell for half of what was spent (rare guns have a fixed value). The equipped gun and the free starting Revolver cannot be sold. Selling takes two taps.
-- The gun list may scroll (the only exception to the no-scrolling rule).
+- Shops only sell and upgrade. Gun copies are allowed, each with its own level. Rare guns can drop again; a rare spade only while it is not owned.
+- The Blacksmith has Shop and Upgrade tabs beside the inventory grid, with an item dialog and drag and drop for the mouse. The Keeper Screen uses the same grid.
+- Spikes and lanterns are items with levels 1–5; the shop sells the level of the open Zone. The 5 rare spades are used instead of the own spade.
+- The Sacrificial Altar is opened at the altar itself.
+- Everything sells for half its value, except starting items and items in use. Selling a gun or spade takes two taps, supplies one.
+- The inventory grid may scroll (the only exception to the no-scrolling rule).
 
 ### Bug fixes and process
 - Shooting works by Day too (hold 0.18 s; silent in Build Mode).
@@ -60,7 +63,7 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 | **M2.5 — Hi-Bit Graphics** | Done in code; some Nano Banana art still pending |
 | **M3 — Day Loop, Funerals & Zones** | Done |
 | **M4 — Night Combat & Dawn Loop** | Done (full loop confirmed by playtest) |
-| **M5 — Stations, Skills & Pause-to-Aim** | In progress: steps 1–2 playtested, step 3 awaits playtest, step 3b designed, step 4 not started |
+| **M5 — Stations, Skills & Pause-to-Aim** | In progress: steps 1–2 playtested, steps 3 and 3b await playtest, step 4 not started |
 | **M6 — Audio** | Planned (defenses moved to M5, lighting already done) |
 | **M7 — Saves, PWA & Polish** | Planned (PWA install and fullscreen already done) |
 
@@ -69,13 +72,11 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Milestone 5 step 3b: Sacrificial Altar opens at the altar, new Blacksmith, inventory grid on the Keeper Screen, leveled defenses, 5 rare spades (Entry 38). Item names stand in for icons.
-2. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `SkillController.useSlot`. Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
+1. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `SkillController.useSlot`. Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
-- Confirm Claude's proposals for step 3b (`DATA_AND_BALANCE_SPEC.md` 4.3 and 6.1): 3 new rare spades and their bonuses, rare spades cannot be upgraded, values of rare spades, shop prices of spikes and lanterns by level.
+- Playtest step 3b (Entry 40): Blacksmith and Keeper Screen on a real phone (taps, scrolling the grid) and with a real mouse (drag and drop).
 - Generate the Nano Banana images: 12 ready orders in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md), Order 1 (item icons) first.
-- Playtest the Keeper Screen (step 3, copies, selling).
 - Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
 
 **Art (Nano Banana, sample and approve first; prompts in [ORDERS.md](docs/art-samples/ORDERS.md))**
@@ -100,21 +101,28 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 39):**
+**Latest Verified Build (Entry 40):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **23 test files, 205/205 tests passing**
-- `npm run qa:layout`: **855 views pass**; `npm run qa:sim`: **11 scenarios, 191 checks pass**
+- `vitest run`: **25 test files, 224/224 tests passing**
+- `npm run qa:layout`: **1511 views, 172 action checks pass**; `npm run qa:sim`: **13 scenarios, 224 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
 
 ---
 
-## Entry 40 — 2026-12-25 · Milestone 5 Step 3b: Blacksmith and Inventory (IN PROGRESS)
+## Entry 40 — 2026-12-25 · Milestone 5 Step 3b: Blacksmith and Inventory (DONE, awaiting playtest)
 
 - The user accepted all proposals of step 3b: the 3 new rare spades, their bonuses and values, no upgrades for rare spades, and the shop prices of spikes and lanterns.
-- Part 1, altar: opened for 40 Faith at the Sacrificial Altar; removed from the Chapel Altar. New scenario `sacrificial-altar`.
-- Part 2, rules and data: leveled spikes and lanterns, 5 rare spades used instead of the own spade, one sale rule for every item, `core/inventory.ts`. A grave remembers its rare spade (`rareToolId`). New scenario `rare-spades`. The determinism digest did not change: the Zone 1 drop pool is the same 5 items in the same order.
-- Part 3, Blacksmith: shared inventory grid and item dialog, Shop and Upgrade tabs, drag and drop with the mouse. `qa:layout` now also drives taps, drags and Esc (`layout/interact.ts`).
-- Open: part 4 (Keeper Screen).
+- **Altar:** opened for 40 Faith at the Sacrificial Altar; removed from the Chapel Altar. New scenario `sacrificial-altar`.
+- **Rules and data:** leveled spikes and lanterns, 5 rare spades used instead of the own spade, one sale rule for every item, `core/inventory.ts`. A grave remembers its rare spade (`rareToolId`). New scenario `rare-spades`.
+- **Blacksmith:** shared inventory grid and item dialog, Shop and Upgrade tabs, drag and drop with the mouse. Reasons for a refused drop appear inside the dialog, because toasts lie under it.
+- **Keeper Screen:** Equipment tab with the same grid. Equip the own spade again instead of "Put away". Supplies can be looked at but have no button.
+- `qa:layout` now also drives taps, drags, Esc and equipping (`layout/interact.ts`).
+
+### Verification
+- All checks pass (see Latest Verified Build). Pictures of the new screens looked at on phone and desktop sizes. Rules broken on purpose were reported by the new checks.
+- The determinism digest did not change and was not recorded again: the Zone 1 drop pool is the same 5 items in the same order.
+- **Limits:** drag and drop was only tested with simulated mouse events, and nothing on a real phone.
+- `zoneMist` (time limit) and `mapLayout` tests failed once each while all checks and browsers ran at the same time; both pass otherwise. Run the unit tests before the browser checks, not beside them.
 
 ---
 
@@ -139,11 +147,3 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - **Blacksmith:** inventory grid on the right, Shop and Upgrade tabs on the left, item dialog, drag and drop with the mouse. Full width allowed; only the inventory grid scrolls. The Keeper Screen gets the same grid.
 - **Items:** one own spade that is only upgraded, never sold or bought; one rare spade per spade level. Spikes and lanterns have levels: the shop sells the level of the open Zone, held ones are upgraded in the slot. Everything sells for 50% of its value except starting items and items in use.
 - **Art:** 11 new Nano Banana orders plus the ivy order in `docs/art-samples/ORDERS.md`.
-
----
-
-## Entry 37 — 2026-12-25 · Vines on Vertical Zone 1 Walls (DONE)
-
-- User approved the vine sample. `public/assets/tiles/wall_hedge.png` is replaced by it; the previous sheet is in git (`1520739`). Only vertical wall pieces changed, no code.
-- It is labelled a placeholder in `ART_DIRECTION_SPEC.md`, because it was assembled from existing pixels. Known flaws: the pattern repeats on every tile, and vines do not truly branch at junctions.
-- Verified in the real game, headless: long vertical runs, a corner and wall ends in Zone 1 show vines that join without visible seams. All checks rerun, see Latest Verified Build.

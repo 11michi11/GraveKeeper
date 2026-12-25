@@ -16,6 +16,7 @@ import {
   KEEPER_COLLISION_RADIUS_PX,
   KEEPER_MUZZLE_HEIGHT_PX,
 } from '../../core/combat';
+import { weakenDamage } from '../../core/skills';
 import type { Effects } from './Effects';
 import type { ActiveZombie, GunContext, KeeperHurt, NightCombatUpdateContext } from './types';
 import type { ZombieHorde } from './ZombieHorde';
@@ -157,7 +158,7 @@ export class Projectiles {
       y: z.y - 12 + Math.sin(angle) * 18,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      damage: z.stats.damage,
+      damage: weakenDamage(z.stats.damage, z.isWeakened),
       remainingRangePx: (z.stats.attackRangePx ?? 0) * 1.35,
       ageSec: 0,
     });

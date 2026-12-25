@@ -120,6 +120,13 @@ export function syncZombieView(z: ActiveZombie): void {
   if (z.sprite.anims.currentAnim?.key !== animKey) {
     z.sprite.play(animKey, true);
   }
+  // Held and stunned zombies stand frozen mid-step.
+  const isFrozen = z.holdSec > 0 || z.stunSec > 0;
+  if (isFrozen && !z.sprite.anims.isPaused) {
+    z.sprite.anims.pause();
+  } else if (!isFrozen && z.sprite.anims.isPaused) {
+    z.sprite.anims.resume();
+  }
 
   const barY = z.y - z.visual.headOffsetY;
   const hpRatio = Math.max(0, Math.min(1, z.hp / z.stats.maxHp));

@@ -8,6 +8,7 @@ import type {
   SkillId,
   ZoneId,
 } from '../../../data';
+import type { SkillCast } from '../../core/aimedSkills';
 import type { EffectiveZombieStats } from '../../core/combat';
 import type { PlacedDefenseState } from '../../core/graves';
 
@@ -42,6 +43,15 @@ export interface ActiveZombie {
   burnDps: number;
   burnRemainingSec: number;
   burnTickSec: number;
+  /** Hallowed Chains: seconds still rooted, then seconds still slowed. */
+  holdSec: number;
+  slowSec: number;
+  /** Seconds without walking or attacking. */
+  stunSec: number;
+  /** Seconds without walking (Lead Tempest). */
+  haltSec: number;
+  /** Inside a Lantern Flare. */
+  isWeakened: boolean;
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
   hpBarBg: Phaser.GameObjects.Rectangle;
@@ -75,6 +85,8 @@ export interface GunContext {
 export interface NightCombatUpdateContext extends GunContext {
   readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
   readonly skillAttack: SkillAttack | null;
+  /** An aimed skill confirmed since the last tick. */
+  readonly aimedCast: SkillCast | null;
   /** Used for skills when the player is not aiming. */
   readonly facingAngleRad: number;
   /** Remaining Sanctuary Ward strength from 0 to 1. */

@@ -1,26 +1,20 @@
 Read AGENTS.md, then Progress So Far, Current Snapshot and Open Items in DEV_LOG.md.
 Read other documents only where the task needs them. Use the gk-step skill.
 
-Goal of this session: Milestone 5 step 4, pause-to-aim and the 6 aimed skills. The rules are in the specs:
-- UI_AND_CONTROLS_SPEC.md section 5 (targeting preview, confirming on desktop and phone)
-- DATA_AND_BALANCE_SPEC.md section 5 (the 10 skills)
-- GAME_DESIGN_SPEC.md section 6.2
+Goal of this session: fix what my playtest of Milestone 5 step 4 (aimed skills) found. If my notes below
+contain no bugs, integrate the approved Orders 5 and 6 instead (Blight Spitter, Dread Brute; gk-art-brief
+Part 2 and the integration notes in docs/art-samples/ORDERS.md). Milestone 6 (sound) comes after that.
 
 Keep in mind:
-- Pausing must also freeze sprite animations and tweens (DEV_LOG.md, Testing and known gaps).
-- Remove the "Aimed skills work in the next test version" message in SkillController.useSlot.
-- Add a qa:sim scenario for every aimed skill. If the determinism scenario changes, explain why before
-  recording it again.
+- Skill effects are placeholders drawn by code; the targeting preview stays drawn by code.
+- If the determinism scenario changes, explain why before recording it again.
 - Messages: one at a time, 1.5 s, at most 45 characters (UI_AND_CONTROLS_SPEC.md, Messages).
 - Run the unit tests before the browser checks, not beside them (two tests have time limits).
 
-My playtest notes for step 3b (Blacksmith, Keeper Screen, altar; phone and mouse): none yet.
-My older playtest notes (daytime shooting, solid zombies): none yet.
-My playtest notes for Entry 42 (messages, Sanctuary Ward, item names, drag to equip): none yet.
+My playtest notes for step 4 (aimed skills, freeze; mouse): none yet.
+My playtest notes for step 4 on a real phone (tap, drag, Cast, Cancel): none yet.
 Where collisions at wall ends feel wrong: not described yet.
-Nano Banana images approved since Orders 1 and 4 (see docs/art-samples/ORDERS.md): none yet.
-
-If my notes above contain bugs, fix them first.
+Nano Banana images approved and not yet integrated: Orders 5 and 6.
 
 First walk through the step as a player, tell me in a few lines what you understand, and ask your open
 questions in one round. Then wait for me before you change anything.

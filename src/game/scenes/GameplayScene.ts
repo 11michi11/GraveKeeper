@@ -9,6 +9,7 @@ import {
   KEEPER_BASE_STATS,
   PLOT_TIERS,
   RARE_ITEMS,
+  SKILLS,
   TILE_SIZE,
   ZOMBIE_ARCHETYPES,
   type DefenseType,
@@ -18,6 +19,9 @@ import {
   type PlotTier,
   type PotionType,
   type RareItemId,
+  type SkillId,
+  type SkillSlotIndex,
+  type InputState,
   type ShopAction,
   type GearAction,
   type StationPlacement,
@@ -52,6 +56,7 @@ import {
   performFuneral,
   placeDefense,
 } from '../core/graves';
+import type { SkillCast } from '../core/aimedSkills';
 import { KEEPER_MUZZLE_HEIGHT_PX } from '../core/combat';
 import { PerfRecorder } from '../core/perfLog';
 import {
@@ -83,6 +88,7 @@ import {
   resetRun,
 } from './gameplay/runState';
 import { SkillController } from './gameplay/SkillController';
+import { TargetingController } from './gameplay/TargetingController';
 
 const HIGHLIGHT_GOLD = 0xd9ae54;
 const HIGHLIGHT_CONSECRATED = 0x85c7eb;
@@ -92,6 +98,8 @@ const HIGHLIGHT_ALLEY = 0x85c7eb;
 const HIGHLIGHT_OUT_OF_RANGE = 0x6b7382;
 
 const FPS_SAMPLE_INTERVAL_SEC = 0.25;
+const FOLLOW_LERP = 0.14;
+const FOLLOW_OFFSET_Y = 28;
 
 const PLOT_TIER_ORDER: readonly PlotTier[] = [1, 2, 3, 4, 5];
 
@@ -121,6 +129,7 @@ export class GameplayScene extends Phaser.Scene {
   private keeperView!: KeeperView;
   private skills!: SkillController;
   private nightFlow!: NightFlow;
+  private targeting!: TargetingController;
 
   private readonly run = createRunState();
   private lightingState: LightingState = createLightingState('day');
@@ -133,6 +142,14 @@ export class GameplayScene extends Phaser.Scene {
   private fpsUpdateAccumSec = 0;
 
   private simPaused = false;
+  /** The field stands still: pause, dialog or targeting. */
+  private frozen = false;
+  /** Clock of the field's own effects; it stops while frozen. */
+  private visualTimeMs = 0;
+  /** Input of the last frame, for where a touch player starts to target. */
+  private lastInput: InputState | null = null;
+  /** Confirmed aimed skill; the next night frame hands it to the combat. */
+  private aimedCast: SkillCast | null = null;
   private unsubscribeIntent: (() => void) | null = null;
 
   constructor() {
@@ -174,14 +191,26 @@ export class GameplayScene extends Phaser.Scene {
 
     const { x, y } = this.run.keeper;
     this.keeperView = new KeeperView(this, this.map, this.bridge, x, y);
-    this.skills = new SkillController(this.run, this.bridge, this.keeperView, () =>
-      this.syncHudFromState(),
+    this.skills = new SkillController(
+      this.run,
+      this.bridge,
+      this.keeperView,
+      () => this.syncHudFromState(),
+      (skillId, level) => this.beginTargeting(skillId, level),
     );
+    this.targeting = new TargetingController(this, this.map, this.run);
 
     const worldW = this.map.width * TILE_SIZE;
     const worldH = this.map.height * TILE_SIZE;
     this.cameras.main.setBounds(0, 0, worldW, worldH);
-    this.cameras.main.startFollow(this.keeperView.sprite, true, 0.14, 0.14, 0, 28);
+    this.cameras.main.startFollow(
+      this.keeperView.sprite,
+      true,
+      FOLLOW_LERP,
+      FOLLOW_LERP,
+      0,
+      FOLLOW_OFFSET_Y,
+    );
     this.updateCameraZoom();
 
     this.mistRenderer.update(0, this.cameras.main, initialUnlockedZones);
@@ -196,6 +225,14 @@ export class GameplayScene extends Phaser.Scene {
       onSquareClickOrTap: (wx, wy) => this.handleSquareInteract(wx, wy),
       onInputModeChange: (mode) => this.bridge.updateHud({ inputMode: mode }),
       isBuildMode: () => this.activeBuildDefense !== null,
+      onTargetPointer: (stage, pointer, isTouch) => {
+        const action = this.targeting.handlePointer(stage, pointer, isTouch);
+        if (action === 'confirm') {
+          this.confirmTargeting();
+        } else if (action === 'cancel') {
+          this.cancelTargeting();
+        }
+      },
     });
     this.nightFlow = new NightFlow(
       this.run,
@@ -209,6 +246,7 @@ export class GameplayScene extends Phaser.Scene {
         syncHud: () => this.syncHudFromState(),
         exitBuildMode: () => this.exitBuildMode(),
         applyDefenseWear: (wear) => this.applyDefenseWear(wear),
+        clearAim: () => this.clearAim(),
       },
     );
 
@@ -225,6 +263,7 @@ export class GameplayScene extends Phaser.Scene {
       this.input.off('pointerdown', this.handleRightClickCancel, this);
       this.unsubscribeIntent?.();
       this.unsubscribeIntent = null;
+      this.setFrozen(false); // the animation manager is shared by all scenes
       this.nightCombat.destroy();
       this.inputManager.destroy();
       this.mistRenderer.destroy();
@@ -232,12 +271,11 @@ export class GameplayScene extends Phaser.Scene {
     });
   }
 
-  update(time: number, delta: number): void {
-    this.perf.measure('update', () => this.stepFrame(time, delta));
+  update(_time: number, delta: number): void {
+    this.perf.measure('update', () => this.stepFrame(delta));
   }
 
-  private stepFrame(time: number, delta: number): void {
-    this.mapRenderer.updateLanternPulse(time);
+  private stepFrame(delta: number): void {
     this.syncInputEnablement();
 
     const state = this.bridge.getState();
@@ -255,9 +293,26 @@ export class GameplayScene extends Phaser.Scene {
       }
     }
 
-    if (state.screen === 'playing' && !this.simPaused) {
+    if (
+      this.targeting.active &&
+      (state.screen !== 'playing' || state.activeDialog !== null || this.run.phase !== 'night')
+    ) {
+      this.cancelTargeting();
+    }
+    this.setFrozen(
+      state.screen === 'playing' &&
+        (this.simPaused || state.activeDialog !== null || this.targeting.active),
+    );
+    if (!this.frozen) {
+      this.visualTimeMs += delta;
+    }
+    // Zero while frozen: the layers are still redrawn when the camera or the screen size changes.
+    const fieldDt = this.frozen ? 0 : dt;
+    this.mapRenderer.updateLanternPulse(this.visualTimeMs);
+
+    if (state.screen === 'playing') {
       this.perf.measure('mist', () =>
-        this.mistRenderer.update(dt, this.cameras.main, effectiveUnlockedZones),
+        this.mistRenderer.update(fieldDt, this.cameras.main, effectiveUnlockedZones),
       );
     }
 
@@ -267,7 +322,7 @@ export class GameplayScene extends Phaser.Scene {
         this.run.day.clockHours,
         this.run.devLighting,
       );
-      this.lightingState = stepLightingState(this.lightingState, targetMood, dt);
+      this.lightingState = stepLightingState(this.lightingState, targetMood, fieldDt);
       this.perf.measure('lighting', () =>
         this.lightingRenderer.update(
           this.cameras.main,
@@ -277,12 +332,21 @@ export class GameplayScene extends Phaser.Scene {
       );
     }
 
-    this.mapRenderer.updateStructureOcclusion(this.run.keeper.x, this.run.keeper.y, dt);
+    this.mapRenderer.updateStructureOcclusion(this.run.keeper.x, this.run.keeper.y, fieldDt);
 
     if (this.simPaused || state.screen !== 'playing' || state.activeDialog !== null) {
       this.keeperView.clearOverlays();
       this.mapRenderer.clearBuildPreview();
-      this.keeperView.playAnim(this.run.keeper.facing, false);
+      // While targeting the Keeper keeps the pose of the frozen moment.
+      if (!this.targeting.active) {
+        this.keeperView.playAnim(this.run.keeper.facing, false);
+      }
+      this.inputManager.flushKeyPresses();
+      return;
+    }
+
+    if (this.targeting.active) {
+      this.stepTargeting();
       return;
     }
 
@@ -300,7 +364,14 @@ export class GameplayScene extends Phaser.Scene {
       }
     }
 
+    this.lastInput = input;
     const skillAttack = this.run.phase === 'night' ? this.skills.step(dt, input) : null;
+    // An aimed skill was pressed: nothing else happens in this frame.
+    if (this.targeting.active) {
+      this.setFrozen(true);
+      this.stepTargeting();
+      return;
+    }
     const { dash, speedMult } = this.skills.movement();
     const isRolling = dash.remainingSec > 0;
     const walkSpeedPx = KEEPER_BASE_STATS.moveSpeedPx * speedMult;
@@ -359,11 +430,14 @@ export class GameplayScene extends Phaser.Scene {
       if (input.potionTriggers.mana) {
         this.usePotion('mana');
       }
+      const { aimedCast } = this;
+      this.aimedCast = null;
       const combatResult = this.perf.measure('combat', () =>
         this.nightCombat.update({
           ...gunContext,
           placedDefenses: this.run.day.placedDefenses,
           skillAttack,
+          aimedCast,
           facingAngleRad: FACING_ANGLES[this.run.keeper.facing],
           wardStrength: this.skills.wardStrength(),
           camera: this.cameras.main,
@@ -375,7 +449,7 @@ export class GameplayScene extends Phaser.Scene {
         aimAngleOverride = combatResult.aimAngleRad;
       }
 
-      if (this.nightFlow.applyTick(combatResult, time) !== 'alive') {
+      if (this.nightFlow.applyTick(combatResult, this.visualTimeMs) !== 'alive') {
         return;
       }
     } else {
@@ -419,6 +493,98 @@ export class GameplayScene extends Phaser.Scene {
     this.keeperView.drawSticks(this.inputManager.getStickVisuals());
   }
 
+  private setFrozen(frozen: boolean): void {
+    if (frozen === this.frozen) {
+      return;
+    }
+    this.frozen = frozen;
+    if (frozen) {
+      this.anims.pauseAll();
+      this.tweens.pauseAll();
+      this.cameras.main.shakeEffect.reset();
+    } else {
+      this.anims.resumeAll();
+      this.tweens.resumeAll();
+    }
+  }
+
+  private beginTargeting(skillId: SkillId, level: number): void {
+    this.inputManager.adoptPointerMode();
+    const isTouch = this.bridge.getState().hud.inputMode === 'touch';
+    const aim = this.lastInput?.hasAimInput ? this.lastInput.aim : null;
+    const point =
+      this.targeting.point ??
+      (isTouch
+        ? this.targeting.touchStartPoint(skillId, aim)
+        : (this.inputManager.getPointerWorldPosition() ??
+          this.targeting.touchStartPoint(skillId, aim)));
+    this.targeting.begin(skillId, level, point);
+    if (isTouch) {
+      this.targeting.moveTo(point.x, point.y, this.cameras.main.worldView);
+    }
+    this.inputManager.setTargeting(true);
+    // The camera holds still, so nothing drifts under the target.
+    this.cameras.main.setLerp(0, 0);
+    this.syncHudFromState();
+  }
+
+  /** A frame in which only the target moves. */
+  private stepTargeting(): void {
+    const input = this.inputManager.sample(this.run.keeper.x, this.run.keeper.y);
+    const pressedByKey = input.skillTriggers.indexOf(true);
+    const clicked = this.skills.takePress();
+    const slot = pressedByKey >= 0 ? (pressedByKey as SkillSlotIndex) : clicked;
+    if (slot !== null) {
+      const skillId = this.run.day.skillLoadout[slot];
+      if (skillId === this.targeting.skillId) {
+        this.cancelTargeting();
+        return;
+      }
+      // Another ready aimed skill takes over; anything else does nothing.
+      if (skillId && SKILLS[skillId].targeting !== 'instant' && this.skills.isReady(skillId)) {
+        this.beginTargeting(skillId, this.run.day.skillLevels[skillId] ?? 1);
+      }
+    }
+    if (this.bridge.getState().hud.inputMode === 'desktop') {
+      const pointer = this.inputManager.getPointerWorldPosition();
+      if (pointer) {
+        this.targeting.moveTo(pointer.x, pointer.y);
+      }
+    }
+    this.keeperView.clearOverlays();
+    this.targeting.draw();
+  }
+
+  private confirmTargeting(): void {
+    const cast = this.targeting.confirm();
+    if (!cast) {
+      return;
+    }
+    this.aimedCast = cast;
+    this.endTargeting();
+    this.skills.pay(cast.skillId, cast.level);
+    this.setFrozen(false);
+  }
+
+  private cancelTargeting(): void {
+    if (!this.targeting.active) {
+      return;
+    }
+    this.targeting.cancel();
+    this.endTargeting();
+    this.syncHudFromState();
+  }
+
+  private endTargeting(): void {
+    this.inputManager.setTargeting(false);
+    this.cameras.main.setLerp(FOLLOW_LERP, FOLLOW_LERP);
+  }
+
+  private clearAim(): void {
+    this.cancelTargeting();
+    this.aimedCast = null;
+  }
+
   private refreshStaticLightSources(): void {
     const sources = collectStaticMapLightSources(this.map, this.run.unlockedZones);
     this.lightingRenderer.setStaticLightSources(sources);
@@ -457,11 +623,18 @@ export class GameplayScene extends Phaser.Scene {
   }
 
   private syncHudFromState(): void {
-    syncHud(this.bridge, this.run, this.skills, this.activeBuildDefense, this.displayedFps);
+    syncHud(
+      this.bridge,
+      this.run,
+      this.skills,
+      this.activeBuildDefense,
+      this.displayedFps,
+      this.targeting.skillId,
+    );
   }
 
   private usePotion(type: PotionType): void {
-    if (this.run.phase !== 'night' || this.simPaused) {
+    if (this.run.phase !== 'night' || this.simPaused || this.targeting.active) {
       return;
     }
     const isHp = type === 'hp';
@@ -519,6 +692,7 @@ export class GameplayScene extends Phaser.Scene {
     if (screen !== 'playing' || this.simPaused || activeDialog !== null) {
       return;
     }
+    this.cancelTargeting();
     this.exitBuildMode();
     this.run.day = { ...this.run.day, hasUnseenGear: false };
     this.syncHudFromState();
@@ -1056,6 +1230,11 @@ export class GameplayScene extends Phaser.Scene {
 
   private handleResize(): void {
     this.updateCameraZoom();
+    // The held camera has to be put back on the Keeper by hand.
+    if (this.targeting.active) {
+      const { x, y } = this.keeperView.sprite;
+      this.cameras.main.centerOn(x, y - FOLLOW_OFFSET_Y);
+    }
   }
 
   private updateCameraZoom(): void {
@@ -1077,6 +1256,7 @@ export class GameplayScene extends Phaser.Scene {
     switch (intent.type) {
       case 'START_NEW_RUN': {
         this.bridge.clearToasts();
+        this.clearAim();
         this.nightCombat.reset();
         this.skills.reset();
         resetRun(this.run);
@@ -1292,6 +1472,7 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'RETURN_TO_TITLE':
+        this.clearAim();
         this.nightCombat.reset();
         this.run.phase = 'day';
         this.keeperView.setHurt(0, 0);
@@ -1305,6 +1486,9 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'SET_PAUSED':
+        if (intent.paused) {
+          this.cancelTargeting();
+        }
         this.bridge.setPaused(intent.paused);
         this.bridge.setDialog(intent.paused ? { kind: 'pause' } : null);
         this.syncPauseState();
@@ -1324,9 +1508,23 @@ export class GameplayScene extends Phaser.Scene {
         break;
 
       case 'USE_SKILL':
-        if (this.run.phase === 'night' && !this.simPaused) {
+        if (
+          this.run.phase === 'night' &&
+          !this.simPaused &&
+          this.bridge.getState().activeDialog === null
+        ) {
           this.skills.press(intent.slotIndex);
         }
+        break;
+
+      case 'CONFIRM_SKILL_TARGET':
+        if (!this.simPaused) {
+          this.confirmTargeting();
+        }
+        break;
+
+      case 'CANCEL_SKILL_TARGET':
+        this.cancelTargeting();
         break;
 
       case 'UPDATE_SETTINGS':

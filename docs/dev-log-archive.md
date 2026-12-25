@@ -3,6 +3,23 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 40 — 2026-12-25 · Milestone 5 Step 3b: Blacksmith and Inventory (DONE, playtested)
+
+- The user accepted all proposals of step 3b: the 3 new rare spades, their bonuses and values, no upgrades for rare spades, and the shop prices of spikes and lanterns.
+- **Altar:** opened for 40 Faith at the Sacrificial Altar; removed from the Chapel Altar. New scenario `sacrificial-altar`.
+- **Rules and data:** leveled spikes and lanterns, 5 rare spades used instead of the own spade, one sale rule for every item, `core/inventory.ts`. A grave remembers its rare spade (`rareToolId`). New scenario `rare-spades`.
+- **Blacksmith:** shared inventory grid and item dialog, Shop and Upgrade tabs, drag and drop with the mouse. Reasons for a refused drop appear inside the dialog, because toasts lie under it.
+- **Keeper Screen:** Equipment tab with the same grid. Equip the own spade again instead of "Put away". Supplies can be looked at but have no button.
+- `qa:layout` now also drives taps, drags, Esc and equipping (`layout/interact.ts`).
+
+### Verification
+- All checks pass (see Latest Verified Build). Pictures of the new screens looked at on phone and desktop sizes. Rules broken on purpose were reported by the new checks.
+- The determinism digest did not change and was not recorded again: the Zone 1 drop pool is the same 5 items in the same order.
+- **Limits:** drag and drop was only tested with simulated mouse events, and nothing on a real phone.
+- `zoneMist` (time limit) and `mapLayout` tests failed once each while all checks and browsers ran at the same time; both pass otherwise. Run the unit tests before the browser checks, not beside them.
+
+---
+
 ## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (DONE)
 
 - Goal: move code out of `GameplayScene.ts` and `NightCombatManager.ts` with no change in behaviour. One commit per step.

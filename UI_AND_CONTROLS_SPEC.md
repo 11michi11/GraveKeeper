@@ -145,15 +145,19 @@ stateDiagram-v2
 ```
 
 ### 5.1 Targeting Preview
-- Entering `TargetingPaused` freezes enemy movement, projectiles, timers, and animations, dims non-target areas slightly, and renders a clear pixel-styled AoE circle or directional beam preview on the canvas (clamped to the skill's max range).
+- Entering `TargetingPaused` freezes enemy movement, projectiles, timers, and animations, dims non-target areas slightly, and renders a clear pixel-styled AoE circle or directional beam preview on the canvas (clamped to the skill's max range: aiming too far keeps the target at the maximum, and confirming casts there).
+- **Freeze:** Everything on the field stops: zombies, the Keeper, bullets, cooldowns, floating numbers, sprite animations, tweens, mist and lantern flicker. This is true for every pause and dialog, not only for targeting. Messages keep running.
+- **Preview shape:** Always the exact hit area. *Gravebreaker Shot* ends at the first wall. *Lead Tempest* darkens the parts of the circle that are behind walls. The previews are drawn by code for good, because they must match the hit area.
+- **Start position:** Desktop at the mouse cursor; mobile `240 px` from the Keeper in the direction last aimed or faced.
+- **Other controls while targeting:** Pressing another ready aimed skill switches to it. Instant skills, potions, movement and the gun do nothing. The menu and Keeper buttons cancel the targeting first, then open. Turning the phone to portrait keeps it. The targeted slot is highlighted, and instant skills and potions are dimmed.
 
 ### 5.2 Platform Confirmation Rules
 - **Desktop:**
   - Move mouse cursor to position the AoE circle or aim line.
-  - **Left-click** anywhere on the valid target area → **Cast immediately** and resume.
+  - **Left-click** anywhere on the valid target area → **Cast immediately** and resume. The casting click never fires the gun as well, and the click on a skill slot never casts by itself. A one-line hint above the vital bars names both mouse buttons.
   - **Right-click** or **`Esc`** (or pressing the same skill key again) → **Cancel** cleanly without spending Mana or triggering cooldown.
 - **Mobile (Deliberate Confirm — Option B):**
-  - Tap or drag anywhere on the arena to position/reposition the targeting preview (drag lets the thumb inspect exact placement without obscuring the final tile).
+  - **Tap** anywhere on the arena to put the target there. **Drag** from anywhere to move the target by the same distance as the thumb, like a touchpad, so the thumb never covers it. The target stays on the visible screen. The thumb sticks are off while targeting, and a finger already on a stick does not move the target.
   - Two large thumb-friendly buttons appear at the bottom-right: **Cast** (green/gold) and **Cancel** (muted red/gray).
   - Tapping **Cast** executes the skill and resumes combat; tapping **Cancel** aborts with zero cost.
 

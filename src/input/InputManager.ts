@@ -49,6 +49,12 @@ function createEmptyStick(): ActiveStick {
 export interface InputManagerCallbacks {
   onSquareClickOrTap?: (worldX: number, worldY: number) => void;
   onInputModeChange?: (mode: 'desktop' | 'touch') => void;
+  /** While a skill is targeted, every canvas pointer goes here and nowhere else. */
+  onTargetPointer?: (
+    stage: 'down' | 'move' | 'up',
+    pointer: Phaser.Input.Pointer,
+    isTouch: boolean,
+  ) => void;
   /** In Build Mode nothing fires and a press only places the structure. */
   isBuildMode?: () => boolean;
 }
@@ -76,6 +82,7 @@ export class InputManager {
   private inputMode: 'desktop' | 'touch' = 'desktop';
   private phase: Phase = 'day';
   private enabled = true;
+  private targeting = false;
   private mouseDown = false;
   private mouseDownScreenX = 0;
   private mouseDownScreenY = 0;
@@ -138,6 +145,32 @@ export class InputManager {
       this.mouseDown = false;
       this.resetStick(this.leftStick);
       this.resetStick(this.rightStick);
+    }
+  }
+
+  /** Targeting turns off the sticks and the gun; both need a new press afterwards. */
+  setTargeting(targeting: boolean): void {
+    this.targeting = targeting;
+    this.mouseDown = false;
+    this.resetStick(this.leftStick);
+    this.resetStick(this.rightStick);
+  }
+
+  /** Forgets skill and potion keys pressed while the field stands still. */
+  flushKeyPresses(): void {
+    if (!this.keys) {
+      return;
+    }
+    const { k1, k2, k3, k4, q, e } = this.keys;
+    for (const key of [k1, k2, k3, k4, q, e]) {
+      Phaser.Input.Keyboard.JustDown(key);
+    }
+  }
+
+  /** A skill slot tapped on the HUD never reaches the canvas, but the pointer knows it was touch. */
+  adoptPointerMode(): void {
+    if (this.scene.input.activePointer?.wasTouch) {
+      this.setInputMode('touch');
     }
   }
 
@@ -307,6 +340,13 @@ export class InputManager {
       return;
     }
 
+    if (this.targeting) {
+      const isTouch = this.isTouchPointer(pointer);
+      this.setInputMode(isTouch ? 'touch' : 'desktop');
+      this.callbacks.onTargetPointer?.('down', pointer, isTouch);
+      return;
+    }
+
     if (this.isTouchPointer(pointer)) {
       this.setInputMode('touch');
       const halfW = this.scene.scale.width * 0.5;
@@ -322,7 +362,7 @@ export class InputManager {
     }
 
     this.setInputMode('desktop');
-    if (pointer.leftButtonDown() && !this.mouseDown) {
+    if (pointer.button === 0 && !this.mouseDown) {
       this.mouseDown = true;
       this.mousePressFired = false;
       this.mouseDownAtMs = pointer.downTime;
@@ -335,6 +375,10 @@ export class InputManager {
     if (!this.enabled) {
       return;
     }
+    if (this.targeting) {
+      this.callbacks.onTargetPointer?.('move', pointer, this.isTouchPointer(pointer));
+      return;
+    }
     if (this.leftStick.active && pointer.id === this.leftStick.pointerId) {
       this.updateStick(this.leftStick, pointer);
     } else if (this.rightStick.active && pointer.id === this.rightStick.pointerId) {
@@ -343,6 +387,10 @@ export class InputManager {
   }
 
   private handlePointerUp(pointer: Phaser.Input.Pointer): void {
+    if (this.targeting) {
+      this.callbacks.onTargetPointer?.('up', pointer, this.isTouchPointer(pointer));
+      return;
+    }
     if (this.leftStick.active && pointer.id === this.leftStick.pointerId) {
       const wasTap = !this.leftStick.movedBeyondTap;
       this.resetStick(this.leftStick);

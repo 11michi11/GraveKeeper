@@ -415,3 +415,22 @@ export async function runMessages(
   }
   return { checks: 2, failures };
 }
+
+/** Esc while a skill is targeted cancels it and leaves the pause menu closed. */
+export async function runTargetingEsc(
+  bridge: GameBridge,
+  settle: () => Promise<void>,
+): Promise<{ checks: number; failures: string[] }> {
+  const sent: string[] = [];
+  const unsubscribe = bridge.onIntent((intent) => sent.push(intent.type));
+  bridge.setDialog(null);
+  bridge.updateHud({ targetingSkillId: 'hallowed_chains' });
+  await settle();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
+  await settle();
+  unsubscribe();
+  bridge.updateHud({ targetingSkillId: null });
+  const failures =
+    sent.join() === 'CANCEL_SKILL_TARGET' ? [] : [`Targeting: Esc sent "${sent.join()}"`];
+  return { checks: 1, failures };
+}

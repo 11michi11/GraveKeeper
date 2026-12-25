@@ -3,6 +3,7 @@ import {
   type GraveyardMapData,
   type InputState,
   type RareItemId,
+  SKILLS,
   type ZoneId,
 } from '../../data';
 import {
@@ -24,7 +25,9 @@ import { Effects } from './combat/Effects';
 import { LootSystem } from './combat/LootSystem';
 import { Overlays } from './combat/overlays';
 import { Projectiles } from './combat/Projectiles';
+import { AreaSkills } from './combat/skills/areaSkills';
 import { InstantSkills } from './combat/skills/instantSkills';
+import { LineSkills } from './combat/skills/lineSkills';
 import { NO_WEAR, ZombieHorde } from './combat/ZombieHorde';
 import type {
   ActiveZombie,
@@ -45,7 +48,7 @@ export type {
 /**
  * Self-contained Night Combat simulation and Phaser visual manager.
  * Holds the spawner and the order of a tick; the parts live in `combat/`: zombies, projectiles,
- * instant skills, loot, effects and the night warnings.
+ * instant and aimed skills, loot, effects and the night warnings.
  */
 export class NightCombatManager {
   private readonly map: GraveyardMapData;
@@ -56,6 +59,8 @@ export class NightCombatManager {
   private readonly horde: ZombieHorde;
   private readonly projectiles: Projectiles;
   private readonly skills: InstantSkills;
+  private readonly lineSkills: LineSkills;
+  private readonly areaSkills: AreaSkills;
 
   private spawnerState: NightSpawnerState = createNightSpawnerState([]);
 
@@ -93,6 +98,8 @@ export class NightCombatManager {
     this.horde = new ZombieHorde(scene, map, this.effects, this.loot);
     this.projectiles = new Projectiles(scene, map, this.effects, this.horde);
     this.skills = new InstantSkills(map, this.effects, this.horde, this.projectiles);
+    this.lineSkills = new LineSkills(map, this.effects, this.horde);
+    this.areaSkills = new AreaSkills(map, this.effects, this.horde);
   }
 
   beginNight(
@@ -159,7 +166,9 @@ export class NightCombatManager {
     if (ctx.skillAttack !== null && aimAngleRad !== null) {
       this.skills.cast(ctx.skillAttack, aimAngleRad, ctx);
     }
+    this.castAimed(ctx);
     this.skills.step(dt, ctx.playerX, ctx.playerY);
+    this.areaSkills.step(dt, ctx);
     const isFiring = this.projectiles.tryFire(ctx, inputAngleRad);
 
     // 4. Update living zombies (flow-field, separation, melee & blight spitter ranged AI).
@@ -202,6 +211,8 @@ export class NightCombatManager {
     this.projectiles.render();
     this.renderVfx(dt);
     this.skills.render(dt, ctx, this.animTimeSec);
+    this.areaSkills.render(this.animTimeSec);
+    this.lineSkills.render(dt);
     this.effects.renderTexts(dt);
     this.overlays.renderLastZombie(
       this.spawnerState,
@@ -231,10 +242,23 @@ export class NightCombatManager {
       spikeWear,
       zombiesRemaining,
       keeperIframeSec: hurt.iframeSec,
-      isFiring: isFiring || ctx.skillAttack !== null,
-      aimAngleRad,
+      isFiring: isFiring || ctx.skillAttack !== null || ctx.aimedCast !== null,
+      // The Keeper turns to where an aimed skill goes, wherever the player aims now.
+      aimAngleRad: ctx.aimedCast?.angleRad ?? aimAngleRad,
       dawnReady,
     };
+  }
+
+  private castAimed(ctx: NightCombatUpdateContext): void {
+    const cast = ctx.aimedCast;
+    if (cast === null) {
+      return;
+    }
+    if (SKILLS[cast.skillId].targeting === 'pause_line') {
+      this.lineSkills.cast(cast, ctx);
+    } else {
+      this.areaSkills.cast(cast, ctx);
+    }
   }
 
   /** By Day only the gun works: bullets, wall impacts and flashes, with no night rules. */
@@ -294,6 +318,8 @@ export class NightCombatManager {
 
     this.spawnerState = createNightSpawnerState([]);
     this.skills.clear();
+    this.lineSkills.clear();
+    this.areaSkills.clear();
     this.keeperHurt.taken = 0;
     this.keeperHurt.iframeSec = 0;
     this.keeperHurt.ctx = null;

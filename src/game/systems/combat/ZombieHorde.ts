@@ -25,6 +25,7 @@ import {
   type FlowField,
   type SeparationBody,
 } from '../../core/flowField';
+import { CHAINS_SLOW_PCT, weakenDamage } from '../../core/skills';
 import { getDefensePower, isInsideLanternLight } from '../../core/defenses';
 import { defenseTileKey, type GraveRecord, type PlacedDefenseState } from '../../core/graves';
 import type { Effects } from './Effects';
@@ -183,6 +184,11 @@ export class ZombieHorde {
       burnDps: 0,
       burnRemainingSec: 0,
       burnTickSec: 0,
+      holdSec: 0,
+      slowSec: 0,
+      stunSec: 0,
+      haltSec: 0,
+      isWeakened: false,
       ...view,
     });
 
@@ -205,6 +211,7 @@ export class ZombieHorde {
       const z = this.list[zi]!;
       z.isInLanternLight = isInsideLanternLight(z.x, z.y, this.lanterns);
       z.spikeCooldownSec = Math.max(0, z.spikeCooldownSec - dt);
+      this.tickStatusTimers(z, dt);
 
       const key = defenseTileKey(Math.floor(z.x / TILE_SIZE), Math.floor(z.y / TILE_SIZE));
       const defense = ctx.placedDefenses.get(key);
@@ -236,12 +243,25 @@ export class ZombieHorde {
     return spikeWear ?? NO_WEAR;
   }
 
+  /** The chains' slow only starts to run out once the hold is over. */
+  private tickStatusTimers(z: ActiveZombie, dt: number): void {
+    const tick = (sec: number): number => (sec - dt > 1e-6 ? sec - dt : 0);
+    if (z.holdSec > 0) {
+      z.holdSec = tick(z.holdSec);
+    } else {
+      z.slowSec = tick(z.slowSec);
+    }
+    z.stunSec = tick(z.stunSec);
+    z.haltSec = tick(z.haltSec);
+  }
+
   scaleDamageInLight(z: ActiveZombie, damage: number): number {
     return computeDamageAgainstZombie(damage, z.stats.archetypeId, null, z.isInLanternLight);
   }
 
   private resolveZombieSpeed(z: ActiveZombie): number {
-    if (!z.isOnSpikes && !z.isInLanternLight) {
+    const isChainSlowed = z.slowSec > 0;
+    if (!z.isOnSpikes && !z.isInLanternLight && !isChainSlowed) {
       return z.stats.speedPx;
     }
     return applySpeedModifiers(
@@ -249,6 +269,7 @@ export class ZombieHorde {
       [
         z.isOnSpikes ? 1 - DEFENSES.iron_spikes.slowPct : 1,
         z.isInLanternLight ? 1 - DEFENSES.lantern_post.slowPct : 1,
+        isChainSlowed ? 1 - CHAINS_SLOW_PCT : 1,
       ],
       ZOMBIE_ARCHETYPES[z.stats.archetypeId].speedPx,
     );
@@ -319,8 +340,10 @@ export class ZombieHorde {
       let moveVx = 0;
       let moveVy = 0;
       let holdingToSpit = false;
+      const isStunned = z.stunSec > 0;
+      const isRooted = isStunned || z.holdSec > 0 || z.haltSec > 0;
 
-      if (z.stats.archetypeId === 'blight_spitter') {
+      if (z.stats.archetypeId === 'blight_spitter' && !isStunned) {
         const inRange = distToPlayer <= (z.stats.attackRangePx ?? 0);
         const hasLos =
           inRange &&
@@ -351,7 +374,7 @@ export class ZombieHorde {
         }
       }
 
-      if (!holdingToSpit && this.flowField !== null) {
+      if (!holdingToSpit && !isRooted && this.flowField !== null) {
         const flowDir = sampleFlowDirection(
           this.flowField,
           this.map,
@@ -417,9 +440,10 @@ export class ZombieHorde {
       if (
         z.stats.archetypeId !== 'blight_spitter' &&
         z.attackCooldownSec <= 0 &&
+        z.stunSec <= 0 &&
         isTouching(z, keeper)
       ) {
-        hurt.hurt(z.stats.damage);
+        hurt.hurt(weakenDamage(z.stats.damage, z.isWeakened));
         z.attackCooldownSec = z.stats.attackCooldownSec;
       }
     }
@@ -431,11 +455,35 @@ export class ZombieHorde {
     }
   }
 
-  push(z: ActiveZombie, angleRad: number, knockbackPx: number): void {
-    const impulse =
-      computeKnockbackImpulse(knockbackPx, z.stats.knockbackResistance) * KNOCKBACK_VELOCITY_MULT;
+  /** Chained zombies cannot be pushed. */
+  push(
+    z: ActiveZombie,
+    angleRad: number,
+    knockbackPx: number,
+    { ignoreResistance = false }: { readonly ignoreResistance?: boolean } = {},
+  ): void {
+    if (z.holdSec > 0) {
+      return;
+    }
+    const resistance = ignoreResistance ? 0 : z.stats.knockbackResistance;
+    const impulse = computeKnockbackImpulse(knockbackPx, resistance) * KNOCKBACK_VELOCITY_MULT;
     z.knockVx += Math.cos(angleRad) * impulse;
     z.knockVy += Math.sin(angleRad) * impulse;
+  }
+
+  /** Roots a zombie for the chains, or stops it dead for a stun. */
+  root(z: ActiveZombie, holdSec: number, slowSec: number): void {
+    z.holdSec = holdSec;
+    z.slowSec = slowSec;
+    z.knockVx = 0;
+    z.knockVy = 0;
+  }
+
+  stun(z: ActiveZombie, stunSec: number): void {
+    z.stunSec = stunSec;
+    z.spitWindupSec = 0;
+    z.knockVx = 0;
+    z.knockVy = 0;
   }
 
   killAt(index: number, rareSpadePool: readonly RareToolId[]): void {

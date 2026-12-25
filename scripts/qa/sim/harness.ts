@@ -17,6 +17,7 @@ import { createNightSpawnerState } from '../../../src/game/core/spawner';
 import { refreshUnlockedZones } from '../../../src/game/scenes/gameplay/runState';
 
 export type Scenario = (sim: Sim) => void | Promise<void>;
+export type PagePoint = { clientX: number; clientY: number };
 
 const FRAME_MS = 1000 / 60;
 
@@ -240,6 +241,53 @@ async function boot() {
             },
       );
     },
+    /** Page position of a world point; the camera is brought up to date first. */
+    onScreen(x: number, y: number): PagePoint {
+      const camera = scene.cameras.main;
+      camera.preRender();
+      const rect = game.canvas.getBoundingClientRect();
+      const scale = rect.width / scene.scale.width;
+      return {
+        clientX: rect.left + (x - camera.worldView.x) * camera.zoom * scale,
+        clientY: rect.top + (y - camera.worldView.y) * camera.zoom * scale,
+      };
+    },
+    /** A real mouse event; `target` other than the canvas stands for a HUD button. */
+    mouse(type: 'mousemove' | 'mousedown' | 'mouseup', at: PagePoint, button = 0, target: Element = game.canvas) {
+      const held = type === 'mouseup' || type === 'mousemove' ? 0 : button === 2 ? 2 : 1;
+      target.dispatchEvent(
+        new MouseEvent(type, {
+          ...at,
+          screenX: at.clientX,
+          screenY: at.clientY,
+          button,
+          buttons: held,
+          bubbles: true,
+        }),
+      );
+    },
+    touch(type: 'touchstart' | 'touchmove' | 'touchend', identifier: number, at: PagePoint) {
+      const target = game.canvas;
+      const point = new Touch({ identifier, target, ...at, pageX: at.clientX, pageY: at.clientY });
+      target.dispatchEvent(
+        new TouchEvent(type, {
+          changedTouches: [point],
+          touches: type === 'touchend' ? [] : [point],
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    },
+    /** A short key press, seen by the next frame. */
+    tapKey(key: string, hold = false) {
+      const keyCode = key.toUpperCase().charCodeAt(0);
+      const send = (type: string) =>
+        window.dispatchEvent(new KeyboardEvent(type, { key, keyCode, bubbles: true }));
+      send('keydown');
+      frame();
+      if (!hold) send('keyup');
+    },
+
     useRealInput() {
       scene.inputManager.sample = realSample;
     },

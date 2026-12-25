@@ -14,6 +14,7 @@ export interface SkillDefinition {
   cooldownSec: number;
   manaCost: number;
   rangePx: number;
+  /** Radius of a circle, or half the width of an aimed line. */
   radiusPx: number;
   basePower: number;
   durationSec: number;
@@ -98,9 +99,10 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     cooldownSec: 9.5,
     manaCost: 15,
     rangePx: 896,
-    radiusPx: 40,
+    radiusPx: 20,
     basePower: 95,
     durationSec: 0.25,
+    knockbackPx: 190,
     description: 'Aimed shot through every zombie in line: 95 damage and a push nothing resists.',
     upgradeNotes: ['+25% damage', '+25% damage'],
   },
@@ -119,6 +121,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     radiusPx: 224,
     basePower: 220,
     durationSec: 3.0,
+    knockbackPx: 30,
     description: '3 s hail of silver in a large circle: 220 damage in total and heavy pushes.',
     upgradeNotes: ['+25% damage', '+25% damage'],
   },
@@ -172,7 +175,7 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     cooldownSec: 8.0,
     manaCost: 30,
     rangePx: 832,
-    radiusPx: 64,
+    radiusPx: 32,
     basePower: 80,
     durationSec: 0.3,
     description: 'Aimed holy beam through zombies and walls: 80 damage.',

@@ -16,6 +16,8 @@ export interface NightFlowActions {
   syncHud(): void;
   exitBuildMode(): void;
   applyDefenseWear(wear: DefenseWearResult): void;
+  /** Drops an aimed skill that was targeted or confirmed. */
+  clearAim(): void;
 }
 
 /** From the Chapel Bell to the next Dawn, or to the end of the run. */
@@ -139,6 +141,7 @@ export class NightFlow {
   }
 
   completeDawn(peaceful: boolean): void {
+    this.actions.clearAim();
     this.nightCombat.reset();
     this.skills.reset();
     const nextDay = startNextDay(
@@ -176,6 +179,7 @@ export class NightFlow {
   }
 
   gameOver(): void {
+    this.actions.clearAim();
     this.nightCombat.reset();
     this.view.setHurt(0, 0);
     this.run.zombiesRemaining = 0;

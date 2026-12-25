@@ -185,7 +185,7 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
     - *Hallowed Chains (Crowd Control):* Holds zombies inside a chosen target area, then slows them; at Lv 3 the chains also deal damage every second.
 - **Tactical Pause Targeting (Aimed Skills):**
   - Triggering an aimed/AoE skill **pauses the game** and overlays a targeting reticle/area preview.
-  - The player selects the desired target area/direction (click on desktop, tap/drag on mobile) and confirms (or cancels without spending Mana/cooldown), at which point the skill fires and real-time combat resumes.
+  - The player selects the desired target area/direction (click on desktop, tap/drag on mobile) and confirms (or cancels without spending Mana/cooldown), at which point the skill fires and real-time combat resumes. The Keeper turns towards the target.
   - Instant self-centered or directional melee skills (e.g., *Shovel Sweep*, *Sanctuary Ward*) execute immediately without interrupting flow.
 
 ### 6.3 Free-Placed Graveyard Defenses (Daytime Building Bar)

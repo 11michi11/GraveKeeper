@@ -2174,3 +2174,35 @@ button.item-slot:hover {
     min-height: 40px;
   }
 }
+
+/* Targeting on touch: beside the centred skill bar, also on the narrowest screen. */
+.target-buttons {
+  position: absolute;
+  right: max(6px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+}
+
+.target-btn {
+  pointer-events: auto;
+  width: calc(72 * var(--u));
+  min-height: max(56px, calc(56 * var(--u)));
+  padding: 0;
+  border-width: 2px;
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+}
+
+.target-cast {
+  background: linear-gradient(180deg, #3f6b3a 0%, #2b4a2a 100%);
+  border-color: var(--accent-gold);
+  color: #f7e4b4;
+}
+
+.target-cancel {
+  background: #3a2a2e;
+  border-color: #7d5a60;
+  color: #e6cdd0;
+}

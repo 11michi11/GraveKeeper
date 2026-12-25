@@ -4,12 +4,14 @@ import {
   checkSkillCast,
   FAN_VOLLEY_SHOTS,
   getFanVolleyAngle,
+  getPowerMult,
   getSkillStats,
   getWaitSec,
   IDLE_SKILL_RUNTIME,
   isInShovelArc,
   startSkill,
   stepSkillRuntime,
+  weakenDamage,
 } from '../src/game/core/skills';
 
 describe('skills', () => {
@@ -94,5 +96,14 @@ describe('skills', () => {
     expect(angles[0]).toBeCloseTo(1 - Math.PI / 6, 6);
     expect(angles[3]).toBeCloseTo(1, 6);
     expect(angles[6]).toBeCloseTo(1 + Math.PI / 6, 6);
+  });
+});
+
+describe('aimed skill effects', () => {
+  it('scales damage by a quarter per level and weakens hits in a flare', () => {
+    expect([1, 2, 3].map(getPowerMult)).toEqual([1, 1.25, 1.5]);
+    expect(weakenDamage(22, false)).toBe(22);
+    expect(weakenDamage(22, true)).toBe(17);
+    expect(weakenDamage(12, true)).toBe(9);
   });
 });

@@ -67,6 +67,8 @@ export interface HudSnapshot {
   /** Shows a dot on the Keeper button. */
   hasUnseenGear: boolean;
   skillSlots: [SkillSlotHud, SkillSlotHud, SkillSlotHud, SkillSlotHud];
+  /** The aimed skill whose target is being picked; the field stands still meanwhile. */
+  targetingSkillId: SkillId | null;
 }
 
 export interface FuneralTierOption {

@@ -61,7 +61,9 @@ export function App({ bridge }: AppProps) {
       }
 
       const kind = current.activeDialog?.kind;
-      if (
+      if (!kind && current.hud.targetingSkillId !== null) {
+        bridge.dispatchIntent({ type: 'CANCEL_SKILL_TARGET' });
+      } else if (
         kind === 'funeral' ||
         kind === 'occupiedGrave' ||
         kind === 'tilePicker' ||

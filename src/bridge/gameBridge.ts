@@ -55,6 +55,7 @@ export function createInitialHudSnapshot(): HudSnapshot {
     zombiesRemaining: 0,
     canStartNight: false,
     inputMode: 'desktop',
+    targetingSkillId: null,
     skillSlots: [
       createEmptySkillSlot(0),
       createEmptySkillSlot(1),

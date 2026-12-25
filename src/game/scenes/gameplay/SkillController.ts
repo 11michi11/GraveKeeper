@@ -1,5 +1,11 @@
 import type { GameBridge, SkillSlotHud } from '../../../bridge';
-import { SKILLS, type InputState, type SkillSlotIndex, type Vec2 } from '../../../data';
+import {
+  SKILLS,
+  type InputState,
+  type SkillId,
+  type SkillSlotIndex,
+  type Vec2,
+} from '../../../data';
 import {
   absorbDamage,
   checkSkillCast,
@@ -34,10 +40,32 @@ export class SkillController {
     private readonly bridge: GameBridge,
     private readonly view: KeeperView,
     private readonly syncHud: () => void,
+    /** A ready aimed skill was pressed: the player picks the target first. */
+    private readonly beginTargeting: (skillId: SkillId, level: number) => void,
   ) {}
 
   press(slot: SkillSlotIndex): void {
     this.pressedSlot = slot;
+  }
+
+  /** The slot pressed since the last frame, for frames in which no skill runs. */
+  takePress(): SkillSlotIndex | null {
+    const slot = this.pressedSlot;
+    this.pressedSlot = null;
+    return slot;
+  }
+
+  isReady(skillId: SkillId): boolean {
+    return checkSkillCast(this.runtime, skillId, this.run.keeper.mana) === 'ready';
+  }
+
+  /** Spends the Mana and starts the cooldown. */
+  pay(skillId: SkillId, level: number, rollAngleRad = 0): void {
+    this.runtime = startSkill(this.runtime, skillId, level, rollAngleRad);
+    this.run.keeper.mana -= SKILLS[skillId].manaCost;
+    this.hudTimerSec = SKILL_HUD_INTERVAL_SEC;
+    this.rollGhostTimerSec = 0;
+    this.syncHud();
   }
 
   /** Runs a night frame. Returns the skill cast now if it attacks zombies right away. */
@@ -89,9 +117,7 @@ export class SkillController {
       cooldownRemainingSec: skillId ? getWaitSec(this.runtime, skillId) : 0,
       cooldownTotalSec: skillId ? getSkillStats(skillId, level).cooldownSec : 0,
       manaCost: skill?.manaCost ?? 0,
-      isReady:
-        skillId !== null &&
-        checkSkillCast(this.runtime, skillId, this.run.keeper.mana) === 'ready',
+      isReady: skillId !== null && this.isReady(skillId),
       isTargeting: false,
     };
   }
@@ -122,15 +148,13 @@ export class SkillController {
     }
   }
 
-  /** Pays for and starts the skill in a slot. Returns it if it attacks zombies right away. */
+  /**
+   * Uses the skill in a slot: instant ones start now, aimed ones begin targeting.
+   * Returns it if it attacks zombies right away.
+   */
   private useSlot(slot: SkillSlotIndex, move: Vec2): SkillAttack | null {
     const skillId = this.run.day.skillLoadout[slot];
     if (skillId === null) {
-      return null;
-    }
-    // TEMPORARY until Milestone 5, step 3
-    if (SKILLS[skillId].targeting !== 'instant') {
-      this.bridge.pushToast('Aimed skills work in the next test version', 'info');
       return null;
     }
     const check = checkSkillCast(this.runtime, skillId, this.run.keeper.mana);
@@ -142,15 +166,15 @@ export class SkillController {
     }
 
     const level = this.run.day.skillLevels[skillId] ?? 1;
+    if (SKILLS[skillId].targeting !== 'instant') {
+      this.beginTargeting(skillId, level);
+      return null;
+    }
     const isWalking = Math.hypot(move.x, move.y) > 0.1;
     const rollAngleRad = isWalking
       ? Math.atan2(move.y, move.x)
       : FACING_ANGLES[this.run.keeper.facing];
-    this.runtime = startSkill(this.runtime, skillId, level, rollAngleRad);
-    this.run.keeper.mana -= SKILLS[skillId].manaCost;
-    this.hudTimerSec = SKILL_HUD_INTERVAL_SEC;
-    this.rollGhostTimerSec = 0;
-    this.syncHud();
+    this.pay(skillId, level, rollAngleRad);
     return skillId === 'shovel_sweep' || skillId === 'fan_volley' ? { skillId, level } : null;
   }
 }

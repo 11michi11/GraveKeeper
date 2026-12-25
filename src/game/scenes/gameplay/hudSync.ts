@@ -1,5 +1,5 @@
-import type { GameBridge } from '../../../bridge';
-import { KEEPER_BASE_STATS, type DefenseType } from '../../../data';
+import type { GameBridge, HudSnapshot } from '../../../bridge';
+import { KEEPER_BASE_STATS, type DefenseType, type SkillId } from '../../../data';
 import { canStartNight, getFuneralDurationHours, isDuskReached } from '../../core/dayLoop';
 import { getDefenseCount } from '../../core/defenses';
 import { getMaxMana } from '../../core/gear';
@@ -14,6 +14,7 @@ export function syncHud(
   skills: SkillController,
   activeBuildDefense: DefenseType | null,
   fps: number,
+  targetingSkillId: SkillId | null,
 ): void {
   const durationHours = getFuneralDurationHours(
     run.day.funeralToolLevel,
@@ -36,7 +37,10 @@ export function syncHud(
     shieldHp: Math.ceil(skills.shieldHp),
     potions: run.day.potions,
     hasUnseenGear: run.day.hasUnseenGear,
-    skillSlots: [skills.hudSlot(0), skills.hudSlot(1), skills.hudSlot(2), skills.hudSlot(3)],
+    targetingSkillId,
+    skillSlots: [skills.hudSlot(0), skills.hudSlot(1), skills.hudSlot(2), skills.hudSlot(3)].map(
+      (slot) => ({ ...slot, isTargeting: slot.skillId !== null && slot.skillId === targetingSkillId }),
+    ) as HudSnapshot['skillSlots'],
     gold: run.day.wallet.gold,
     faith: run.day.wallet.faith,
     relics: run.day.wallet.relics,

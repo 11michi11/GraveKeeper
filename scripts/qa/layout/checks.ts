@@ -15,6 +15,7 @@ const HUD_GROUPS = [
   '.vitals-group',
   '.build-bar',
   '.action-bar',
+  '.target-buttons',
 ];
 const TEXT_BOXES = 'button, h2, h3, p, li, span, strong, label, .vital-bar';
 

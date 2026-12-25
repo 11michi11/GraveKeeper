@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameBridge, HudSnapshot } from '../../bridge';
-import type { DefenseType, LightingMood } from '../../data';
+import { SKILLS, type DefenseType, type LightingMood } from '../../data';
 import {
   isDocumentFullscreen,
   isFullscreenSupported,
@@ -8,6 +8,8 @@ import {
   toggleDocumentFullscreen,
 } from '../fullscreen';
 import { ItemIcon } from './ItemIcon';
+import { onPress } from './onPress';
+import { TargetingButtons } from './TargetingButtons';
 
 interface HudOverlayProps {
   hud: HudSnapshot;
@@ -94,26 +96,6 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/**
- * Fires as soon as a finger or mouse button goes down. Phones send no click for a second finger
- * while the thumbs hold the sticks, so combat buttons cannot rely on clicks; those still work
- * for the keyboard.
- */
-function onPress(action: () => void) {
-  return {
-    onPointerDown: (e: PointerEvent) => {
-      if (e.button === 0) {
-        action();
-      }
-    },
-    onClick: (e: MouseEvent) => {
-      if (e.detail === 0) {
-        action();
-      }
-    },
-  };
-}
-
 // TEMPORARY QA: performance recorder — remove after performance work
 function DevPerfControls({ hud, bridge }: HudOverlayProps) {
   const [copyLabel, setCopyLabel] = useState('Copy report');
@@ -190,6 +172,8 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
   const isDuskReady = hud.phase === 'day' && hud.canStartNight && hud.isDusk;
   const activeLightOverride = hud.devLightingOverride ?? null;
   const fpsValue = Math.max(0, Math.round(hud.fps));
+
+  const isTargeting = hud.targetingSkillId !== null;
 
   const activeBuildLabel =
     hud.activeBuildDefense === 'iron_spikes'
@@ -415,6 +399,12 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
             </div>
           )}
 
+          {isTargeting && isDesktop && (
+            <div class="build-hint-pill target-hint" role="status">
+              Left-click: cast · Right-click: cancel
+            </div>
+          )}
+
           <div class="vitals-group">
             <div class="vital-bar" aria-label={`HP ${hud.hp} of ${hud.maxHp}`}>
               <div class="vital-fill vital-hp" style={{ width: `${hpPct}%` }} />
@@ -483,7 +473,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
               <button
                 type="button"
                 class="potion-btn potion-hp"
-                disabled={hud.potions.hp <= 0}
+                disabled={hud.potions.hp <= 0 || isTargeting}
                 aria-label="Use HP Potion"
                 {...onPress(() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' }))}
               >
@@ -505,7 +495,11 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
                       class={`skill-slot ${slot.isTargeting ? 'is-targeting' : ''} ${
                         slot.skillId ? '' : 'is-empty'
                       }`}
-                      disabled={!slot.skillId || !slot.isReady}
+                      disabled={
+                        !slot.skillId ||
+                        !slot.isReady ||
+                        (isTargeting && SKILLS[slot.skillId].targeting === 'instant')
+                      }
                       {...onPress(() =>
                         bridge.dispatchIntent({ type: 'USE_SKILL', slotIndex: slot.slotIndex }),
                       )}
@@ -524,7 +518,7 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
               <button
                 type="button"
                 class="potion-btn potion-mana"
-                disabled={hud.potions.mana <= 0}
+                disabled={hud.potions.mana <= 0 || isTargeting}
                 aria-label="Use Mana Potion"
                 {...onPress(() =>
                   bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'mana' }),
@@ -538,6 +532,8 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
           )}
         </div>
       </footer>
+
+      {isTargeting && !isDesktop && <TargetingButtons bridge={bridge} />}
     </div>
   );
 }

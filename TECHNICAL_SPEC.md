@@ -108,6 +108,7 @@ All control schemes map into a single per-frame `InputState` contract:
   - `runState.ts` — One plain data object for the current run (phase, day state, open Zones, Keeper, stats), shared by the scene modules and reset in place. After changing the unlocked Zone or a QA toggle, call `refreshUnlockedZones`. Combat modules never see it.
   - `KeeperView.ts` — Keeper sprite, shadow, hurt blink, aim line, stick overlay, and area name.
   - `SkillController.ts` — Pressed slot, running skills, cooldowns, shield, and the skill bar data.
+  - `TargetingController.ts` — Pause-to-aim: chosen skill, target point, preview. Mana and cooldown are spent only on confirm.
   - `hudSync.ts` — Pushes the whole run to the HUD.
   - `nightFlow.ts` — Begin Night, applying a combat frame to the run, Dawn, and Game Over.
 
@@ -127,6 +128,7 @@ All control schemes map into a single per-frame `InputState` contract:
       - `src/game/core/shop.ts` — One quote function and one purchase function for all four stations; the UI and the game use the same rules.
       - `src/game/core/bodyCollision.ts` — Solid circular bodies: blocks the Keeper's steps at zombies, separates overlapping zombies without entering walls, and tests contact.
       - `src/game/core/skills.ts` — Skill numbers by level, cooldowns, holy shield, roll, shovel arc, and volley fan.
+      - `src/game/core/aimedSkills.ts` — Aimed skills: range clamp, circle and line hit tests, wall cut-off, and damage per tick. Preview and combat both use it, so they always agree.
       - `src/game/core/defenses.ts` — Defense stats by level, wear, nightly lantern burn-down, and lantern light checks.
     - **Scene Combat Manager (`src/game/systems/NightCombatManager.ts`):** Orchestrates projectiles, zombies, pickups, floating damage numbers (`1.0 s` rise & fade), always-visible zombie HP bars, Gravekeeper hit flash / screen shake / `0.6 s` invulnerability frames, off-screen last-zombie directional indicator, twin-stick firing (no auto-aim), and the signal that Dawn may come. It keeps the frame order and the spawner; its parts live in `src/game/systems/combat/`, each importing only from files above it in this list (no cycles):
       - `types.ts` — Contexts, results, and `ActiveZombie`.
@@ -136,6 +138,8 @@ All control schemes map into a single per-frame `InputState` contract:
       - `Projectiles.ts` — Bullets, bile, and the fire cooldown.
       - `overlays.ts` — Grave telegraphs and the last-zombie arrow.
       - `skills/instantSkills.ts` — Shovel sweep and fan volley.
+      - `skills/lineSkills.ts` — Gravebreaker Shot and Consecrated Bolt.
+      - `skills/areaSkills.ts` — Hallowed Chains, Lantern Flare, Lead Tempest, and Divine Judgment; owns the active ground areas.
     - **Chapel Foundation Collision & Translucent Roof Occlusion (`src/data/mapLayout.ts`, `GameplayScene`):** The Chapel's solid collision footprint covers its actual **`8×4` stone foundation (`x = 44..51, y = 44..47`)**, keeping the visual Chapel sprite positioned identically (`chapelBottomY` at `y = 48`) so the courtyard flooring behind it (`y = 42..43`, total `4` north rows `y = 40..43`) is walkable. When the Keeper walks behind the Chapel's upper roofline/spire, the Chapel sprite smoothly crossfades to **translucent occlusion (`alpha ~0.48`)** so the player remains clearly visible. The 5 stations follow the same rule: `mapLayout.ts` marks only their front base row as `STATION`, the row behind as walkable `CHAPEL_FLOOR` that keeps its `stationId`, and `GraveyardRenderer.updateStructureOcclusion` fades the Chapel and stations alike.
   - **Object Lifetime:** Projectiles, sparks, and muzzle flashes are plain data drawn into shared `Graphics` objects. Zombies, pickups, and floating combat text are Phaser objects created and destroyed as needed. They are not pooled; add pooling only if crowded nights stutter in a performance recording.
 - **Collision Layers:** Separate Phaser Arcade Physics groups for `player`, `enemies`, `playerProjectiles`, `enemyProjectiles`, `worldObstacles`, and `pickups/interactables` to keep collision checks fast and explicit.
@@ -149,7 +153,7 @@ The DOM UI container sits directly over the full-viewport Phaser canvas:
 #### Required UI Regions
 1. **Resources Bar (Top):** Compact top-screen HUD displaying Day/Night clock, active resource counts, Nights Survived, Begin Night trigger, Keeper Screen button, and Pause menu.
 2. **Vitals & Context-Sensitive Bottom Bar:** Centered along the bottom edge with safe clearance from mobile left/right thumb stick zones. Stacks prominent **HP (left) and Mana (right)** bars matched to the exact width of the bottom bar directly above the action bar. During **Day**, hides combat potions & skill slots and renders the **Daytime Building Bar** (selectable defense slots: Iron Spikes, Lantern Post with inventory counts; placing one structure exits Build Mode immediately). During **Night**, switches back to the full **Combat Skill Bar** (`[HP Pot] [S1–S4] [MP Pot]`, cooldown overlays, Mana costs, touch targets `>= 44×44px`, desktop hotkey hints).
-3. **Action Dialogs:** Contextual overlay cards/modals for narrative prompts, interactable choices, or upgrade actions, all built on the shared `DialogFrame` component (title bar with red X, opening-tap guard). The Blacksmith and the Keeper Screen share `InventoryGrid` and `ItemDialog`; item texts and before/after numbers come from `src/ui/itemInfo.ts`. Opening an action dialog cleanly suspends combat input (and pauses or slows the simulation as defined by gameplay specs).
+3. **Action Dialogs:** Contextual overlay cards/modals for narrative prompts, interactable choices, or upgrade actions, all built on the shared `DialogFrame` component (title bar with red X, opening-tap guard). The Blacksmith and the Keeper Screen share `InventoryGrid` and `ItemDialog`; item texts and before/after numbers come from `src/ui/itemInfo.ts`. `TargetingButtons` are Cast and Cancel for touch; combat buttons react to the touch itself through `onPress.ts`. Opening an action dialog cleanly suspends combat input (and pauses or slows the simulation as defined by gameplay specs).
 
 #### Bridge Communication Rules
 - **Game → UI (State Snapshots & Events):** Emit updates only when values change or at a throttled cadence (e.g., 10–15 Hz for smooth cooldown bars) rather than triggering DOM updates on every 60 FPS frame.

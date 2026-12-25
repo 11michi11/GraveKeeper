@@ -70,7 +70,7 @@ flowchart LR
 - [x] **Step 3 — Keeper Screen:** Equipment and Skills tabs, own copies of guns, selling guns; shops only sell and upgrade.
 - [x] **Code split before Step 4:** steps S1–S3 and C1–C3 of [docs/REFACTORING_PLAN.md](docs/REFACTORING_PLAN.md) (moves code, no behaviour change). S4 and S5 can wait.
 - [x] **Step 3b — Blacksmith & inventory redesign** (own session, after the code split): Sacrificial Altar opens at the altar; RPG-style Blacksmith with Shop and Upgrade tabs, inventory grid, item dialog, drag and drop; the same grid on the Keeper Screen; leveled spikes and lanterns; 5 rare spades; sale price 50% of value. Item names stand in for icons.
-- [ ] **Step 4 — Aimed Skills:** pause-to-aim and the other 6 skills.
+- [x] **Step 4 — Aimed Skills:** pause-to-aim and the other 6 skills.
 
 ### Deliverables
 - **Daytime Station Dialogs (`src/ui/dialogs/`, built on `DialogFrame` and its dialog rules):**

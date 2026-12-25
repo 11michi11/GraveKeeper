@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–43 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -34,9 +34,9 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - Mist is drawn on the GPU (the processor version was the cause of ~20 FPS on the user's desktop). The ground is repainted after a lost graphics context.
 - Zombies, pickups and floating text are not pooled. Build pooling only if crowded nights stutter.
 
-### M5 — Stations, skills, Keeper Screen (steps 1–3b of 4)
+### M5 — Stations, skills, Keeper Screen (all steps built)
 - Shops for guns, spades, potions, defenses and skills. Iron Spikes and Lantern Posts work in combat (moved here from M6).
-- 10 skills can be learned and upgraded (Lv 1–3). The 4 instant skills work; the 6 aimed skills only show a message.
+- 10 skills can be learned and upgraded (Lv 1–3). All 10 work; the 6 aimed ones freeze the night while the player picks the target.
 - Keeper Screen (Equipment and Skills tabs): changes only by day, view-only at night. One gun is carried per night.
 - Shops only sell and upgrade. Gun copies are allowed, each with its own level. Rare guns can drop again; a rare spade only while it is not owned.
 - The Blacksmith has Shop and Upgrade tabs beside the inventory grid, with an item dialog and drag and drop for the mouse. The Keeper Screen uses the same grid.
@@ -64,7 +64,7 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 | **M2.5 — Hi-Bit Graphics** | Done in code; some Nano Banana art still pending |
 | **M3 — Day Loop, Funerals & Zones** | Done |
 | **M4 — Night Combat & Dawn Loop** | Done (full loop confirmed by playtest) |
-| **M5 — Stations, Skills & Pause-to-Aim** | In progress: steps 1–2 playtested, steps 3 and 3b await playtest, step 4 not started |
+| **M5 — Stations, Skills & Pause-to-Aim** | All steps built; steps 1–3b playtested, step 4 awaits playtest |
 | **M6 — Audio** | Planned (defenses moved to M5, lighting already done) |
 | **M7 — Saves, PWA & Polish** | Planned (PWA install and fullscreen already done) |
 
@@ -73,28 +73,26 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills work in the next test version" message in `SkillController.useSlot`. Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
+1. Fix what the step 4 playtest finds, then integrate the approved Orders 5 and 6 (Blight Spitter, Dread Brute), then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
-- Playtest step 3b (Entry 40): Blacksmith and Keeper Screen on a real phone (taps, scrolling the grid) and with a real mouse (drag and drop).
-- Playtest Entry 42: messages, Sanctuary Ward, names in the boxes, drag and drop on the Equipment tab.
+- Playtest step 4 (Entry 43): aimed skills with a mouse and on a real phone.
 - Where exactly do collisions at wall ends feel wrong? (Idea 6 in `IDEAS_TO_EXPLORE.md`)
-- Generate the remaining 10 Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md); Orders 5 and 6 (Blight Spitter, Dread Brute) are next.
-- Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
+- Generate the remaining Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md).
 
 **Art (Nano Banana, sample and approve first; prompts in [ORDERS.md](docs/art-samples/ORDERS.md))**
-- Zombie sheets for Blight Spitter and Dread Brute (now tinted and scaled Shamblers).
+- Zombie sheets for Blight Spitter and Dread Brute: approved, not integrated (now tinted and scaled Shamblers).
 - Keeper shooting animation, and a Keeper portrait (now the enlarged sprite).
 - Grave tiers 4 and 5 (now tier 3 art), and `1×2` / `2×2` graves (now enlarged `1×1` art).
 - Final ivy for the vertical Zone 1 walls ([order](docs/art-samples/zone1-vertical-ivy/nano_banana_brief.md)); the current one is an approved placeholder.
 - 10 skill icons (now names).
+- Skill effects of all 10 skills (now simple shapes drawn by code; no order written yet). The targeting preview stays drawn by code.
 - Pickups on the ground, bile and the money symbols (now drawn by code or CSS; never listed before).
 - App icon (now a placeholder made from the Chapel medallion).
 
 **Testing and known gaps**
-- Nothing tested on a real phone since Entry 26, including the third-finger skill tap, the camera cutout fix, ground repaint and Entry 34.
+- Not confirmed on a real phone: the third-finger skill tap, the camera cutout fix, ground repaint, and Entry 43. The user playtested steps 3b, Entry 34 and Entry 42 with no problems.
 - A crowded night and long sessions (heat) were not measured with the performance recorder.
-- Pausing or opening a dialog does not pause sprite animations and tweens (seen in the code, not reproduced). Step 4 needs them frozen.
 - Never decided: moving the lighting to the GPU (Entry 25).
 - Minor: the top ~6 px of a Dread Brute's head cannot be hit when it stands right below a wall. Courtyard lantern posts can be walked through.
 
@@ -104,15 +102,32 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 42):**
+**Latest Verified Build (Entry 43):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **26 test files, 233/233 tests passing**
-- `npm run qa:layout`: **1475 views, 198 action checks pass**; `npm run qa:sim`: **14 scenarios, 236 checks pass**
+- `vitest run`: **27 test files, 240/240 tests passing**
+- `npm run qa:layout`: **1480 views, 200 action checks pass**; `npm run qa:sim`: **22 scenarios, 354 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
 
 ---
 
-## Entry 42 — 2026-12-25 · Playtest Feedback: Messages, Ward, Item Names, Drag to Equip (DONE, awaiting playtest)
+## Entry 43 — 2026-12-25 · Milestone 5 Step 4: Pause-to-Aim and the 6 Aimed Skills (DONE, awaiting playtest)
+
+- The user approved: Lead Tempest bullets come from the casting spot and walls block them; its pushes are small; on phones a tap places the target and a drag moves it like a touchpad; skill effects are drawn by code as placeholders. Rules are in the specs (UI section 5, Data section 5).
+- **Shared rules:** `core/aimedSkills.ts` (range, circle and line hits, wall cut-off, damage per tick). Preview and combat both use it, so the preview shows the exact hit area. `radiusPx` of the two line skills is now half their width (Bolt 64 px wide, Gravebreaker 40 px).
+- **Combat:** `lineSkills.ts` and `areaSkills.ts`; hold, slow, stun, short stop and weakening are new fields on `ActiveZombie`.
+- **Targeting:** `TargetingController.ts`, a targeting mode in `InputManager`, Cast and Cancel buttons for touch, a hint line on desktop. Mana and cooldown are spent only on confirm. The temporary "next test version" message is gone.
+- **Freeze:** every pause, dialog and targeting stops sprite animations, tweens, mist, lantern flicker and lighting changes (`GameplayScene.setFrozen`, `visualTimeMs`).
+- Weakened zombie damage is rounded to whole numbers. Stunned zombies can still be pushed by new hits; only chained ones cannot.
+
+### Verification
+- All checks pass (see Latest Verified Build). New: a scenario per aimed skill, `targeting` and `targeting-touch`, and the HUD state `hud-targeting`. The determinism digest did not change.
+- Diffs read; pictures of all effects, the previews and the buttons on 5 screen sizes looked at.
+- After the review: a touch target now also starts inside the visible screen. This has no own scenario.
+- **Limits:** nothing was tested on a real phone. Effects look dim in dark places. Gravebreaker aimed at a wall right in front of the Keeper shows only a tiny box, which is correct but may look like a bug.
+
+---
+
+## Entry 42 — 2026-12-25 · Playtest Feedback: Messages, Ward, Item Names, Drag to Equip (DONE, playtested)
 
 - **Messages:** one at a time for 1.5 s, the others wait in a queue (`GameBridge.pushToast`, `App`). Repeats are skipped, waiting Relic messages are added up (`pushRelicToast`), texts have at most 45 characters. No message for a placed defense or a consecrated grave. A new run clears the queue. The short reasons inside the Blacksmith and Keeper Screen also last 1.5 s.
 - **Sanctuary Ward:** 10 / 12.5 / 15 s, shield still 35 / 44 / 53. The 10 s cooldown starts when the shield is gone; until then the skill bar shows the full 10 s. The speed bonus stays for the full time, also after the shield broke.
@@ -145,20 +160,3 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - All checks pass (see Latest Verified Build); the determinism digest did not change. Icons and Ghoul compared side by side with their references; no key colour is left at the edges, no half-transparent pixels, all 16 Ghoul frames stand on the same line.
 - The user accepted the Ghoul's walk from the moving preview.
 - **Limits:** nothing was tested on a real phone.
-
----
-
-## Entry 40 — 2026-12-25 · Milestone 5 Step 3b: Blacksmith and Inventory (DONE, awaiting playtest)
-
-- The user accepted all proposals of step 3b: the 3 new rare spades, their bonuses and values, no upgrades for rare spades, and the shop prices of spikes and lanterns.
-- **Altar:** opened for 40 Faith at the Sacrificial Altar; removed from the Chapel Altar. New scenario `sacrificial-altar`.
-- **Rules and data:** leveled spikes and lanterns, 5 rare spades used instead of the own spade, one sale rule for every item, `core/inventory.ts`. A grave remembers its rare spade (`rareToolId`). New scenario `rare-spades`.
-- **Blacksmith:** shared inventory grid and item dialog, Shop and Upgrade tabs, drag and drop with the mouse. Reasons for a refused drop appear inside the dialog, because toasts lie under it.
-- **Keeper Screen:** Equipment tab with the same grid. Equip the own spade again instead of "Put away". Supplies can be looked at but have no button.
-- `qa:layout` now also drives taps, drags, Esc and equipping (`layout/interact.ts`).
-
-### Verification
-- All checks pass (see Latest Verified Build). Pictures of the new screens looked at on phone and desktop sizes. Rules broken on purpose were reported by the new checks.
-- The determinism digest did not change and was not recorded again: the Zone 1 drop pool is the same 5 items in the same order.
-- **Limits:** drag and drop was only tested with simulated mouse events, and nothing on a real phone.
-- `zoneMist` (time limit) and `mapLayout` tests failed once each while all checks and browsers ran at the same time; both pass otherwise. Run the unit tests before the browser checks, not beside them.

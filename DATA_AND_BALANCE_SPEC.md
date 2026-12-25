@@ -210,12 +210,14 @@ Dropped rarely by slain zombies. The Blacksmith never offers them for sale, but 
 Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skill unlock per zone (**10 total skills**), scaling significantly in power for higher zones. Each learned skill can also be upgraded (`Lv 1 → Lv 3`) at its respective station.
 
 **Skill Upgrades (`Lv 1 → Lv 3`):**
-- **Damage skills:** `+25%` of the base damage per level.
+- **Damage skills:** `+25%` of the base damage per level (burning ground included).
 - **Sanctuary Ward:** `+25%` of the base shield (`35 / 44 / 53 HP`) and of the base duration (`10 / 12.5 / 15 s`) per level.
 - **Evade Roll:** cooldown `-1 s` per level.
 - **Hallowed Chains:** hold `+0.5 s` per level (`2.5 / 3.0 / 3.5 s`). At **Lv 3** the chains also deal **`20 DMG` per second** to every caught zombie while the hold lasts (3 hits, `60 DMG`).
 
-**Walls:** Martial shots (*Fan Volley*, *Gravebreaker Shot*, *Lead Tempest*) are stopped by walls like bullets. Spirit skills pass through walls. *Evade Roll* passes through zombies but not walls. **Learning a skill** puts it into the first free slot automatically.
+**Walls:** Martial shots (*Fan Volley*, *Gravebreaker Shot*, *Lead Tempest*) are stopped by walls like bullets. Spirit skills pass through walls. *Evade Roll* passes through zombies but not walls. *Gravebreaker Shot* ends at the first wall. The bullets of *Lead Tempest* come from where the Keeper stood when casting: a zombie behind a wall as seen from there is not hit. **Learning a skill** puts it into the first free slot automatically.
+
+**Aimed skills:** Cast ranges from the Keeper to the centre of the circle: *Hallowed Chains* `560 px`, *Lantern Flare* `600 px`, *Lead Tempest* `640 px`, *Divine Judgment* `680 px`. A circle hits every zombie whose ground shadow touches it. A line starts at the Keeper's chest, like bullets, and hits every zombie whose body it touches. Damage over time lands every `0.5 s`, for *Hallowed Chains* every `1 s`. Lantern Post light raises skill damage as usual. All running effects end at Dawn, on death and with a new run.
 
 ### 5.1 Martial Skills (Weapons Master — Gold)
 
@@ -224,18 +226,18 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 | **1** | **Shovel Sweep** | Instant (Aim Cone) | `45 Gold` | `4.0 s` | `0` | `140°` melee arc (`128 px` reach); `24 DMG` + strong knockback. |
 | **2** | **Evade Roll** | Instant (Move Dir) | `110 Gold` | `5.5 s` | `0` | Quick `224 px` dash with `0.35 s` invulnerability frames; passes through enemies. |
 | **3** | **Fan Volley** | Instant (Aim Cone) | `210 Gold` | `7.0 s` | `10` | Fires a rapid 7-shot spread (`60°`) dealing `18 DMG` per shot with mild knockback. |
-| **4** | **Gravebreaker Shot** | **Pause-to-Aim (Line)** | `340 Gold` | `9.5 s` | `15` | High-caliber piercing line (`896 px`); `95 DMG` to all zombies in line, ignores knockback resistance (Brutes). |
-| **5** *(Endgame)* | **Lead Tempest** | **Pause-to-Aim (AoE Circle)** | `520 Gold` | `14.0 s` | `20` | Unleashes a `3.0 s` hail of silvered fire in a `224 px` radius (`220 total DMG` + heavy stagger/knockback). |
+| **4** | **Gravebreaker Shot** | **Pause-to-Aim (Line)** | `340 Gold` | `9.5 s` | `15` | High-caliber piercing line (`896 px` long, `40 px` wide); `95 DMG` to all zombies in line and a push as strong as *Shovel Sweep*, which ignores knockback resistance (Brutes). |
+| **5** *(Endgame)* | **Lead Tempest** | **Pause-to-Aim (AoE Circle)** | `520 Gold` | `14.0 s` | `20` | Unleashes a `3.0 s` hail of silvered fire in a `224 px` radius (`220 total DMG` in 10 hits). Each hit pushes a little (`~20 px`) away from the casting spot, so zombies stay in the circle, and stops walking for `0.15 s`. Brutes resist half of the push. The Keeper can walk and shoot meanwhile. |
 
 ### 5.2 Spirit Skills (Chapel Altar — Faith)
 
 | Unlock Zone | Skill Name | Targeting | Learn Cost | Cooldown | Mana | MVP Effect (Lv 1 Baseline) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1** | **Sanctuary Ward** | Instant (Self Buff) | `25 Faith` | `10.0 s` | `20` | Grants a `35 HP` holy shield and `+20%` move speed for `10.0 s`. The cooldown starts only when the shield is gone (time over or broken); until then the ward cannot be cast again. The speed lasts for the full time, also after the shield broke. |
-| **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `176 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. No damage before Lv 3. Held zombies cannot move but can still attack. |
+| **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `176 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. No damage before Lv 3. Held zombies cannot move or be pushed, but can still attack. Only zombies inside at the moment of casting are caught. |
 | **3** | **Consecrated Bolt** | **Pause-to-Aim (Line)** | `105 Faith` | `8.0 s` | `30` | Fires a piercing radiant beam (`832 px`, `64 px` wide) dealing `80 Holy DMG` to all struck enemies. |
-| **4** | **Lantern Flare** | **Pause-to-Aim (AoE Circle)** | `175 Faith` | `11.0 s` | `35` | Ignites a `192 px` zone for `4.5 s`, dealing `36 DPS` holy burn and weakening enemy damage by `25%`. |
-| **5** *(Endgame)* | **Divine Judgment** | **Pause-to-Aim (AoE Circle)** | `280 Faith` | `16.0 s` | `50` | Calls a pillar of dawn (`256 px` radius): `180 instant Holy DMG`, `2.0 s` stun, plus `40 DPS` consecrated ground for `4.0 s`. |
+| **4** | **Lantern Flare** | **Pause-to-Aim (AoE Circle)** | `175 Faith` | `11.0 s` | `35` | Ignites a `192 px` zone for `4.5 s`, dealing `36 DPS` holy burn and weakening enemy damage (hits and bile) by `25%`. Works on every zombie inside, also on those that walk in later. |
+| **5** *(Endgame)* | **Divine Judgment** | **Pause-to-Aim (AoE Circle)** | `280 Faith` | `16.0 s` | `50` | Calls a pillar of dawn (`256 px` radius): `180 instant Holy DMG`, `2.0 s` stun (no moving, no attacking), plus `40 DPS` consecrated ground for `4.0 s`, also for zombies that walk in later. |
 
 ---
 

@@ -11,6 +11,21 @@ const SHOVEL_CONTACT_PX = 28;
 export const WARD_SPEED_MULT = 1.2;
 export const FAN_VOLLEY_SHOTS = 7;
 const FAN_VOLLEY_SPREAD_RAD = Math.PI / 3;
+/** Hallowed Chains: the slow that follows the hold. */
+export const CHAINS_SLOW_PCT = 0.4;
+export const CHAINS_SLOW_SEC = 3;
+/** Lantern Flare: how much weaker hits and bile are inside it. */
+export const FLARE_WEAKEN_PCT = 0.25;
+
+/** Damage factor of skill level 1-3. */
+export function getPowerMult(level: number): number {
+  return 1 + Math.max(0, level - 1) * POWER_PER_LEVEL;
+}
+
+/** What a zombie's hit or bile does while the zombie is weakened. */
+export function weakenDamage(damage: number, isWeakened: boolean): number {
+  return isWeakened ? Math.round(damage * (1 - FLARE_WEAKEN_PCT)) : damage;
+}
 
 export interface SkillStats {
   /** Damage, or shield strength for Sanctuary Ward. */
@@ -28,7 +43,7 @@ export function getSkillStats(skillId: SkillId, level: number): SkillStats {
   const isChains = skillId === 'hallowed_chains';
   const isWard = skillId === 'sanctuary_ward';
   return {
-    power: Math.round(def.basePower * (1 + extraLevels * POWER_PER_LEVEL)),
+    power: Math.round(def.basePower * getPowerMult(level)),
     cooldownSec: def.cooldownSec - (isEvade ? extraLevels * EVADE_COOLDOWN_PER_LEVEL_SEC : 0),
     manaCost: def.manaCost,
     durationSec:

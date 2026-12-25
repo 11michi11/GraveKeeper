@@ -248,8 +248,21 @@ export function hudStates(): Record<string, Partial<HudSnapshot>> {
     isReady: slotIndex === 0,
     isTargeting: false,
   });
+  const targeting: Partial<HudSnapshot> = {
+    ...long,
+    phase: 'night',
+    zombiesRemaining: 100,
+    targetingSkillId: 'hallowed_chains',
+    skillSlots: [
+      { ...slot(0, 'shovel_sweep'), isReady: true },
+      { ...slot(1, 'hallowed_chains'), cooldownRemainingSec: 0, isReady: true, isTargeting: true },
+      slot(2, 'consecrated_bolt'),
+      slot(3, 'divine_judgment'),
+    ],
+  };
   return {
     'hud-day': {},
+    'hud-targeting': targeting,
     'hud-day-long': long,
     'hud-build-spikes': { ...long, activeBuildDefense: 'iron_spikes' },
     'hud-build-lantern': { ...long, activeBuildDefense: 'lantern_post' },

@@ -2,7 +2,7 @@
 
 All graphics the game still needs. Each order is one image: fulfill via Antigravity's `gk-art-fulfill` skill (paste `docs/art-samples/ART_RESUME.txt` into a fresh session), or attach the prepared files, paste the prompt into Gemini, and bring the result back. Every result goes through Sample-and-Approve (compare, place beside its real neighbours, your approval) before it enters the game. Paths are relative to `C:\Users\11mic\Desktop\Projekty\GraveKeeper\`.
 
-**Single-session mode & status lifecycle:** Work `1–2` independent orders per fresh session using [ART_RESUME.txt](ART_RESUME.txt). Statuses move `Open` → `Sampled` → `Partial` (good cells kept, misses queued in `## Patch Sheet`) or `Approved` (archived to `docs/art-references/`) → `Integrated` (sliced into `public/assets/` and wired by Claude via `gk-art-brief` Part 2).
+**Single-session mode & status lifecycle:** Work `1–2` independent orders per fresh session using [ART_RESUME.txt](ART_RESUME.txt). Statuses move `Open` → `Sampled` → `Partial` (good cells kept, misses queued in `## Patch Sheet`) or `Approved` (archived to `docs/art-references/`) → `Integrated` (sliced into `public/assets/` with `npm run art:import -- <N>` and wired by Claude via `gk-art-brief` Part 2). The **Import recipe** in an order controls the slicing ([fields](../../scripts/art/README.md)).
 
 **Suggested quota-safe rollout:** Pilot: **1 + 4** → Wave 2: **5 + 6 + 2** *(optional: merge 10 skills + 6 pickups into one `4x4` `1:1` sheet to save 1 call)* → Wave 3: **7** (gate) → Wave 4: **8 + 9 + 10** → Wave 5: **3 (if separate) + 11 + 12**, plus 1 final **Patch Sheet** if any single cells missed.
 
@@ -62,6 +62,32 @@ Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in e
 **Integration notes for Claude (`gk-art-brief` Part 2):** (1) Use flood-fill keying + chroma despill/dark-outline cleanup on both cyan (R1/R2/R4) and magenta (R3) sources to remove JPEG fringe; (2) scale Row 3 patched spades down ~6% inside their `128x128` cells to match `R1C4`/`R2C4` fill (~84%); (3) neutralize the faint light-blue sheen on `R3C4`'s tiny glass reliquary highlights to warm cream/pale gold; (4) preserve bright rim/ember readability on `R3C3` and `R2C2` during despill. (All 6 spades intentionally point blade lower-left.)
 **Integrated 2026-12-25:** `public/assets/ui/icon_<id>.png`, hard alpha.
 
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 1`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_item_icons_base.jpg",
+    "key": "cyan", "grid": [4, 4], "size": [128, 128],
+    "out": "public/assets/ui/icon_{name}.png",
+    "cells": [
+      "revolver", "blunderbuss", "crossbow", "own_spade",
+      "silver_revolver", "hellfire_blunderbuss", "sanctified_crossbow", "blessed_spade",
+      null, null, null, null,
+      "hp_potion", "mana_potion", "iron_spikes", "lantern_post"
+    ],
+    "keepColours": ["hp_potion", "mana_potion"]
+  },
+  {
+    "source": "docs/art-references/ref_item_icons_row3_patch.jpg",
+    "key": "magenta", "grid": [2, 2], "size": [128, 128], "scale": 0.94,
+    "out": "public/assets/ui/icon_{name}.png",
+    "cells": ["gilded_shovel", "relic_shovel", "pallbearer_spade", "saints_spade"],
+    "tints": [{ "cell": "saints_spade", "area": [0.49, 0, 1, 0.527], "colour": [250, 236, 200] }]
+  }
+]
+```
+
 ---
 ## Order 2: Skill icons
 
@@ -96,6 +122,22 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 ```
 
 **Check in the result:** do Lead Tempest and Fan Volley look different? Is Consecrated Bolt clearly a beam, and Divine Judgment a pillar?
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 2`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_skill_icons.jpg",
+    "key": "magenta", "grid": [5, 2], "size": [128, 128],
+    "out": "public/assets/ui/icon_{name}.png",
+    "cells": [
+      "shovel_sweep", "evade_roll", "fan_volley", "gravebreaker_shot", "lead_tempest",
+      "sanctuary_ward", "hallowed_chains", "consecrated_bolt", "lantern_flare", "divine_judgment"
+    ]
+  }
+]
+```
 
 ---
 ## Order 3: Pickups and money
@@ -169,6 +211,21 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 **Integration notes for Claude (`gk-art-brief` Part 2):** (1) Run flood-fill magenta keying + aggressive chroma despill and `#14151a` dark-outline cleanup to strip purple JPEG fringe against dark soil tiles; (2) preserve aspect without horizontal stretch by padding each `216x288` (`3:4`) cell by ~7 px transparent margin left and right (to `230x288`, exact `4:5`) before scaling to `128x160` (also widens tight `5.9 px` side margins); (3) swap `R3C2` and `R3C4` when slicing so Row 3 (right) mirrors Row 2 (left) column-for-column; (4) keep feet aligned on one baseline across all 16 cells (and optionally dampen the ~10 px crouch bob on `R1C3`/`R4C3` only if needed in-game).
 **Integrated 2026-12-25:** all notes applied, feet on row 152 of 160 in every cell; the crouch bob was kept.
 
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 4`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_zombie_ghoul_spritesheet.jpg",
+    "key": "magenta", "grid": [4, 4], "size": [128, 160], "feetRow": 152,
+    "swap": [["R3C2", "R3C4"]],
+    "sheet": "public/assets/sprites/zombie_ghoul_spritesheet.png",
+    "ground": "public/assets/tiles/tile_dirt_0.png",
+    "beside": "public/assets/sprites/zombie_shambler_spritesheet.png", "frameMs": 99
+  }
+]
+```
+
 ---
 ## Order 5: Blight Spitter walking sheet
 
@@ -204,6 +261,20 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Check in the result:** feet on one line in all rows, same height everywhere, silhouette recognisable at thumbnail size next to the Shambler, no pink fringe.
 
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 5`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg",
+    "key": "magenta", "grid": [4, 4], "size": [128, 160], "feetRow": 152,
+    "sheet": "public/assets/sprites/zombie_blight_spitter_spritesheet.png",
+    "ground": "public/assets/tiles/tile_dirt_0.png",
+    "beside": "public/assets/sprites/zombie_shambler_spritesheet.png", "frameMs": 150
+  }
+]
+```
+
 ---
 ## Order 6: Dread Brute walking sheet
 
@@ -238,6 +309,20 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 ```
 
 **Check in the result:** feet on one line in all rows, same height everywhere, silhouette recognisable at thumbnail size next to the Shambler, no pink fringe.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 6`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_zombie_dread_brute_spritesheet.jpg",
+    "key": "magenta", "grid": [4, 4], "size": [128, 160], "feetRow": 152,
+    "sheet": "public/assets/sprites/zombie_dread_brute_spritesheet.png",
+    "ground": "public/assets/tiles/tile_dirt_0.png",
+    "beside": "public/assets/sprites/zombie_shambler_spritesheet.png", "frameMs": 183
+  }
+]
+```
 
 ---
 ## Order 7: Standard graves 1x2
@@ -339,6 +424,20 @@ Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in e
 ```
 
 **Check in the result:** lay it over the walking sheet: hat and feet must not jump. The gun must stay in the same hand.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 9`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_keeper_shoot_spritesheet.jpg",
+    "key": "cyan", "grid": [4, 4], "size": [128, 160], "feetRow": 152,
+    "sheet": "public/assets/sprites/keeper_shoot_spritesheet.png",
+    "ground": "public/assets/tiles/tile_dirt_0.png",
+    "beside": "public/assets/sprites/keeper_spritesheet.png", "frameMs": 120
+  }
+]
+```
 
 ---
 ## Order 10: Keeper portrait

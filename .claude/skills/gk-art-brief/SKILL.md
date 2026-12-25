@@ -22,17 +22,30 @@ Claude cannot create the image. Claude writes structured orders into `docs/art-s
    - **Joining rules:** which edges must continue into which, and what must be identical.
    - **Do not change / do not add:** text, borders, ground, shadows outside the asset. No characters, unless the asset is one.
    - **Background:** matching the chosen chroma key (`#00FFFF` cyan or `#FF00FF` magenta), or opaque for ground tiles.
-6. **Give the user** the order number in `docs/art-samples/ORDERS.md`, full paths of the attachments, and what to look for in the result.
+6. **Write the import recipe** (`json` block after the prompt, see `scripts/art/README.md`), so candidates can be shown as they will look in the game.
+7. **Give the user** the order number in `docs/art-samples/ORDERS.md`, full paths of the attachments, and what to look for in the result.
 
-## Part 2: When the image comes back
-1. **Check before showing praise:** size and grid, stray or half-transparent pixels, cut-off parts, seams, whether anything drifted that should have stayed.
-2. **Compare** it side by side with the approved reference and place it among its real neighbours at game size. Give the user the full path of this preview and a plain list of flaws.
-3. **Wait for approval.** If rejected, change the prompt at the point that failed and say what changed (do not repair the image yourself). **Partial / Patch Sheet rule:** if only `1–2` cells of a multi-cell sheet miss, approve the good cells, set status `Partial`, and queue only the misses in `## Patch Sheet` of `docs/art-samples/ORDERS.md` instead of regenerating the whole sheet.
-4. **After approval:** archive the reference in `docs/art-references/`, convert only by cutting, exact scaling and removing the background, replace the file, and update the order's `Status` in `docs/art-samples/ORDERS.md` (`Approved` → `Integrated`). Anything assembled beyond that is a placeholder and is labelled so.
-5. **Verify in the game** with a headless picture, and update the asset row in `ART_DIRECTION_SPEC.md` and Open Items in `DEV_LOG.md`.
+## Part 2: Integrate an approved image
+Antigravity (`gk-art-fulfill`) has the image checked and approved. If the user brings an image directly instead, run step 2 with `--try <picture>`, show both pictures with a plain list of flaws, and wait for approval. If it is rejected, change the prompt at the point that failed; never repair the image yourself. For `1–2` bad cells use the `## Patch Sheet` in `ORDERS.md`.
+
+1. **Read** the order's section in `docs/art-samples/ORDERS.md`: status `Approved`, integration notes, and **Import recipe**. Move every note into the recipe; the fields are in `scripts/art/README.md`. An order without a recipe gets one now.
+2. **Import:** `npm run art:import -- <N>`. Never write a converter by hand: if a picture needs something new, extend `scripts/art/` and import Orders 1 and 4 again to see that they do not change.
+3. **Look** at `compare.png` (and `walk.gif` frame by frame) in `docs/art-samples/work/order-<N>/import/`. The script cannot judge poses, mirrored rows, thin parts that vanished, or art close to the background colour.
+4. **Wire it in** (table below) and remove the placeholder it replaces, with its comment.
+5. **Verify in the game:** a headless picture beside its real neighbours, all checks from `AGENTS.md`, and a check that fails if the new file is missing.
+6. **Close:** status `Integrated`, the asset rows in `ART_DIRECTION_SPEC.md`, Open Items in `DEV_LOG.md`. Commit the reference picture with the game files. Anything assembled beyond cutting, scaling and the requested clean-up is a placeholder and is labelled so.
+
+| Art | Where it is wired |
+| :--- | :--- |
+| Zombie sheet | `CHARACTER_SHEET_MANIFEST` in `PreloadScene.ts`; `sheet`, `scale`, `tint` in `systems/combat/zombieView.ts`. The drawn height must match `ZOMBIE_HITBOX_BOUNDS` in `core/combat.ts`. Extend `sim/scenarios/zombie-sheets.ts`. |
+| Item icon | `public/assets/ui/icon_<id>.png`, `ItemIconId` in `src/ui/itemInfo.ts`, shown by `ItemIcon`. |
+| Skill icon | Same folder and component, id = skill id; places: `HudOverlay`, `ItemPicker` (stations, Keeper Screen). |
+| Tile, grave, prop | Lists at the top of `PreloadScene.ts`. |
 
 ## Lessons so far
 - Check a wall set in every direction. The Zone 1 vertical walls lost their vines although the approved picture had them.
 - A tile repeated ten times shows every special shape as a stamp. Ask for calm middle pieces.
 - Locked gates must not show wall under the bars, and pillars must match their wall type.
 - Put several related pieces into one image when they must match each other.
+- Read exact file names, target size and in-game scale from the code before writing the order, and put them into the recipe.
+- Dark iron disappears on a dark slot: judge icons on the real slot background at 44 px.

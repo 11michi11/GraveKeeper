@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "qa:layout": "node scripts/qa/layout.mjs",
-    "qa:sim": "node scripts/qa/sim.mjs"
+    "qa:sim": "node scripts/qa/sim.mjs",
+    "art:import": "node scripts/art/import.mjs"
   },
   "dependencies": {
     "phaser": "^3.85.0",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.7.0",
     "vite": "^6.0.0",
     "vite-plugin-pwa": "^0.21.1",

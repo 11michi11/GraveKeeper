@@ -1,0 +1,32 @@
+# Art import
+
+Cuts a generated picture into game files: background removal, exact scaling, clean dark outline.
+
+| Command | What it does |
+| :--- | :--- |
+| `npm run art:import -- 5 --try <picture>` | Shows how a candidate for Order 5 would look in the game. Changes no game file. |
+| `npm run art:import -- 5` | Writes the game files. Only if Order 5 is `Approved` or `Integrated` in `ORDERS.md`. |
+
+Both write into `docs/art-samples/work/order-<N>/import/`: `compare.png` (original beside result; icons also at 44 px) and, for sheets, `walk.gif` (all directions moving, above the sheet they must match).
+
+`FAIL` stops the import: an empty cell, art that touches its cell edge, art cut off in the game file, or background colour left in the art. `NOTE` is only worth a look. Running it again changes nothing, so `0 changed` means the game files match the recipe. The script cannot judge style, poses or mirrored rows: look at the pictures.
+
+## Recipe
+
+A `json` block in the order's section of `docs/art-samples/ORDERS.md`: a list with one entry per source picture.
+
+| Field | Meaning |
+| :--- | :--- |
+| `source` | The approved picture in `docs/art-references/`. |
+| `key` | Background: `cyan`, `magenta`, or `none` for full pictures. |
+| `grid`, `size` | Columns and rows; size of one finished cell in pixels. Cells are never stretched, other shapes get empty sides. |
+| `out`, `cells` | For single files: path with `{name}`, and the names row by row (`null` skips a cell). |
+| `sheet` | For a spritesheet instead: the one file that gets all cells. Cells are called `R1C1`, `R1C2`, ... |
+| `feetRow` | Pixel row right below the feet, the same in every cell. Characters use `152`. |
+| `swap` | Pairs of cells that change places, for example `[["R3C2", "R3C4"]]`. |
+| `scale` | Extra scale inside the cell, for example `0.94`. |
+| `keepColours` | Cells with real art close to the background colour, such as glass. Leftover background is not checked there, so look closely. |
+| `tints` | Turns bluish pixels in an area (left, top, right, bottom as fractions) into shades of one colour. Only if the user asked for it. |
+| `ground`, `beside`, `frameMs` | Preview only: floor tile, sheet to compare with, time per frame. |
+
+The pixel rules are in `convert.mjs` (tested in `tests/artConvert.test.ts`). After changing them, import Orders 1 and 4 again and compare: they were approved as they are.

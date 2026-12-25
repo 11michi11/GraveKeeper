@@ -15,7 +15,8 @@ Steps:
 1. Run `prepare_order.ps1` (and build tailored dashed safe-zone blueprints if helpful) for Order 5 and Order 6.
 2. Generate exactly 1 image per order with `image-generator` (NO auto-retries, NO extra variants).
 3. Copy raw outputs losslessly to `docs/art-samples/candidates/`, run `qa_candidate.ps1` (`-Mode sprite4x4 -PreviewSize 0 -KeyColor magenta -Reference public/assets/sprites/zombie_shambler_spritesheet.png -NeighborBg public/assets/tiles/tile_dirt_0.png`), measure exact cell heights/margins/mirror symmetry, and inspect both QA contact sheets.
-4. Report exact flaws and full paths to the QA sheets and raw candidates.
+   Also run `npm run art:import -- <N> --try <raw>` for each: it shows the candidate as the game will use it (compare.png and walk.gif in docs/art-samples/work/order-<N>/import/) and changes no game file. Run `npm install` once first.
+4. Report exact flaws, every FAIL and NOTE line, and full paths to the QA sheets, compare.png, walk.gif and raw candidates.
 5. Update `ORDERS.md` to `Sampled` (with `Attempts` and `Candidate` paths), rewrite `docs/art-samples/ART_RESUME.txt` for the review turn, and wait for my approval.
 
 Do not touch game code, `TECHNICAL_SPEC.md`, `RESUME.txt`, or `DEV_LOG.md`.

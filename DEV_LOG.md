@@ -103,9 +103,9 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 41):**
+**Latest Verified Build (Entry 41, art import added):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **25 test files, 225/225 tests passing**
+- `vitest run`: **26 test files, 229/229 tests passing**
 - `npm run qa:layout`: **1511 views, 172 action checks pass**; `npm run qa:sim`: **14 scenarios, 234 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
 
@@ -117,6 +117,11 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - **Icons:** 16 files in `public/assets/ui/`, shown by the new `ItemIcon` in the inventory grid, shop goods, upgrade slot, Keeper Screen, item dialog, Building Bar, potion buttons and while dragging. Names moved to the item dialog, tooltip and screen-reader label. Slots are lighter in the middle so dark iron stands out; rare items have a violet background instead of a violet name.
 - **Ghoul:** own sheet without tint, at the Shambler's scale (0.48). It stands 52 px high, which matches its unchanged hitbox. Columns 2 and 4 of the right-facing row are swapped, as noted in the order.
 - **Checks:** `qa:layout` reports pictures that do not load (tried by hiding one icon: reported), a unit test compares the icon files with the items, and the new scenario `zombie-sheets` checks the Ghoul's sheet in all 4 directions.
+
+### Follow-up: Art import script (DONE)
+- `npm run art:import -- <order>` cuts approved pictures by a recipe in `ORDERS.md`; `--try <picture>` shows a candidate as the game will use it, before approval ([how to use](scripts/art/README.md)). Recipes exist for Orders 1, 2, 4, 5, 6 and 9; the others get theirs when their files are wired. New developer package `sharp`, not part of the game.
+- Both art skills use it. The prompt for an integration is now one line: `Integrate approved order 5.`
+- Orders 1 and 4 were imported again. Icons: at most 7 pixels per icon differ, by 1 of 255. Ghoul: moved by 0.1 px, because it is now centred exactly. Broken candidates (shifted grid, empty cell) are refused.
 
 ### Verification
 - All checks pass (see Latest Verified Build); the determinism digest did not change. Icons and Ghoul compared side by side with their references; no key colour is left at the edges, no half-transparent pixels, all 16 Ghoul frames stand on the same line.

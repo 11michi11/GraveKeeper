@@ -104,7 +104,12 @@ All control schemes map into a single per-frame `InputState` contract:
 #### Scene Lifecycle
 - **`BootScene`:** Minimal initialization, DPR/scale setup, and loading-screen handoff.
 - **`PreloadScene`:** Loads purpose-made pre-rendered PNG tiles (`public/assets/tiles/` — `128×128 px` seamless opaque base ground tiles including `tile_turf_0..1`, `tile_path_0..1`, `tile_dirt_0..1`, and Option B Chapel Courtyard `tile_chapel_floor.png`; Chapel Courtyard Option B modular assets `tile_chapel_walkway.png` [`512×512 px`, `4×4` grid of 16 cardinal `N|E|S|W` `128×128 px` frames via `load.spritesheet`], `chapel_medallion.png` [`384×384 px` RGBA `3×3` plaza ornament], and `decal_courtyard_drain.png` / `decal_courtyard_leaves.png` [`128×128 px` RGBA]; organic `path` ↔ `dirt` transition blob sheet `tile_path_blob.png` [`1024×768 px`, `8×6` grid of 47 canonical 8-neighbor `128×128 px` RGBA frames via `load.spritesheet`]; Courtyard ↔ Zone gateway transition sheets `tile_courtyard_threshold.png` & `tile_courtyard_edge.png` [`512×128 px`, 4 directional `128×128 px` RGBA frames via `load.spritesheet`]; 1×1 structures, decals, and plot/grave assets; the 3 approved multi-tile locked gate sprites `gate_locked_h2.png` `256×128 px`, `gate_locked_h3.png` `384×128 px`, `gate_locked_v3.png` `128×384 px` [replacing legacy `tile_gate_locked.png`] (iron door, chain, and padlock regions rendered via `GATE_DOOR_REGIONS` while locked) plus the approved wall-matched gateway pillars sheet `gate_pillars.png` [`896×128 px`, `7×1` horizontal strip of `128×128 px` RGBA frames via `load.spritesheet('gate_pillars', '/assets/tiles/gate_pillars.png', { frameWidth: 128, frameHeight: 128 })`]; plus the 8 `1024×768 px` 47-tile Blob Auto-Tile wall spritesheets and companion `wall_ossuary_wall_plain.png`, all loaded via `load.spritesheet('<key>', '/assets/tiles/<key>.png', { frameWidth: 128, frameHeight: 128 })`), landmark/station/prop/defense sprites, 4×4 character/enemy spritesheets (`public/assets/sprites/`), and audio assets per [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md); reports loading progress to the UI overlay.
-- **`GameplayScene`:** Runs the active arena/world simulation, player controller, enemy AI, projectile systems, pickups, camera tracking, and Arcade Physics collisions.
+- **`GameplayScene`:** Runs the active arena/world simulation, player controller, enemy AI, projectile systems, pickups, camera tracking, and Arcade Physics collisions. It keeps creation, frame order, movement, and intent routing; the rest lives in `src/game/scenes/gameplay/`:
+  - `runState.ts` — One plain data object for the current run (phase, day state, open Zones, Keeper, stats), shared by the scene modules and reset in place. After changing the unlocked Zone or a QA toggle, call `refreshUnlockedZones`. Combat modules never see it.
+  - `KeeperView.ts` — Keeper sprite, shadow, hurt blink, aim line, stick overlay, and area name.
+  - `SkillController.ts` — Pressed slot, running skills, cooldowns, shield, and the skill bar data.
+  - `hudSync.ts` — Pushes the whole run to the HUD.
+  - `nightFlow.ts` — Begin Night, applying a combat frame to the run, Dawn, and Game Over.
 
 *(Menus, HUDs, and dialogs are handled by the HTML/CSS overlay rather than separate heavy Phaser UI scenes.)*
 
@@ -122,7 +127,14 @@ All control schemes map into a single per-frame `InputState` contract:
       - `src/game/core/bodyCollision.ts` — Solid circular bodies: blocks the Keeper's steps at zombies, separates overlapping zombies without entering walls, and tests contact.
       - `src/game/core/skills.ts` — Skill numbers by level, cooldowns, holy shield, roll, shovel arc, and volley fan.
       - `src/game/core/defenses.ts` — Defense stats by level, wear, nightly lantern burn-down, and lantern light checks.
-    - **Scene Combat Manager (`src/game/systems/NightCombatManager.ts`):** Orchestrates projectiles, zombies, pickups, floating damage numbers (`1.0 s` rise & fade), always-visible zombie HP bars, Gravekeeper hit flash / screen shake / `0.6 s` invulnerability frames, off-screen last-zombie directional indicator, twin-stick firing (no auto-aim), Dawn resolution, and Game Over triggers inside `GameplayScene`.
+    - **Scene Combat Manager (`src/game/systems/NightCombatManager.ts`):** Orchestrates projectiles, zombies, pickups, floating damage numbers (`1.0 s` rise & fade), always-visible zombie HP bars, Gravekeeper hit flash / screen shake / `0.6 s` invulnerability frames, off-screen last-zombie directional indicator, twin-stick firing (no auto-aim), and the signal that Dawn may come. It keeps the frame order and the spawner; its parts live in `src/game/systems/combat/`, each importing only from files above it in this list (no cycles):
+      - `types.ts` — Contexts, results, and `ActiveZombie`.
+      - `Effects.ts` — Sparks, flashes, and floating text.
+      - `LootSystem.ts` — Drops, pickup, and the Dawn magnet.
+      - `zombieView.ts`, `ZombieHorde.ts` — Zombie sprites; zombie list, flow field, AI, effects, contact, and damage.
+      - `Projectiles.ts` — Bullets, bile, and the fire cooldown.
+      - `overlays.ts` — Grave telegraphs and the last-zombie arrow.
+      - `skills/instantSkills.ts` — Shovel sweep and fan volley.
     - **Chapel Foundation Collision & Translucent Roof Occlusion (`src/data/mapLayout.ts`, `GameplayScene`):** The Chapel's solid collision footprint covers its actual **`8×4` stone foundation (`x = 44..51, y = 44..47`)**, keeping the visual Chapel sprite positioned identically (`chapelBottomY` at `y = 48`) so the courtyard flooring behind it (`y = 42..43`, total `4` north rows `y = 40..43`) is walkable. When the Keeper walks behind the Chapel's upper roofline/spire, the Chapel sprite smoothly crossfades to **translucent occlusion (`alpha ~0.48`)** so the player remains clearly visible. The 5 stations follow the same rule: `mapLayout.ts` marks only their front base row as `STATION`, the row behind as walkable `CHAPEL_FLOOR` that keeps its `stationId`, and `GraveyardRenderer.updateStructureOcclusion` fades the Chapel and stations alike.
   - **Object Lifetime:** Projectiles, sparks, and muzzle flashes are plain data drawn into shared `Graphics` objects. Zombies, pickups, and floating combat text are Phaser objects created and destroyed as needed. They are not pooled; add pooling only if crowded nights stutter in a performance recording.
 - **Collision Layers:** Separate Phaser Arcade Physics groups for `player`, `enemies`, `playerProjectiles`, `enemyProjectiles`, `worldObstacles`, and `pickups/interactables` to keep collision checks fast and explicit.
@@ -226,10 +238,10 @@ GraveKeeper/
 │   ├── bridge/              # Typed event bus & UI state store
 │   ├── data/                # Static configs (weapons, skills, enemies, resources, dialogs)
 │   ├── game/
-│   │   ├── scenes/          # BootScene, PreloadScene, GameplayScene
+│   │   ├── scenes/          # BootScene, PreloadScene, GameplayScene + gameplay/ (its modules)
 │   │   ├── map/             # GraveyardRenderer.ts, ZoneMistRenderer.ts, mistShader.ts, DayNightLightingRenderer.ts
 │   │   ├── entities/        # Player, enemies, projectiles, pickups
-│   │   ├── systems/         # NightCombatManager.ts, skill execution, collision setup, defenses, audio
+│   │   ├── systems/         # NightCombatManager.ts + combat/ (its modules)
 │   │   └── core/            # Pure TypeScript rules (flowField.ts, spawner.ts, combat.ts, loot.ts, dayLoop.ts, graves.ts, economy.ts, wallAutoTile.ts, gateLayout.ts, groundTransitions.ts, zoneMist.ts, lighting.ts)
 │   ├── input/               # InputManager + Desktop, Mobile dual-stick, Gamepad adapters
 │   ├── storage/             # SaveManager, schema types, migrations

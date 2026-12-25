@@ -343,5 +343,4 @@ export class NightCombatManager {
     this.horde.renderSpitGlows(g, this.animTimeSec);
     this.effects.render(dt);
   }
-
 }

@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–38 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -46,6 +46,7 @@ Summary of Entries 1–38 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - Shooting works by Day too (hold 0.18 s; silent in Build Mode).
 - The Keeper and zombies never overlap, and melee damage needs touching hitboxes.
 - `RESUME.txt` holds the opening prompt for the next session and is rewritten at the end of every step.
+- The scene and the combat manager are split into modules under `scenes/gameplay/` and `systems/combat/` (no change for the player). S4 and S5 of the plan are still open.
 - Cheaper work goes to a Worker Model; see `AGENTS.md`. Lessons are in [RETROSPECTIVE.md](RETROSPECTIVE.md).
 
 ---
@@ -59,7 +60,7 @@ Summary of Entries 1–38 (2026-12-18 to 2026-12-25). Details are in the [archiv
 | **M2.5 — Hi-Bit Graphics** | Done in code; some Nano Banana art still pending |
 | **M3 — Day Loop, Funerals & Zones** | Done |
 | **M4 — Night Combat & Dawn Loop** | Done (full loop confirmed by playtest) |
-| **M5 — Stations, Skills & Pause-to-Aim** | In progress: steps 1–2 playtested, step 3 awaits playtest, step 4 not started |
+| **M5 — Stations, Skills & Pause-to-Aim** | In progress: steps 1–2 playtested, step 3 awaits playtest, step 3b designed, step 4 not started |
 | **M6 — Audio** | Planned (defenses moved to M5, lighting already done) |
 | **M7 — Saves, PWA & Polish** | Planned (PWA install and fullscreen already done) |
 
@@ -68,9 +69,8 @@ Summary of Entries 1–38 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Code split S1–S3 and C1–C3 ([plan](docs/REFACTORING_PLAN.md)). In progress, Entry 39.
-2. Milestone 5 step 3b: Sacrificial Altar opens at the altar, new Blacksmith, inventory grid on the Keeper Screen, leveled defenses, 5 rare spades (Entry 38). Item names stand in for icons.
-3. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `GameplayScene.useSkillSlot`.
+1. Milestone 5 step 3b: Sacrificial Altar opens at the altar, new Blacksmith, inventory grid on the Keeper Screen, leveled defenses, 5 rare spades (Entry 38). Item names stand in for icons.
+2. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `SkillController.useSlot`. Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
 - Confirm Claude's proposals for step 3b (`DATA_AND_BALANCE_SPEC.md` 4.3 and 6.1): 3 new rare spades and their bonuses, rare spades cannot be upgraded, values of rare spades, shop prices of spikes and lanterns by level.
@@ -100,18 +100,25 @@ Summary of Entries 1–38 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 37):**
+**Latest Verified Build (Entry 39):**
 - `tsc --noEmit`: **0 errors**
 - `vitest run`: **23 test files, 205/205 tests passing**
-- `npm run qa:layout`: **855 views pass**; `npm run qa:sim`: **113 checks pass**
+- `npm run qa:layout`: **855 views pass**; `npm run qa:sim`: **11 scenarios, 191 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
 
 ---
 
-## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (IN PROGRESS)
+## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (DONE)
 
 - Goal: move code out of `GameplayScene.ts` and `NightCombatManager.ts` with no change in behaviour. One commit per step.
-- First, new `qa:sim` scenarios for what was not covered (night flow and Dawn, game over and New Run, spitter, loot, and a fixed-random digest of a crowded night). They must pass on the old code.
+- **New `qa:sim` scenarios first**, passing on the old code: night flow and Dawn, game over and New Run, spitter, loot, and `determinism` (a fixed-random digest of a crowded night; its header says how to record it again after an intended change).
+- **Scene:** `GameplayScene.ts` 1841 → 1356 lines; new `runState`, `KeeperView`, `SkillController`, `hudSync`, `nightFlow`. **Combat:** `NightCombatManager.ts` 1837 → 346 lines; 8 modules in `systems/combat/`. Module list in `TECHNICAL_SPEC.md` 4.2.
+- **Small deviations from the plan:** `NightFlow` gets three callbacks from the scene (two move to `BuildController` in S4); `ZombieHorde.move` gets a `spit` callback; the manager clears the shared effects layer.
+
+### Verification
+- All checks pass on the merged code (see Latest Verified Build). Both diffs were compared with the old code for order, resets, death, Dawn and New Run.
+- The same scripted night rendered with old and new code: 5 pictures, no pixel off by more than 2 of 255.
+- **Limits of the checks:** the digest notices a changed zombie update order, but not contact damage applied after bullets (tried on purpose). Order changes still need reading. Not played by hand or on a phone.
 
 ---
 

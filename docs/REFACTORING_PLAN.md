@@ -1,5 +1,7 @@
 # Refactoring plan: split GameplayScene and NightCombatManager
 
+> **Status (2026-12-25):** S1–S3 and C1–C3 are done (`DEV_LOG.md` Entry 39). S4 and S5 are open. Line numbers below describe the files before the split.
+
 ## 1. Why, and what stays
 `GameplayScene.ts` (1841 lines) and `NightCombatManager.ts` (1837) are touched by almost every feature. Splitting them lets a worker read less, lets two tracks work in parallel, and gives Milestone 5 step 4 a home.
 **No behaviour change.** Move code as it is; do not "improve" it in the same commit. Untouched: `src/game/core/`, `map/`, `input/`, `bridge/`, `data/`, specs' rules, and the public methods of `NightCombatManager` (`beginNight`, `update`, `updateDay`, `moveKeeper`, `reset`, `destroy`).

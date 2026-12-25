@@ -115,7 +115,7 @@ export function applyFuneralEconomy(
   if (!canAffordPlotTier(wallet.gold, tier)) {
     return {
       ok: false,
-      reason: `Not enough Gold for ${tierConfig.name} (requires ${tierConfig.goldCost} Gold, have ${wallet.gold}).`,
+      reason: `Not enough Gold (${tierConfig.goldCost} needed)`,
     };
   }
 
@@ -127,7 +127,7 @@ export function applyFuneralEconomy(
     if (wallet.faith < faithCost) {
       return {
         ok: false,
-        reason: `Not enough Faith to consecrate during funeral (requires ${faithCost} Faith, have ${wallet.faith}).`,
+        reason: `Not enough Faith (${faithCost} needed)`,
       };
     }
     faithSpent = faithCost;
@@ -135,7 +135,7 @@ export function applyFuneralEconomy(
     if (wallet.relics < 1) {
       return {
         ok: false,
-        reason: 'Not enough Relics to consecrate during funeral (requires 1 Relic).',
+        reason: 'Not enough Relics (1 needed)',
       };
     }
     relicsSpent = 1;
@@ -168,7 +168,7 @@ export function applyConsecrationEconomy(
     if (!canAffordConsecration(wallet, zoneId, 'relic')) {
       return {
         ok: false,
-        reason: 'Not enough Relics to consecrate grave (requires 1 Relic).',
+        reason: 'Not enough Relics (1 needed)',
       };
     }
 
@@ -188,7 +188,7 @@ export function applyConsecrationEconomy(
   if (!canAffordConsecration(wallet, zoneId, 'faith')) {
     return {
       ok: false,
-      reason: `Not enough Faith to consecrate Zone ${zoneId} grave (requires ${faithCost} Faith, have ${wallet.faith}).`,
+      reason: `Not enough Faith (${faithCost} needed)`,
     };
   }
 

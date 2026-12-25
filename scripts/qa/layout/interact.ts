@@ -72,7 +72,7 @@ export async function runInteractions(
   const station = () => find('.smithy');
   const itemDialog = () => find('.is-item-dialog');
   const slot = () => find('button.upgrade-slot');
-  const notice = () => find('.smithy-notice')?.textContent ?? '';
+  const notice = () => find('.screen-notice')?.textContent ?? '';
   const click = async (element: HTMLElement | null, what: string) => {
     if (!element) {
       check(`${what} is there`, false);
@@ -140,10 +140,7 @@ export async function runInteractions(
   gold = run().wallet.gold;
   await click(item('gun:2'), 'the bought gun');
   await click(action(), 'Sell');
-  check('a gun is not sold by the first tap', run().guns.length === 2);
-  check('the button asks first', action()?.textContent === 'Sell for 80 Gold?');
-  await click(action(), 'the confirm');
-  check('the second tap sells the gun', run().guns.length === 1 && run().wallet.gold === gold + 80);
+  check('one tap on Sell sells the gun', run().guns.length === 1 && run().wallet.gold === gold + 80);
   check('the dialog closes after a gun sale', itemDialog() === null);
 
   await click(item('gun:1'), 'the Revolver');
@@ -184,6 +181,12 @@ export async function runInteractions(
   await click(action(), 'Upgrade');
   check('one piece leaves the stack', !item('defense:iron_spikes:1')?.textContent?.includes('×'));
   await click(find('.upgrade-bench .shop-action'), 'Upgrade');
+  const middle = center(slot()!);
+  const bench = center(find('.upgrade-bench')!);
+  check(
+    'the slot is in the middle of the tab',
+    Math.abs(middle.x - bench.x) <= 1 && Math.abs(middle.y - bench.y) <= 1,
+  );
   check('that piece gains a level', run().defenseInventory.iron_spikes.join() === '1,1,0,0,0');
   check('the slot shows the new level', slot()?.textContent?.includes('Lv 2') === true);
   await tab(0);
@@ -202,6 +205,11 @@ export async function runInteractions(
   check('a dragged gun is not sold at once', run().guns.length === 2);
   check('a dragged gun asks first', action()?.textContent === 'Sell for 80 Gold?');
   await closeItem();
+  check('closing the question keeps the gun', run().guns.length === 2);
+  await drag(item('gun:2'), left());
+  await click(action(), 'the confirm');
+  check('the confirm sells the dragged gun', run().guns.length === 1 && itemDialog() === null);
+  await open();
 
   const refused = async (what: string, from: Element | null, to: Element, reason: string) => {
     const before = JSON.stringify([run().wallet, run().guns, run().potions, run().ownedRareTools]);
@@ -302,6 +310,7 @@ export async function runKeeperInteractions(
   const height = () => find('.dialog-card')!.getBoundingClientRect().height;
   const equipmentHeight = height();
   await click('.is-keeper .shop-tab:nth-child(2)');
+  check('no skill is selected at first', find('.shop-item.is-selected, .shop-slot.is-selected') === null);
   check('both tabs have the same height', height() === equipmentHeight);
   await click('.is-keeper .shop-tab:nth-child(1)');
 
@@ -332,6 +341,27 @@ export async function runKeeperInteractions(
     await closeItem();
   }
 
+  // Mouse drag and drop.
+  const drag = createDrag(settle);
+  const notice = () => find('.screen-notice')?.textContent ?? '';
+  const one = (selector: string) => find(selector)!;
+  await drag(one('[data-item="gun:1"]'), one('.equipment-keeper'));
+  check('a gun dropped on the Keeper is equipped', run().equippedGunId === 1 && itemDialog() === null);
+  await drag(one('[data-slot="Gun"]'), one('[data-item="gun:2"]'));
+  check('the gun in use swaps with the one it is dropped on', run().equippedGunId === 2);
+  await drag(one('[data-slot="Spade"]'), one('[data-item="own_spade"]'));
+  check('the spade in use swaps with the own spade', run().equippedRareTool === null);
+  await drag(one('[data-item="rare_spade:blessed_spade"]'), one('[data-slot="Spade"]'));
+  check('a rare spade dropped on its slot is equipped', run().equippedRareTool === 'blessed_spade');
+  const before = run();
+  await drag(one('[data-slot="Gun"]'), one('[data-item="own_spade"]'));
+  check('a gun does not swap with a spade', run() === before && notice() === 'Drop it on another gun');
+  await drag(one('[data-item="potion:hp"]'), one('.equipment-keeper'));
+  check('a potion cannot be equipped', run() === before && notice() === 'Cannot be equipped');
+  await open(true); // without the ghost that is still snapping back
+  await drag(one('[data-item="gun:2"]'), one('.equipment-keeper'), 'touch');
+  check('touch gestures equip nothing', run() === sample && find('.drag-ghost') === null);
+
   await click('[data-item="gun:1"]');
   await press('Escape', 'Escape');
   check('Esc closes the item dialog only', itemDialog() === null && find('.equipment') !== null);
@@ -345,6 +375,9 @@ export async function runKeeperInteractions(
   check('the button says why at night', action()?.textContent === 'Only by day');
   action()?.click();
   await settle();
+  await closeItem();
+  await drag(one('[data-item="gun:2"]'), one('.equipment-keeper'));
+  check('a drop at night says why', notice() === 'Only by day');
   check('night changes nothing', run() === sample);
   await press('i', 'KeyI');
   check('I closes the whole screen', find('.equipment') === null && itemDialog() === null);
@@ -353,4 +386,32 @@ export async function runKeeperInteractions(
   bridge.setDialog(null);
   await settle();
   return { checks, failures };
+}
+
+/** The message queue on the real screen: one at a time, each for 1.5 s. */
+export async function runMessages(
+  bridge: GameBridge,
+  settle: () => Promise<void>,
+): Promise<{ checks: number; failures: string[] }> {
+  const shown = () => [...document.querySelectorAll('.toast')].map((e) => e.textContent).join('|');
+  const times: number[] = [];
+  const seen: string[] = [];
+  const start = performance.now();
+  for (const text of ['One', 'Two', 'One', 'Three']) bridge.pushToast(text);
+  await settle();
+  while (performance.now() - start < 6000) {
+    if (seen.at(-1) !== shown()) {
+      seen.push(shown());
+      times.push(performance.now());
+    }
+    if (shown() === '') break;
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  const failures: string[] = [];
+  if (seen.join() !== 'One,Two,Three,') failures.push(`Messages: shown as "${seen.join()}"`);
+  const lengths = times.slice(1).map((t, i) => Math.round(t - times[i]!));
+  if (!lengths.every((ms) => ms > 1300 && ms < 1800)) {
+    failures.push(`Messages: stayed for ${lengths.join(', ')} ms`);
+  }
+  return { checks: 2, failures };
 }

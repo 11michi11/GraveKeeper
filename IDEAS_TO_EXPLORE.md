@@ -22,3 +22,22 @@ Captured during Game Design brainstorming. These features are intentionally defe
 - **Design Synergy:** Deepens the combat-driven progression loop for players who want to scale their loadout by fighting harder nights rather than relying solely on funeral Gold.
 - **Why Deferred from MVP:** Keeps the initial drop table clean and legible (Relics, Healing Souls, and rare unique Weapons/Tools) while preserving a clear separation between funeral Gold and combat loot.
 
+## 4. More Weapon Levels
+- **Concept:** Let guns grow beyond level 5, so Gold keeps a use late in the run.
+- **To decide:** only higher numbers, or a new trait at certain levels (for example one more pellet at level 7). Spikes, lanterns, and spades may need the same.
+
+## 5. More Diversity in the Filled Graves
+- **Concept:** Occupied graves of the same tier look alike. Vary headstones, crosses, flowers, candles, and names, so the graveyard feels grown.
+- **Technical Note:** Needs new art (Sample-and-Approve). The variant must stay fixed per grave, also after saving. Orders 7 and 8 define the base graves first.
+
+## 6. Collisions at Wall Ends
+- **Problem:** Every wall square blocks its full `64 px`, but many walls are drawn much thinner. At wall ends and beside vertical walls the Keeper, zombies, and shots stop in empty air.
+- **To decide:** collision shapes that follow the drawn wall. This also affects pathfinding, shots, and spawn places, and must not open diagonal gaps.
+
+## 7. Tutorial NPC
+- **Concept:** A character in the Courtyard who explains the first funeral, the shops, and the first night, step by step.
+- **To decide:** who it is, whether it can be skipped, and whether it stays for tips when a Zone opens.
+
+## 8. A Purpose for the Chapel
+- **Concept:** The Chapel is the largest building but only scenery. Give it a function, by day or by night.
+- **Possible Directions:** the objective to defend (idea 1), a daily blessing for Faith, a place to heal, or the home of the tutorial NPC (idea 7).

@@ -42,7 +42,7 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - The Blacksmith has Shop and Upgrade tabs beside the inventory grid, with an item dialog and drag and drop for the mouse. The Keeper Screen uses the same grid.
 - Spikes and lanterns are items with levels 1–5; the shop sells the level of the open Zone. The 5 rare spades are used instead of the own spade.
 - The Sacrificial Altar is opened at the altar itself.
-- Everything sells for half its value, except starting items and items in use. Selling a gun or spade takes two taps, supplies one.
+- Everything sells for half its value, except starting items and items in use. The Sell button sells at once; a gun or spade dragged to the shop asks first.
 - The inventory grid may scroll (the only exception to the no-scrolling rule).
 - Items show their Nano Banana icons in all slots, the Building Bar and the potion buttons. The Ghoul has its own walking sheet.
 
@@ -73,11 +73,12 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills start working…" message in `SkillController.useSlot`. Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
+1. Milestone 5 step 4: pause-to-aim and the 6 aimed skills, then remove the "Aimed skills work in the next test version" message in `SkillController.useSlot`. Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
 - Playtest step 3b (Entry 40): Blacksmith and Keeper Screen on a real phone (taps, scrolling the grid) and with a real mouse (drag and drop).
-- Playtest Entry 41: are the icons clear enough on a real phone without names? (The Ghoul's walk is accepted.)
+- Playtest Entry 42: messages, Sanctuary Ward, names in the boxes, drag and drop on the Equipment tab.
+- Where exactly do collisions at wall ends feel wrong? (Idea 6 in `IDEAS_TO_EXPLORE.md`)
 - Generate the remaining 10 Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md); Orders 5 and 6 (Blight Spitter, Dread Brute) are next.
 - Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
 
@@ -103,11 +104,28 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 41, art import added):**
+**Latest Verified Build (Entry 42):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **26 test files, 229/229 tests passing**
-- `npm run qa:layout`: **1511 views, 172 action checks pass**; `npm run qa:sim`: **14 scenarios, 234 checks pass**
+- `vitest run`: **26 test files, 233/233 tests passing**
+- `npm run qa:layout`: **1475 views, 198 action checks pass**; `npm run qa:sim`: **14 scenarios, 236 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 42 — 2026-12-25 · Playtest Feedback: Messages, Ward, Item Names, Drag to Equip (DONE, awaiting playtest)
+
+- **Messages:** one at a time for 1.5 s, the others wait in a queue (`GameBridge.pushToast`, `App`). Repeats are skipped, waiting Relic messages are added up (`pushRelicToast`), texts have at most 45 characters. No message for a placed defense or a consecrated grave. A new run clears the queue. The short reasons inside the Blacksmith and Keeper Screen also last 1.5 s.
+- **Sanctuary Ward:** 10 / 12.5 / 15 s, shield still 35 / 44 / 53. The 10 s cooldown starts when the shield is gone; until then the skill bar shows the full 10 s. The speed bonus stays for the full time, also after the shield broke.
+- **Item boxes:** short name at the top (`shortName` in `weapons.ts`), taller boxes, same icons. Item dialogs keep the full name and description.
+- **Blacksmith:** the upgrade slot stands in the exact middle of the tab, text above, button below. The Sell button sells at once; only a gun or spade dragged to the shop asks.
+- **Keeper Screen:** mouse drag and drop equips and swaps guns and spades (`DragGhost`, `useNotice` are now shared with the Blacksmith). No skill is selected when the Skills tab opens.
+- 5 new ideas in `IDEAS_TO_EXPLORE.md` (4–8). The collision idea is written from the code (every wall square blocks its full 64 px); the exact spot the user saw is not known.
+
+### Verification
+- All checks pass (see Latest Verified Build). New: the queue is timed on the real screen, the slot's position is measured, Keeper drags are played, and `qa:sim` fails on any message over 45 characters it meets.
+- The determinism digest was recorded again: the first 5 samples are identical, the first difference is at second 12, after the old ward would have ended (cast at second 5).
+- `qa:layout` has fewer views than before because the question after a tap on Sell no longer exists.
+- **Limits:** nothing was tested on a real phone or with a real mouse.
 
 ---
 
@@ -144,17 +162,3 @@ Summary of Entries 1–41 (2026-12-18 to 2026-12-25). Details are in the [archiv
 - The determinism digest did not change and was not recorded again: the Zone 1 drop pool is the same 5 items in the same order.
 - **Limits:** drag and drop was only tested with simulated mouse events, and nothing on a real phone.
 - `zoneMist` (time limit) and `mapLayout` tests failed once each while all checks and browsers ran at the same time; both pass otherwise. Run the unit tests before the browser checks, not beside them.
-
----
-
-## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (DONE)
-
-- Goal: move code out of `GameplayScene.ts` and `NightCombatManager.ts` with no change in behaviour. One commit per step.
-- **New `qa:sim` scenarios first**, passing on the old code: night flow and Dawn, game over and New Run, spitter, loot, and `determinism` (a fixed-random digest of a crowded night; its header says how to record it again after an intended change).
-- **Scene:** `GameplayScene.ts` 1841 → 1356 lines; new `runState`, `KeeperView`, `SkillController`, `hudSync`, `nightFlow`. **Combat:** `NightCombatManager.ts` 1837 → 346 lines; 8 modules in `systems/combat/`. Module list in `TECHNICAL_SPEC.md` 4.2.
-- **Small deviations from the plan:** `NightFlow` gets three callbacks from the scene (two move to `BuildController` in S4); `ZombieHorde.move` gets a `spit` callback; the manager clears the shared effects layer.
-
-### Verification
-- All checks pass on the merged code (see Latest Verified Build). Both diffs were compared with the old code for order, resets, death, Dawn and New Run.
-- The same scripted night rendered with old and new code: 5 pictures, no pixel off by more than 2 of 255.
-- **Limits of the checks:** the digest notices a changed zombie update order, but not contact damage applied after bullets (tried on purpose). Order changes still need reading. Not played by hand or on a phone.

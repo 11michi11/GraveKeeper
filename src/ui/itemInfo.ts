@@ -40,6 +40,8 @@ export type ItemIconId =
 export interface ItemInfo {
   readonly icon: ItemIconId;
   readonly name: string;
+  /** For item boxes. */
+  readonly shortName: string;
   readonly level: number | null;
   /** The level after one upgrade, when compared and there is one. */
   readonly nextLevel: number | null;
@@ -85,6 +87,7 @@ function gunInfo(weaponId: WeaponId, level: number, compare: boolean): ItemInfo 
   return {
     icon: weaponId,
     name,
+    shortName: (rareId && RARE_ITEMS[rareId].shortName) || name,
     level,
     nextLevel,
     description: rareId ? RARE_ITEMS[rareId].description : def.description,
@@ -103,6 +106,7 @@ function defenseInfo(type: DefenseType, level: DefenseLevel, compare: boolean): 
   return {
     icon: type,
     name: DEFENSES[type].name,
+    shortName: DEFENSES[type].name,
     level,
     nextLevel,
     description: DEFENSE_COPY[type],
@@ -124,6 +128,7 @@ function potionInfo(type: PotionType): ItemInfo {
   return {
     icon: `${type}_potion`,
     name: POTIONS[type].name,
+    shortName: POTIONS[type].name,
     level: null,
     nextLevel: null,
     description: `Drink it at night to restore ${restores} at once.`,
@@ -145,9 +150,11 @@ export function describeItem(
     case 'own_spade': {
       const level = state.funeralToolLevel;
       const nextLevel = compare && FUNERAL_TOOLS[level + 1] ? level + 1 : null;
+      const { name, shortName = name } = FUNERAL_TOOLS[level]!;
       return {
         icon: 'own_spade',
-        name: FUNERAL_TOOLS[level]!.name,
+        name,
+        shortName,
         level,
         nextLevel,
         description: 'A better spade makes every funeral shorter, so more fit into one day.',
@@ -157,10 +164,11 @@ export function describeItem(
       };
     }
     case 'rare_spade': {
-      const { name, description, spadeLevel } = RARE_ITEMS[ref.itemId];
+      const { name, shortName = name, description, spadeLevel } = RARE_ITEMS[ref.itemId];
       return {
         icon: ref.itemId,
         name,
+        shortName,
         level: spadeLevel,
         nextLevel: null,
         description,

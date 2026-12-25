@@ -32,9 +32,12 @@ function swallowNextClick(): void {
 
 /**
  * Drag and drop for the mouse only; touch keeps its taps and scrolling. Drop areas carry
- * `data-drop`. `onDrop` returns false to send the ghost back.
+ * `data-drop`; `itemKey` is the inventory item under the pointer.
+ * `onDrop` returns false to send the ghost back.
  */
-export function useMouseDrag<T>(onDrop: (source: T, area: string | null) => boolean) {
+export function useMouseDrag<T>(
+  onDrop: (source: T, area: string | null, itemKey: string | null) => boolean,
+) {
   const [drag, setDrag] = useState<Drag<T> | null>(null);
   const dropRef = useRef(onDrop);
   dropRef.current = onDrop;
@@ -75,7 +78,8 @@ export function useMouseDrag<T>(onDrop: (source: T, area: string | null) => bool
       }
       const target = document.elementFromPoint(event.clientX, event.clientY);
       const area = target?.closest<HTMLElement>('[data-drop]')?.dataset.drop ?? null;
-      if (dropRef.current(source, area)) {
+      const itemKey = target?.closest<HTMLElement>('[data-item]')?.dataset.item ?? null;
+      if (dropRef.current(source, area, itemKey)) {
         setDrag(null);
         return;
       }

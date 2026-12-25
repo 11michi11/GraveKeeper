@@ -3,6 +3,20 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (DONE)
+
+- Goal: move code out of `GameplayScene.ts` and `NightCombatManager.ts` with no change in behaviour. One commit per step.
+- **New `qa:sim` scenarios first**, passing on the old code: night flow and Dawn, game over and New Run, spitter, loot, and `determinism` (a fixed-random digest of a crowded night; its header says how to record it again after an intended change).
+- **Scene:** `GameplayScene.ts` 1841 → 1356 lines; new `runState`, `KeeperView`, `SkillController`, `hudSync`, `nightFlow`. **Combat:** `NightCombatManager.ts` 1837 → 346 lines; 8 modules in `systems/combat/`. Module list in `TECHNICAL_SPEC.md` 4.2.
+- **Small deviations from the plan:** `NightFlow` gets three callbacks from the scene (two move to `BuildController` in S4); `ZombieHorde.move` gets a `spit` callback; the manager clears the shared effects layer.
+
+### Verification
+- All checks pass on the merged code (see Latest Verified Build). Both diffs were compared with the old code for order, resets, death, Dawn and New Run.
+- The same scripted night rendered with old and new code: 5 pictures, no pixel off by more than 2 of 255.
+- **Limits of the checks:** the digest notices a changed zombie update order, but not contact damage applied after bullets (tried on purpose). Order changes still need reading. Not played by hand or on a phone.
+
+---
+
 ## Entry 38 — 2026-12-25 · Design: Altar, Blacksmith and Inventory (DONE, specs only)
 
 - User's playtest wishes, clarified in 8 questions. Written into the specs, not built yet (step 3b).

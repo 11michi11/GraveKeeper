@@ -14,16 +14,15 @@ export interface PickerItem {
 
 interface ItemPickerProps {
   items: readonly PickerItem[];
-  initialId?: string;
+  /** Shown until something is selected; without it the first item is selected at once. */
+  unselected?: ComponentChildren;
 }
 
 /** Selectable tiles with the details and buttons of the selected one below. */
-export function ItemPicker({ items, initialId }: ItemPickerProps) {
-  const [selectedId, setSelectedId] = useState(initialId);
+export function ItemPicker({ items, unselected }: ItemPickerProps) {
+  const [selectedId, setSelectedId] = useState<string>();
   const selected =
-    items.find(({ id }) => id === selectedId) ??
-    items.find(({ id }) => id === initialId) ??
-    items[0]!;
+    items.find(({ id }) => id === selectedId) ?? (unselected === undefined ? items[0] : undefined);
 
   return (
     <>
@@ -44,11 +43,17 @@ export function ItemPicker({ items, initialId }: ItemPickerProps) {
           </button>
         ))}
       </div>
-      <div class="shop-detail">
-        <p>{selected.description}</p>
-        {selected.stats !== undefined && <p class="shop-stats">{selected.stats}</p>}
-      </div>
-      {selected.actions}
+      {selected ? (
+        <>
+          <div class="shop-detail">
+            <p>{selected.description}</p>
+            {selected.stats !== undefined && <p class="shop-stats">{selected.stats}</p>}
+          </div>
+          {selected.actions}
+        </>
+      ) : (
+        unselected
+      )}
     </>
   );
 }

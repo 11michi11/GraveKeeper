@@ -188,4 +188,21 @@ describe('GameBridge', () => {
     bridge.dismissToast(id1);
     expect(bridge.getState().toasts.map((t) => t.id)).toEqual([id2]);
   });
+
+  it('keeps every message in order, but not the same one twice', () => {
+    const bridge = new GameBridge();
+    for (const text of ['A', 'B', 'A', 'C', 'D', 'E', 'B']) bridge.pushToast(text);
+    expect(bridge.getState().toasts.map((t) => t.text)).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+
+  it('adds up waiting Relics, but never changes the message on the screen', () => {
+    const bridge = new GameBridge();
+    const texts = () => bridge.getState().toasts.map((t) => t.text);
+    bridge.pushRelicToast(1);
+    bridge.pushRelicToast(1);
+    expect(texts()).toEqual(['+1 Relic', '+1 Relic']);
+    bridge.pushToast('Dawn');
+    bridge.pushRelicToast(2);
+    expect(texts()).toEqual(['+1 Relic', '+3 Relics', 'Dawn']);
+  });
 });

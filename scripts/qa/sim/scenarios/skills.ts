@@ -113,6 +113,7 @@ const scenario: Scenario = async (sim) => {
   sim.step(0.7); // past the hit protection
   hit();
   sim.equal('second hit breaks through', [sim.hud().hp, sim.hud().shieldHp], [91, 0]);
+  sim.near('a broken ward starts its cooldown', cooldown('sanctuary_ward'), 10, 0.05);
 
   const walkSpeed = (warded: boolean) => {
     fresh(sim, -250);
@@ -126,7 +127,9 @@ const scenario: Scenario = async (sim) => {
   sim.near('ward walking speed', walkSpeed(true) / walkSpeed(false), 1.2, 0.01);
   fresh(sim);
   use('sanctuary_ward');
-  sim.step(SKILLS.sanctuary_ward.durationSec + 0.1);
+  sim.step(SKILLS.sanctuary_ward.durationSec - 0.2);
+  sim.equal('ward holds until its end', [sim.hud().shieldHp, cooldown('sanctuary_ward') ?? 0], [35, 0]);
+  sim.step(0.3);
   sim.equal('ward runs out', sim.hud().shieldHp, 0);
   await sim.snapshot('skills');
 };

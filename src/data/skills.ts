@@ -136,9 +136,10 @@ export const SKILLS: Record<SkillId, SkillDefinition> = {
     rangePx: 0,
     radiusPx: 0,
     basePower: 35,
-    durationSec: 5.0,
-    description: 'Holy shield that absorbs 35 damage, and 20% faster steps, for 5 s.',
-    upgradeNotes: ['+25% shield', '+25% shield'],
+    durationSec: 10.0,
+    description:
+      'Holy shield that absorbs 35 damage, and 20% faster steps, for 10 s. The wait starts when the shield is gone.',
+    upgradeNotes: ['+25% shield and time', '+25% shield and time'],
   },
   hallowed_chains: {
     id: 'hallowed_chains',

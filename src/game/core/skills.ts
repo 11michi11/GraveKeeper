@@ -26,11 +26,14 @@ export function getSkillStats(skillId: SkillId, level: number): SkillStats {
   const extraLevels = Math.max(0, level - 1);
   const isEvade = skillId === 'evade_roll';
   const isChains = skillId === 'hallowed_chains';
+  const isWard = skillId === 'sanctuary_ward';
   return {
     power: Math.round(def.basePower * (1 + extraLevels * POWER_PER_LEVEL)),
     cooldownSec: def.cooldownSec - (isEvade ? extraLevels * EVADE_COOLDOWN_PER_LEVEL_SEC : 0),
     manaCost: def.manaCost,
-    durationSec: def.durationSec + (isChains ? extraLevels * CHAINS_HOLD_PER_LEVEL_SEC : 0),
+    durationSec:
+      def.durationSec * (1 + (isWard ? extraLevels * POWER_PER_LEVEL : 0)) +
+      (isChains ? extraLevels * CHAINS_HOLD_PER_LEVEL_SEC : 0),
   };
 }
 
@@ -62,6 +65,16 @@ export function isAnySkillActive(runtime: SkillRuntime): boolean {
   );
 }
 
+/** The ward's cooldown starts when its shield is gone, not with the cast. */
+const WARD_COOLDOWN = { sanctuary_ward: SKILLS.sanctuary_ward.cooldownSec } as const;
+
+/** Seconds until a skill can be used again; stays at its full cooldown while the shield holds. */
+export function getWaitSec(runtime: SkillRuntime, skillId: SkillId): number {
+  return skillId === 'sanctuary_ward' && runtime.shieldHp > 0
+    ? WARD_COOLDOWN.sanctuary_ward
+    : (runtime.cooldowns[skillId] ?? 0);
+}
+
 export function stepSkillRuntime(runtime: SkillRuntime, dtSec: number): SkillRuntime {
   if (!isAnySkillActive(runtime)) {
     return runtime;
@@ -73,11 +86,12 @@ export function stepSkillRuntime(runtime: SkillRuntime, dtSec: number): SkillRun
     }
   }
   const wardRemainingSec = Math.max(0, runtime.wardRemainingSec - dtSec);
+  const isShieldOver = runtime.shieldHp > 0 && wardRemainingSec === 0;
   return {
     ...runtime,
-    cooldowns,
+    cooldowns: isShieldOver ? { ...cooldowns, ...WARD_COOLDOWN } : cooldowns,
     wardRemainingSec,
-    shieldHp: wardRemainingSec > 0 ? runtime.shieldHp : 0,
+    shieldHp: isShieldOver ? 0 : runtime.shieldHp,
     dashRemainingSec: Math.max(0, runtime.dashRemainingSec - dtSec),
   };
 }
@@ -89,7 +103,7 @@ export function checkSkillCast(
   skillId: SkillId,
   mana: number,
 ): SkillCastCheck {
-  if ((runtime.cooldowns[skillId] ?? 0) > 0) {
+  if (getWaitSec(runtime, skillId) > 0) {
     return 'cooldown';
   }
   return mana >= SKILLS[skillId].manaCost ? 'ready' : 'mana';
@@ -103,13 +117,13 @@ export function startSkill(
   dashAngleRad: number,
 ): SkillRuntime {
   const stats = getSkillStats(skillId, level);
+  if (skillId === 'sanctuary_ward') {
+    return { ...runtime, shieldHp: stats.power, wardRemainingSec: stats.durationSec };
+  }
   const next = {
     ...runtime,
     cooldowns: { ...runtime.cooldowns, [skillId]: stats.cooldownSec },
   };
-  if (skillId === 'sanctuary_ward') {
-    return { ...next, shieldHp: stats.power, wardRemainingSec: stats.durationSec };
-  }
   if (skillId === 'evade_roll') {
     const speedPx = SKILLS.evade_roll.rangePx / stats.durationSec;
     return {
@@ -128,10 +142,13 @@ export function absorbDamage(
   damage: number,
 ): { readonly runtime: SkillRuntime; readonly hpDamage: number } {
   const absorbed = Math.min(runtime.shieldHp, damage);
-  return {
-    runtime: absorbed > 0 ? { ...runtime, shieldHp: runtime.shieldHp - absorbed } : runtime,
-    hpDamage: damage - absorbed,
-  };
+  if (absorbed <= 0) {
+    return { runtime, hpDamage: damage };
+  }
+  const shieldHp = runtime.shieldHp - absorbed;
+  const cooldowns =
+    shieldHp > 0 ? runtime.cooldowns : { ...runtime.cooldowns, ...WARD_COOLDOWN };
+  return { runtime: { ...runtime, shieldHp, cooldowns }, hpDamage: damage - absorbed };
 }
 
 /** Whether a zombie at the given offset from the Keeper is hit by a shovel swing. */

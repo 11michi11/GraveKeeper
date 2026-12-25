@@ -4,7 +4,7 @@ import { GameBridge } from '../../../src/bridge';
 import '../../../src/ui/styles.css';
 import { App } from '../../../src/ui/App';
 import { checkDialog, checkHud, type Problem } from './checks';
-import { createDrag, runInteractions, runKeeperInteractions } from './interact';
+import { createDrag, runInteractions, runKeeperInteractions, runMessages } from './interact';
 import { baseHud, blacksmithSample, dialogStates, hudStates } from './states';
 
 interface View {
@@ -64,12 +64,6 @@ async function* walkBlacksmith(isTouch: boolean): AsyncGenerator<View> {
   for (const key of keys()) {
     await tap(`[data-item="${key}"]`);
     yield measure(`Shop › ${key}`, `item-${key.split(':')[0]}`);
-    const sell = one('.is-item-dialog .shop-action') as HTMLButtonElement;
-    // Only guns and spades ask; a supply would be sold by this tap.
-    if (!sell.disabled && /^(gun|rare_spade)/.test(key)) {
-      await tap(sell);
-      yield measure(`Shop › ${key} › selling`, 'selling');
-    }
     await closeItem();
   }
 
@@ -103,6 +97,13 @@ async function* walkBlacksmith(isTouch: boolean): AsyncGenerator<View> {
   const revolver = all('[data-item]').find((element) => nameIn(element) === 'Revolver')!;
   await createDrag(settle)(revolver, one('.smithy-left')!);
   yield measure('refused drag', 'refused');
+  if (!isTouch) {
+    const gun = one('[data-item^="gun:"]:not(.is-in-use)');
+    if (gun) {
+      await createDrag(settle)(gun, one('.smithy-left')!);
+      yield measure('dragged gun asks', 'selling');
+    }
+  }
 }
 
 /** Every slot and item dialog of the Equipment tab, then every skill. */
@@ -125,6 +126,7 @@ async function* walkKeeper(isTouch: boolean): AsyncGenerator<View> {
     await tap('.is-item-dialog .dialog-close-btn');
   }
   await tap(all('.shop-tab')[1]!);
+  yield measure('Skills', 'skills-none');
   for (let item = 0; item < all('.shop-item').length; item++) {
     const name = await select('.shop-item', item);
     yield measure(`Skills › ${name}`, 'skills');
@@ -183,9 +185,10 @@ let views: AsyncGenerator<View> | null = null;
     bridge.updateHud(baseHud());
     const smithy = await runInteractions(bridge, blacksmithSample(), settle);
     const keeper = await runKeeperInteractions(bridge, blacksmithSample().run, settle);
+    const messages = await runMessages(bridge, settle);
     return {
-      checks: smithy.checks + keeper.checks,
-      failures: [...smithy.failures, ...keeper.failures],
+      checks: smithy.checks + keeper.checks + messages.checks,
+      failures: [...smithy.failures, ...keeper.failures, ...messages.failures],
     };
   },
   open(name: string, isTouch: boolean) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useState } from 'preact/hooks';
 import type { ActiveDialog, GameBridge } from '../../bridge';
 import type { ItemRef, ShopAction } from '../../data';
 import { getDefenseStackCount } from '../../game/core/defenses';
@@ -13,11 +13,13 @@ import { applyShopAction, formatPrice, getShopQuote } from '../../game/core/shop
 import { describeGood, describeItem, type BuyAction } from '../itemInfo';
 import { ActionButton, type ShopProps } from './ActionButton';
 import { DialogFrame } from './DialogFrame';
+import { DragGhost } from './DragGhost';
 import { InventoryGrid } from './InventoryGrid';
 import { describeState, ItemDialog } from './ItemDialog';
 import { ItemIcon } from './ItemIcon';
 import { StatList } from './StatList';
 import { useMouseDrag } from './useMouseDrag';
+import { useNotice } from './useNotice';
 
 const GOODS: readonly BuyAction[] = [
   { kind: 'buy_weapon', weaponId: 'blunderbuss' },
@@ -41,10 +43,7 @@ type DragSource =
   | { readonly from: 'inventory'; readonly item: InventoryItem }
   | { readonly from: 'slot' };
 
-const NOTICE_MS = 2200;
-
-/** Guns and spades cannot be bought back once sold, so selling them is asked twice. */
-const needsConfirm = ({ kind }: ItemRef) => kind !== 'potion' && kind !== 'defense';
+const isSupply = ({ kind }: ItemRef) => kind === 'potion' || kind === 'defense';
 
 /** How many the Keeper has of a supply the shop sells; undefined for guns. */
 function getOwned({ dialog }: ShopProps, good: BuyAction): number | undefined {
@@ -59,15 +58,14 @@ function getOwned({ dialog }: ShopProps, good: BuyAction): number | undefined {
   }
 }
 
-/** Selling cannot be undone for guns and spades, so those take a second tap. */
+/** Sells at once. `isAsking` after a drag of a gun or spade: the text then asks first. */
 function SellButton({
   dialog,
   bridge,
   item,
-  startAsking,
+  isAsking,
   onSold,
-}: ShopProps & { item: InventoryItem; startAsking: boolean; onSold: () => void }) {
-  const [isAsking, setIsAsking] = useState(startAsking);
+}: ShopProps & { item: InventoryItem; isAsking: boolean; onSold: () => void }) {
   const action: ShopAction = { kind: 'sell_item', item: item.ref };
   const { blocked } = getShopQuote(dialog.run, action, dialog.unlockedZone);
   const gold = getSellPrice(dialog.run, item.ref);
@@ -77,12 +75,8 @@ function SellButton({
       class={`shop-action${isAsking ? ' is-asking' : ''}`}
       disabled={blocked !== null}
       onClick={() => {
-        if (needsConfirm(item.ref) && !isAsking) {
-          setIsAsking(true);
-          return;
-        }
         bridge.dispatchIntent({ type: 'SHOP_ACTION', action });
-        if (needsConfirm(item.ref) || item.count === 1) {
+        if (!isSupply(item.ref) || item.count === 1) {
           onSold();
         }
       }}
@@ -111,7 +105,7 @@ function ShopGoods({
     <>
       <div class="goods-grid">
         {GOODS.map((good) => {
-          const { icon, name, level } = describeGood(good, dialog.unlockedZone);
+          const { icon, name, shortName, level } = describeGood(good, dialog.unlockedZone);
           const quote = getShopQuote(dialog.run, good, dialog.unlockedZone);
           const isLocked = quote.blocked !== null;
           const price = isLocked ? quote.blocked!.replace('Opens in ', '') : formatPrice(quote);
@@ -126,6 +120,7 @@ function ShopGoods({
               onClick={() => onSelect(good)}
               onPointerDown={(event) => onPointerDown(good, event)}
             >
+              <span class="item-name">{shortName}</span>
               <ItemIcon icon={icon} />
               <span class="item-notes">
                 {good.kind === 'buy_defense' && <span class="item-note">Lv {level}</span>}
@@ -158,39 +153,40 @@ function UpgradeBench({
   const info = slot && describeItem(dialog.run, slot.ref, true);
   return (
     <div class="upgrade-bench">
-      <div class="upgrade-top">
-        {slot && info ? (
-          <button
-            type="button"
-            class={`item-slot upgrade-slot${slot.isInUse ? ' is-in-use' : ''}`}
-            title={info.name}
-            aria-label={`${info.name}, take it out`}
-            onClick={onTakeOut}
-            onPointerDown={onPointerDown}
-          >
-            <ItemIcon icon={info.icon} />
-            <span class="item-note">Lv {info.level}</span>
-          </button>
-        ) : (
-          <div class="item-slot upgrade-slot is-empty">
-            <span class="item-note">Empty</span>
-          </div>
-        )}
+      <div class="upgrade-info">
         <p class="upgrade-text">
           {info ? info.description : 'Tap one of your items to put it here.'}
         </p>
+        {info && (
+          <div class="upgrade-stats">
+            <p class="stat-list">
+              <span>
+                Lv {info.level}
+                {info.nextLevel !== null && (
+                  <strong class="stat-next"> → {info.nextLevel}</strong>
+                )}
+              </span>
+            </p>
+            <StatList stats={info.stats} />
+          </div>
+        )}
       </div>
-      {info && (
-        <div class="upgrade-stats">
-          <p class="stat-list">
-            <span>
-              Lv {info.level}
-              {info.nextLevel !== null && (
-                <strong class="stat-next"> → {info.nextLevel}</strong>
-              )}
-            </span>
-          </p>
-          <StatList stats={info.stats} />
+      {slot && info ? (
+        <button
+          type="button"
+          class={`item-slot upgrade-slot${slot.isInUse ? ' is-in-use' : ''}`}
+          title={info.name}
+          aria-label={`${info.name}, take it out`}
+          onClick={onTakeOut}
+          onPointerDown={onPointerDown}
+        >
+          <span class="item-name">{info.shortName}</span>
+          <ItemIcon icon={info.icon} />
+          <span class="item-note">Lv {info.level}</span>
+        </button>
+      ) : (
+        <div class="item-slot upgrade-slot is-empty">
+          <span class="item-note">Empty</span>
         </div>
       )}
       <div class="shop-actions">
@@ -232,16 +228,8 @@ export function BlacksmithDialog({
   const [opened, setOpened] = useState<Opened | null>(null);
   /** Only a view: the run keeps owning the item. */
   const [slotRef, setSlotRef] = useState<ItemRef | null>(null);
-  const [notice, setNotice] = useState<{ text: string; id: number } | null>(null);
+  const notice = useNotice();
   const closeItem = useCallback(() => setOpened(null), []);
-
-  useEffect(() => {
-    if (!notice) {
-      return;
-    }
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const slot = slotRef && findItem(run, slotRef);
   const slotKey = slot && getItemKey(slot.ref);
@@ -261,7 +249,7 @@ export function BlacksmithDialog({
   const attempt = (action: ShopAction): boolean => {
     const result = applyShopAction(run, action, unlockedZone);
     if (!result.ok) {
-      setNotice({ text: result.reason, id: performance.now() });
+      notice.show(result.reason);
     }
     return result.ok;
   };
@@ -281,7 +269,7 @@ export function BlacksmithDialog({
     const { ref } = source.item;
     if (tab === 'Upgrade') {
       if (!canEnterSlot(ref)) {
-        setNotice({ text: 'Cannot be upgraded', id: performance.now() });
+        notice.show('Cannot be upgraded');
         return false;
       }
       setSlotRef(ref);
@@ -289,10 +277,11 @@ export function BlacksmithDialog({
     }
     const sale: ShopAction = { kind: 'sell_item', item: ref };
     if (!attempt(sale)) return false;
-    if (needsConfirm(ref)) {
-      setOpened({ item: ref, isAsking: true });
-    } else {
+    // A drop happens easily by mistake, and a sold gun or spade cannot be bought back.
+    if (isSupply(ref)) {
       bridge.dispatchIntent({ type: 'SHOP_ACTION', action: sale });
+    } else {
+      setOpened({ item: ref, isAsking: true });
     }
     return true;
   };
@@ -366,22 +355,11 @@ export function BlacksmithDialog({
               }
             />
           </section>
-          <div class="smithy-notice" role="status">
-            {notice && <span>{notice.text}</span>}
-          </div>
+          {notice.element}
         </div>
       </DialogFrame>
 
-      {drag && (
-        <div
-          class={`drag-ghost${drag.isReturning ? ' is-returning' : ''}`}
-          style={{ left: `${drag.x}px`, top: `${drag.y}px` }}
-          aria-hidden="true"
-        >
-          <ItemIcon icon={drag.icon} />
-        </div>
-      )}
-
+      <DragGhost drag={drag} />
       {opened && 'good' in opened && (
         <ItemDialog
           info={describeGood(opened.good, unlockedZone)}
@@ -401,7 +379,7 @@ export function BlacksmithDialog({
         <ItemDialog
           info={describeItem(run, openedItem.ref)}
           note={describeState(openedItem)}
-          owned={needsConfirm(openedItem.ref) ? undefined : openedItem.count}
+          owned={isSupply(openedItem.ref) ? openedItem.count : undefined}
           onClose={closeItem}
         >
           {tab === 'Shop' ? (
@@ -409,7 +387,7 @@ export function BlacksmithDialog({
               key={openedItem.key}
               {...props}
               item={openedItem}
-              startAsking={opened.isAsking ?? false}
+              isAsking={opened.isAsking ?? false}
               onSold={closeItem}
             />
           ) : (

@@ -1307,6 +1307,7 @@ body {
 }
 
 .is-keeper [role='tabpanel'] {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   display: flex;
@@ -1320,6 +1321,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: calc(10 * var(--u));
+  border: 2px solid transparent;
+  border-radius: calc(4 * var(--u));
 }
 
 .equipment-figure {
@@ -1333,7 +1336,7 @@ body {
   position: relative;
   z-index: 1;
   width: calc(88 * var(--u));
-  height: calc(74 * var(--u));
+  height: calc(84 * var(--u));
 }
 
 /* One frame of the 4x4 Keeper sheet; its empty sides may reach under the slots. */
@@ -1487,6 +1490,8 @@ body {
   border-color: rgba(99, 88, 70, 0.55);
 }
 
+.equipment-keeper.is-drop-target,
+.equipment-items.is-drop-target,
 .smithy-left.is-drop-target,
 .smithy-right.is-drop-target {
   border-color: var(--accent-gold);
@@ -1516,7 +1521,7 @@ body {
 .inventory-grid {
   display: grid;
   gap: calc(4 * var(--u));
-  grid-auto-rows: calc(58 * var(--u));
+  grid-auto-rows: calc(80 * var(--u));
 }
 
 .goods-grid {
@@ -1608,30 +1613,39 @@ button.item-slot:hover {
   opacity: 0.5;
 }
 
+/* Always room for two lines, so all icons of a grid have the same size. */
+.item-name {
+  min-height: 2.1em;
+  display: flex;
+  align-items: center;
+  line-height: 1.05;
+}
+
 .item-note {
   color: var(--text-muted);
   font-size: calc(10 * var(--u));
   font-weight: 600;
 }
 
+/* Equal rows above and below keep the slot in the exact middle. */
 .upgrade-bench {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: calc(6 * var(--u));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
 }
 
-.upgrade-top {
+.upgrade-info {
   display: flex;
-  align-items: center;
-  gap: calc(8 * var(--u));
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(4 * var(--u));
 }
 
 .upgrade-slot {
-  flex: none;
-  width: calc(88 * var(--u));
-  height: calc(62 * var(--u));
+  width: calc(96 * var(--u));
+  height: calc(84 * var(--u));
   border-color: var(--accent-gold);
 }
 
@@ -1644,6 +1658,7 @@ button.item-slot:hover {
   margin: 0;
   font-size: calc(12 * var(--u));
   line-height: 1.25;
+  text-align: center;
 }
 
 .upgrade-stats {
@@ -1655,7 +1670,8 @@ button.item-slot:hover {
 }
 
 .upgrade-bench .shop-actions {
-  margin-top: auto;
+  width: 100%;
+  align-self: end;
 }
 
 .stat-list {
@@ -1671,7 +1687,7 @@ button.item-slot:hover {
 }
 
 /* A short reason over the lower edge, so nothing moves. */
-.smithy-notice {
+.screen-notice {
   position: absolute;
   left: 0;
   right: 0;
@@ -1681,7 +1697,7 @@ button.item-slot:hover {
   pointer-events: none;
 }
 
-.smithy-notice span {
+.screen-notice span {
   padding: calc(6 * var(--u)) calc(14 * var(--u));
   border: 2px solid var(--accent-danger);
   border-radius: calc(4 * var(--u));
@@ -1760,17 +1776,13 @@ button.item-slot:hover {
   min-height: calc(36 * var(--u));
 }
 
-.toast-stack {
+.toast-area {
   position: absolute;
   top: calc(66 * var(--u));
   left: 50%;
   transform: translateX(-50%);
   z-index: 15;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: calc(6 * var(--u));
-  align-items: center;
   max-width: calc(100vw - 24px);
 }
 
@@ -1997,7 +2009,7 @@ button.item-slot:hover {
 
   .goods-grid,
   .inventory-grid {
-    grid-auto-rows: 54px;
+    grid-auto-rows: 72px;
   }
 
   .smithy,
@@ -2020,12 +2032,17 @@ button.item-slot:hover {
     font-size: 10px;
   }
 
-  .upgrade-bench {
-    gap: 4px;
+  .upgrade-info {
+    gap: 1px;
   }
 
   .upgrade-slot {
-    height: 56px;
+    width: 88px;
+    height: 72px;
+  }
+
+  .item-name {
+    font-size: 10px;
   }
 
   .upgrade-text {
@@ -2045,7 +2062,7 @@ button.item-slot:hover {
 
   .equipped-slot {
     width: 82px;
-    height: 68px;
+    height: 76px;
   }
 
   .keeper-portrait {

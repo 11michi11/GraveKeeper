@@ -187,11 +187,32 @@ export class GameBridge {
     });
   }
 
+  /** Adds a message to the queue, unless the same one is showing or waiting. */
   pushToast(text: string, tone: ToastMessage['tone'] = 'info'): number {
+    const same = this.state.toasts.find((t) => t.text === text);
+    if (same) {
+      return same.id;
+    }
     const id = this.nextToastId++;
-    const next = [...this.state.toasts.slice(-3), { id, text, tone }];
-    this.patchState({ toasts: next });
+    this.patchState({ toasts: [...this.state.toasts, { id, text, tone }] });
     return id;
+  }
+
+  /** Relics picked up while another Relic message waits are added to it. */
+  pushRelicToast(count: number): void {
+    const { toasts } = this.state;
+    const waiting = toasts.find((t, i) => i > 0 && t.relics !== undefined);
+    const relics = count + (waiting?.relics ?? 0);
+    const text = `+${relics} Relic${relics === 1 ? '' : 's'}`;
+    this.patchState({
+      toasts: waiting
+        ? toasts.map((t) => (t === waiting ? { ...t, text, relics } : t))
+        : [...toasts, { id: this.nextToastId++, text, tone: 'gold', relics }],
+    });
+  }
+
+  clearToasts(): void {
+    this.patchState({ toasts: [] });
   }
 
   dismissToast(id: number): void {

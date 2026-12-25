@@ -85,7 +85,7 @@ const scenario: Scenario = async (sim) => {
   sim.go({ type: 'BEGIN_NIGHT' });
   sim.frame();
   sim.equal('peaceful night goes straight to Dawn', [sim.phase, sim.run().dayNumber, sim.run().nightsSurvived], ['day', 2, 1]);
-  sim.equal('peaceful toast', sim.toast()?.text, 'All graves are consecrated — Night passes peacefully!');
+  sim.equal('peaceful toast', sim.toast()?.text, 'All graves consecrated: a peaceful night');
   sim.step(3);
   sim.equal('nothing rises', [sim.zombies.length, sim.telegraphs.length], [0, 0]);
 };

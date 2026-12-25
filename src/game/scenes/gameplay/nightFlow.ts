@@ -36,10 +36,7 @@ export class NightFlow {
       return;
     }
     if (!canStartNight(this.run.day.funeralsDoneToday, this.run.day.graves.size)) {
-      this.bridge.pushToast(
-        'Perform at least 1 funeral before beginning the night.',
-        'danger',
-      );
+      this.bridge.pushToast('Perform a funeral before the night', 'danger');
       return;
     }
 
@@ -68,7 +65,7 @@ export class NightFlow {
     );
 
     this.bridge.pushToast(
-      `Night ${this.run.day.dayNumber} begins — ${activeGraves.length} risen dead approach!`,
+      `Night ${this.run.day.dayNumber} begins: ${activeGraves.length} dead rise!`,
       'danger',
     );
     this.actions.syncHud();
@@ -101,10 +98,7 @@ export class NightFlow {
           relics: this.run.day.wallet.relics + result.relicsCollected,
         },
       };
-      this.bridge.pushToast(
-        `+${result.relicsCollected} Relic${result.relicsCollected === 1 ? '' : 's'}`,
-        'gold',
-      );
+      this.bridge.pushRelicToast(result.relicsCollected);
       hudDirty = true;
     }
     for (const rareId of result.rareItemsCollected) {
@@ -170,7 +164,7 @@ export class NightFlow {
 
     this.bridge.pushToast(
       peaceful
-        ? 'All graves are consecrated — Night passes peacefully!'
+        ? 'All graves consecrated: a peaceful night'
         : `Dawn breaks — Night ${nextDay.nightsSurvived} survived!`,
       'gold',
     );

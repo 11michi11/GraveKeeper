@@ -5,6 +5,7 @@ import {
   FAN_VOLLEY_SHOTS,
   getFanVolleyAngle,
   getSkillStats,
+  getWaitSec,
   IDLE_SKILL_RUNTIME,
   isInShovelArc,
   startSkill,
@@ -44,8 +45,31 @@ describe('skills', () => {
     const second = absorbDamage(first.runtime, 22);
     expect(second.hpDamage).toBe(9);
     expect(second.runtime.shieldHp).toBe(0);
-    expect(stepSkillRuntime(warded, 5).shieldHp).toBe(0);
+    expect(stepSkillRuntime(warded, 9.9).shieldHp).toBe(35);
+    expect(stepSkillRuntime(warded, 10).shieldHp).toBe(0);
     expect(absorbDamage(IDLE_SKILL_RUNTIME, 10).hpDamage).toBe(10);
+  });
+
+  it('lets the ward last longer with each level', () => {
+    expect([1, 2, 3].map((l) => getSkillStats('sanctuary_ward', l).durationSec)).toEqual([
+      10, 12.5, 15,
+    ]);
+  });
+
+  it('starts the cooldown of the ward when its shield is gone', () => {
+    const warded = startSkill(IDLE_SKILL_RUNTIME, 'sanctuary_ward', 1, 0);
+    expect(warded.cooldowns.sanctuary_ward).toBeUndefined();
+    expect(checkSkillCast(warded, 'sanctuary_ward', 99)).toBe('cooldown');
+
+    const timeOver = stepSkillRuntime(warded, 10);
+    expect(getWaitSec(timeOver, 'sanctuary_ward')).toBe(10);
+    expect(checkSkillCast(stepSkillRuntime(timeOver, 10), 'sanctuary_ward', 99)).toBe('ready');
+
+    // Broken: the wait starts at once and is not restarted when the speed runs out.
+    const broken = absorbDamage(stepSkillRuntime(warded, 4), 50).runtime;
+    expect(getWaitSec(broken, 'sanctuary_ward')).toBe(10);
+    expect(broken.wardRemainingSec).toBe(6);
+    expect(getWaitSec(stepSkillRuntime(broken, 7), 'sanctuary_ward')).toBe(3);
   });
 
   it('rolls 224 px in 0.35 s', () => {

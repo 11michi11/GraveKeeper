@@ -748,7 +748,7 @@ export class GameplayScene extends Phaser.Scene {
       if (!check.ok) {
         const message =
           !tile || tile.type !== 'ALLEY'
-            ? 'Defenses can only be placed on empty alley squares.'
+            ? 'Only on empty alley squares'
             : check.reason;
         this.bridge.pushToast(message, 'info');
         return;
@@ -772,7 +772,6 @@ export class GameplayScene extends Phaser.Scene {
       if (defenseType === 'lantern_post') {
         this.refreshDynamicLightSources();
       }
-      this.bridge.pushToast(`Placed ${defName}`, 'gold');
       this.exitBuildMode();
       return;
     }
@@ -1077,6 +1076,7 @@ export class GameplayScene extends Phaser.Scene {
   private handleIntent(intent: GameIntent): void {
     switch (intent.type) {
       case 'START_NEW_RUN': {
+        this.bridge.clearToasts();
         this.nightCombat.reset();
         this.skills.reset();
         resetRun(this.run);
@@ -1108,7 +1108,7 @@ export class GameplayScene extends Phaser.Scene {
         this.bridge.setScreen('playing');
         this.syncPauseState();
         this.bridge.pushToast(
-          'Explore the Courtyard & Zone 1: Old Parish Yard. Approach an empty grave plot to perform a funeral.',
+          'Walk to an empty grave to hold a funeral',
           'gold',
         );
         break;
@@ -1151,14 +1151,8 @@ export class GameplayScene extends Phaser.Scene {
         this.bridge.closeDialog();
         this.syncHudFromState();
 
-        let consecrationNote = '';
-        if (res.faithSpent > 0) {
-          consecrationNote = ` · Consecrated (${res.faithSpent} Faith)`;
-        } else if (res.relicsSpent > 0) {
-          consecrationNote = ' · Consecrated (1 Relic)';
-        }
         this.bridge.pushToast(
-          `Funeral complete! +${res.goldEarned} Gold, +${res.faithEarned} Faith${consecrationNote}`,
+          `Funeral: +${res.goldEarned} Gold, +${res.faithEarned} Faith`,
           'gold',
         );
 
@@ -1166,14 +1160,14 @@ export class GameplayScene extends Phaser.Scene {
           this.mapRenderer.updateUnlockedZones(this.run.unlockedZones);
           this.refreshStaticLightSources();
           this.bridge.pushToast(
-            `Zone ${res.unlockedNewZone} Unlocked: ${getZoneById(res.unlockedNewZone).name}!`,
+            `Zone ${res.unlockedNewZone} unlocked: ${getZoneById(res.unlockedNewZone).name}!`,
             'gold',
           );
         }
 
         if (res.duskNewlyReached) {
           this.bridge.pushToast(
-            'Dusk has fallen — ring the Chapel Bell when ready to begin the night.',
+            'Dusk: ring the Chapel Bell when ready',
             'info',
           );
         }
@@ -1204,10 +1198,6 @@ export class GameplayScene extends Phaser.Scene {
         this.mapRenderer.clearHighlight();
         this.bridge.closeDialog();
         this.syncHudFromState();
-        this.bridge.pushToast(
-          'Grave consecrated! 0 zombies will rise from this plot.',
-          'faith',
-        );
         break;
       }
 
@@ -1254,7 +1244,7 @@ export class GameplayScene extends Phaser.Scene {
           this.run.devUnlockedZones.delete(intent.zoneId);
           if (intent.zoneId <= this.run.day.unlockedZone) {
             this.bridge.pushToast(
-              `[QA] Zone ${intent.zoneId} is permanently unlocked by progress.`,
+              `[QA] Zone ${intent.zoneId} is unlocked for good`,
               'info',
             );
           } else {

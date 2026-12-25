@@ -84,10 +84,10 @@ const scenario: Scenario = async (sim) => {
 
   const refused = (label: string, action: ShopAction) => {
     const before = JSON.stringify([sim.run().wallet, sim.run().guns, sim.run().potions]);
-    const toasts = sim.toast()?.id;
+    sim.bridge.clearToasts(); // the same message is not added twice
     shop(action);
     sim.equal(`${label}: nothing changes`, JSON.stringify([sim.run().wallet, sim.run().guns, sim.run().potions]), before);
-    sim.check(`${label}: a red toast says why`, sim.toast()?.id !== toasts && sim.toast()?.tone === 'danger', sim.toast());
+    sim.check(`${label}: a red toast says why`, sim.toast()?.tone === 'danger', sim.toast());
   };
   refused('selling the gun in use', sell({ kind: 'gun', gunId: hellfire }));
   refused('selling the first Revolver', sell({ kind: 'gun', gunId: 1 }));

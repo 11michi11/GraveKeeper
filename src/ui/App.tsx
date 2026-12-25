@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { BridgeState, GameBridge } from '../bridge';
+import { MESSAGE_MS, type BridgeState, type GameBridge } from '../bridge';
 import { Dialogs } from './components/Dialogs';
 import { HudOverlay } from './components/HudOverlay';
 import { RotateOverlay } from './components/RotateOverlay';
@@ -82,19 +82,15 @@ export function App({ bridge }: AppProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [bridge]);
 
+  // Only a new first message restarts the timer; others may join the queue meanwhile.
+  const shownToastId = state.toasts[0]?.id;
   useEffect(() => {
-    if (state.toasts.length === 0) {
+    if (shownToastId === undefined) {
       return;
     }
-    const oldest = state.toasts[0];
-    if (!oldest) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      bridge.dismissToast(oldest.id);
-    }, 3600);
+    const timer = window.setTimeout(() => bridge.dismissToast(shownToastId), MESSAGE_MS);
     return () => window.clearTimeout(timer);
-  }, [bridge, state.toasts]);
+  }, [bridge, shownToastId]);
 
   return (
     <div class="ui-overlay">

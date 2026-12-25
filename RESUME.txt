@@ -8,14 +8,16 @@ Goal of this session: Milestone 5 step 4, pause-to-aim and the 6 aimed skills. T
 
 Keep in mind:
 - Pausing must also freeze sprite animations and tweens (DEV_LOG.md, Testing and known gaps).
-- Remove the "Aimed skills start working..." message in SkillController.useSlot.
+- Remove the "Aimed skills work in the next test version" message in SkillController.useSlot.
 - Add a qa:sim scenario for every aimed skill. If the determinism scenario changes, explain why before
   recording it again.
+- Messages: one at a time, 1.5 s, at most 45 characters (UI_AND_CONTROLS_SPEC.md, Messages).
 - Run the unit tests before the browser checks, not beside them (two tests have time limits).
 
 My playtest notes for step 3b (Blacksmith, Keeper Screen, altar; phone and mouse): none yet.
 My older playtest notes (daytime shooting, solid zombies): none yet.
-My playtest notes for the item icons on the phone: none yet.
+My playtest notes for Entry 42 (messages, Sanctuary Ward, item names, drag to equip): none yet.
+Where collisions at wall ends feel wrong: not described yet.
 Nano Banana images approved since Orders 1 and 4 (see docs/art-samples/ORDERS.md): none yet.
 
 If my notes above contain bugs, fix them first.

@@ -312,13 +312,11 @@ export function Dialogs({ state, bridge }: DialogsProps) {
 
   return (
     <>
-      {toasts.length > 0 && (
-        <div class="toast-stack" aria-live="polite">
-          {toasts.map((toast) => (
-            <div key={toast.id} class={`toast toast-${toast.tone}`}>
-              {toast.text}
-            </div>
-          ))}
+      {toasts[0] && (
+        <div class="toast-area" aria-live="polite">
+          <div key={toasts[0].id} class={`toast toast-${toasts[0].tone}`}>
+            {toasts[0].text}
+          </div>
         </div>
       )}
 

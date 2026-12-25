@@ -24,6 +24,7 @@ export function InventoryGrid({
     <div class="inventory-grid is-long-list" role="group" aria-label="Inventory">
       {items.map((item) => {
         const { key, name, level, count, isInUse, isRare } = item;
+        const { icon, shortName } = describeItem(run, item.ref);
         const levelText = level === null ? '' : `Lv ${level}`;
         const classes = [
           'item-slot',
@@ -44,7 +45,8 @@ export function InventoryGrid({
             onClick={() => onSelect(item)}
             onPointerDown={(event) => onPointerDown?.(item, event)}
           >
-            <ItemIcon icon={describeItem(run, item.ref).icon} />
+            <span class="item-name">{shortName}</span>
+            <ItemIcon icon={icon} />
             {(levelText || count > 1) && (
               <span class="item-note">
                 {[levelText, count > 1 && `×${count}`].filter(Boolean).join(' ')}

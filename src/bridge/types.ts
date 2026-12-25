@@ -161,9 +161,14 @@ export type ActiveDialog =
     }
   | null;
 
+/** How long a message stays; only one is on the screen at a time. */
+export const MESSAGE_MS = 1500;
+
 export interface ToastMessage {
   id: number;
   text: string;
+  /** Set on Relic messages, so waiting ones can be added up. */
+  relics?: number;
   tone: 'info' | 'gold' | 'faith' | 'danger';
 }
 
@@ -178,6 +183,7 @@ export interface BridgeState {
   settings: SettingsV1;
   hud: HudSnapshot;
   activeDialog: ActiveDialog;
+  /** The first one is on the screen, the others wait. */
   toasts: ToastMessage[];
 }
 

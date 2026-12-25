@@ -211,7 +211,7 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 
 **Skill Upgrades (`Lv 1 → Lv 3`):**
 - **Damage skills:** `+25%` of the base damage per level.
-- **Sanctuary Ward:** `+25%` of the base shield per level.
+- **Sanctuary Ward:** `+25%` of the base shield (`35 / 44 / 53 HP`) and of the base duration (`10 / 12.5 / 15 s`) per level.
 - **Evade Roll:** cooldown `-1 s` per level.
 - **Hallowed Chains:** hold `+0.5 s` per level (`2.5 / 3.0 / 3.5 s`). At **Lv 3** the chains also deal **`20 DMG` per second** to every caught zombie while the hold lasts (3 hits, `60 DMG`).
 
@@ -231,7 +231,7 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 
 | Unlock Zone | Skill Name | Targeting | Learn Cost | Cooldown | Mana | MVP Effect (Lv 1 Baseline) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1** | **Sanctuary Ward** | Instant (Self Buff) | `25 Faith` | `10.0 s` | `20` | Grants a `35 HP` holy shield and `+20%` move speed for `5.0 s`. |
+| **1** | **Sanctuary Ward** | Instant (Self Buff) | `25 Faith` | `10.0 s` | `20` | Grants a `35 HP` holy shield and `+20%` move speed for `10.0 s`. The cooldown starts only when the shield is gone (time over or broken); until then the ward cannot be cast again. The speed lasts for the full time, also after the shield broke. |
 | **2** | **Hallowed Chains** | **Pause-to-Aim (AoE Circle)** | `55 Faith` | `9.0 s` | `25` | Roots undead in a `176 px` radius for `2.5 s`, then slows them by `40%` for `3.0 s`. No damage before Lv 3. Held zombies cannot move but can still attack. |
 | **3** | **Consecrated Bolt** | **Pause-to-Aim (Line)** | `105 Faith` | `8.0 s` | `30` | Fires a piercing radiant beam (`832 px`, `64 px` wide) dealing `80 Holy DMG` to all struck enemies. |
 | **4** | **Lantern Flare** | **Pause-to-Aim (AoE Circle)** | `175 Faith` | `11.0 s` | `35` | Ignites a `192 px` zone for `4.5 s`, dealing `36 DPS` holy burn and weakening enemy damage by `25%`. |

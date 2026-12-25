@@ -22,6 +22,8 @@ export interface FirearmDefinition {
 export interface FuneralToolLevel {
   level: number;
   name: string;
+  /** For item boxes, where the full name is too long. */
+  shortName?: string;
   unlockZone: ZoneId;
   goldCost: number;
   hoursPerFuneral: number;
@@ -30,6 +32,8 @@ export interface FuneralToolLevel {
 export interface RareItemDefinition {
   id: RareItemId;
   name: string;
+  /** For item boxes, where the full name is too long. */
+  shortName?: string;
   slot: 'funeral_tool' | 'firearm';
   baseFirearmId?: FirearmId;
   /** What the item is worth; dropped items have this instead of a purchase price. */
@@ -128,10 +132,18 @@ export const FUNERAL_TOOLS: readonly FuneralToolLevel[] = [
   { level: 0, name: 'Rusty Spade', unlockZone: 1, goldCost: 0, hoursPerFuneral: 4.0 },
   { level: 1, name: 'Iron Spade', unlockZone: 1, goldCost: 80, hoursPerFuneral: 3.5 },
   { level: 2, name: 'Tempered Shovel', unlockZone: 2, goldCost: 180, hoursPerFuneral: 3.0 },
-  { level: 3, name: 'Master Grave-Spade', unlockZone: 3, goldCost: 340, hoursPerFuneral: 2.5 },
+  {
+    level: 3,
+    name: 'Master Grave-Spade',
+    shortName: 'Master Spade',
+    unlockZone: 3,
+    goldCost: 340,
+    hoursPerFuneral: 2.5,
+  },
   {
     level: 4,
     name: "Undertaker's Reliquary Spade",
+    shortName: 'Reliquary Spade',
     unlockZone: 4,
     goldCost: 550,
     hoursPerFuneral: 2.0,
@@ -153,6 +165,7 @@ export const RARE_ITEMS: Record<RareToolId, RareSpadeDefinition> &
   gilded_shovel: {
     id: 'gilded_shovel',
     name: "Gilded Undertaker's Shovel",
+    shortName: 'Gilded Shovel',
     slot: 'funeral_tool',
     spadeLevel: 1,
     unlockZone: 1,
@@ -163,6 +176,7 @@ export const RARE_ITEMS: Record<RareToolId, RareSpadeDefinition> &
   relic_shovel: {
     id: 'relic_shovel',
     name: "Relic Hunter's Shovel",
+    shortName: 'Relic Shovel',
     slot: 'funeral_tool',
     spadeLevel: 2,
     unlockZone: 2,
@@ -173,6 +187,7 @@ export const RARE_ITEMS: Record<RareToolId, RareSpadeDefinition> &
   pallbearer_spade: {
     id: 'pallbearer_spade',
     name: "Pallbearer's Grave-Spade",
+    shortName: 'Pallbearer Spade',
     slot: 'funeral_tool',
     spadeLevel: 3,
     unlockZone: 3,
@@ -183,6 +198,7 @@ export const RARE_ITEMS: Record<RareToolId, RareSpadeDefinition> &
   saints_spade: {
     id: 'saints_spade',
     name: "Saint's Reliquary Spade",
+    shortName: "Saint's Spade",
     slot: 'funeral_tool',
     spadeLevel: 4,
     unlockZone: 4,
@@ -194,6 +210,7 @@ export const RARE_ITEMS: Record<RareToolId, RareSpadeDefinition> &
   silver_revolver: {
     id: 'silver_revolver',
     name: 'Silver-Lined Revolver',
+    shortName: 'Silver Revolver',
     slot: 'firearm',
     baseFirearmId: 'revolver',
     description: '25% more damage to Dread Brutes and Blight Spitters.',

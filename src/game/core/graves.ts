@@ -225,14 +225,14 @@ export function performFuneral(
   if (plot.zoneId > effectiveUnlockedZone) {
     return {
       ok: false,
-      reason: `Plot ${plot.plotId} is in locked Zone ${plot.zoneId}.`,
+      reason: `Zone ${plot.zoneId} is still locked`,
     };
   }
 
   if (state.graves.has(plot.plotId)) {
     return {
       ok: false,
-      reason: `Plot ${plot.plotId} is already occupied.`,
+      reason: 'This grave is already used',
     };
   }
 
@@ -240,7 +240,7 @@ export function performFuneral(
   if (tierConfig.unlockZone > effectiveUnlockedZone) {
     return {
       ok: false,
-      reason: `${tierConfig.name} (Tier ${options.plotTier}) requires Zone ${tierConfig.unlockZone}.`,
+      reason: `${tierConfig.name} opens in Zone ${tierConfig.unlockZone}`,
     };
   }
 
@@ -251,7 +251,7 @@ export function performFuneral(
   if (!canFitFuneralInDaylight(state.clockHours, durationHours)) {
     return {
       ok: false,
-      reason: `Not enough daylight remaining for a ${durationHours}h funeral.`,
+      reason: `Not enough daylight for a ${durationHours} h funeral`,
     };
   }
 
@@ -330,14 +330,14 @@ export function consecrateGrave(
   if (!existing) {
     return {
       ok: false,
-      reason: `No grave exists at plot ${plotId}.`,
+      reason: 'There is no grave here',
     };
   }
 
   if (existing.consecrated) {
     return {
       ok: false,
-      reason: `Grave at plot ${plotId} is already consecrated.`,
+      reason: 'This grave is already consecrated',
     };
   }
 
@@ -395,7 +395,7 @@ export function canPlaceDefenseAt(
   if (!tile || tile.type !== 'ALLEY') {
     return {
       ok: false,
-      reason: 'Defenses can only be placed on walkable alley tiles.',
+      reason: 'Only on empty alley squares',
     };
   }
 
@@ -415,7 +415,7 @@ export function canPlaceDefenseAt(
   if (state.placedDefenses.has(key)) {
     return {
       ok: false,
-      reason: 'A defense is already placed on this tile.',
+      reason: 'There is already a defense here',
     };
   }
 

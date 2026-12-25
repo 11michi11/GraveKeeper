@@ -94,6 +94,18 @@ async function boot() {
 
   const report = { checks: 0, failures: [] as string[], shots: [] as [string, string][] };
 
+  // Every message has to be readable in the short time it is shown.
+  let lastToastId = 0;
+  bridge.subscribeState(() => {
+    for (const { id, text } of bridge.getState().toasts) {
+      if (id <= lastToastId) continue;
+      lastToastId = id;
+      if (text.length > 45 && !text.startsWith('[QA]')) {
+        report.failures.push(`message is longer than 45 characters: ${text}`);
+      }
+    }
+  });
+
   const sim = {
     game,
     scene,

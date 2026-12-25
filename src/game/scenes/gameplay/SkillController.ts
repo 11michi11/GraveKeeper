@@ -4,6 +4,7 @@ import {
   absorbDamage,
   checkSkillCast,
   getSkillStats,
+  getWaitSec,
   IDLE_SKILL_RUNTIME,
   isAnySkillActive,
   startSkill,
@@ -85,7 +86,7 @@ export class SkillController {
       slotIndex,
       skillId,
       name: skill?.name ?? null,
-      cooldownRemainingSec: skillId ? (this.runtime.cooldowns[skillId] ?? 0) : 0,
+      cooldownRemainingSec: skillId ? getWaitSec(this.runtime, skillId) : 0,
       cooldownTotalSec: skillId ? getSkillStats(skillId, level).cooldownSec : 0,
       manaCost: skill?.manaCost ?? 0,
       isReady:
@@ -129,7 +130,7 @@ export class SkillController {
     }
     // TEMPORARY until Milestone 5, step 3
     if (SKILLS[skillId].targeting !== 'instant') {
-      this.bridge.pushToast('Aimed skills start working in the next test version.', 'info');
+      this.bridge.pushToast('Aimed skills work in the next test version', 'info');
       return null;
     }
     const check = checkSkillCast(this.runtime, skillId, this.run.keeper.mana);

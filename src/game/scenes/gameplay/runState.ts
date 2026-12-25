@@ -10,6 +10,13 @@ import { isZoneUnlocked } from '../../core/zoneMist';
 
 const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
 
+export const FACING_ANGLES: Record<FacingDirection, number> = {
+  right: 0,
+  down: Math.PI / 2,
+  left: Math.PI,
+  up: -Math.PI / 2,
+};
+
 export interface RunStats {
   totalFunerals: number;
   gravesConsecrated: number;

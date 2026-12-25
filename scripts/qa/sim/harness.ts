@@ -338,6 +338,7 @@ function aliasScene(scene: any): void {
   alias('keeperMana', () => run.keeper, 'mana');
   alias('facing', () => run.keeper, 'facing');
   alias('phase', () => run, 'phase');
+  alias('skillRuntime', () => scene.skills, 'runtime');
   // A patched day state may open a Zone.
   Object.defineProperty(scene, 'dayState', {
     get: () => run.day,

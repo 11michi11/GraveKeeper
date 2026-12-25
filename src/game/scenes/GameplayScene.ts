@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { FuneralTierOption, GameBridge, GameIntent, SkillSlotHud } from '../../bridge';
+import type { FuneralTierOption, GameBridge, GameIntent } from '../../bridge';
 import { createInitialHudSnapshot } from '../../bridge';
 import {
   createGraveyardMap,
@@ -9,7 +9,6 @@ import {
   KEEPER_BASE_STATS,
   PLOT_TIERS,
   RARE_ITEMS,
-  SKILLS,
   TILE_SIZE,
   ZOMBIE_ARCHETYPES,
   type DefenseType,
@@ -20,10 +19,8 @@ import {
   type PotionType,
   type RareItemId,
   type ShopAction,
-  type SkillSlotIndex,
   type GearAction,
   type StationPlacement,
-  type Vec2,
 } from '../../data';
 import { InputManager } from '../../input';
 import { KEEPER_HALF_H, KEEPER_HALF_W, moveWithTileCollision } from '../core/collision';
@@ -31,7 +28,6 @@ import {
   canFitFuneralInDaylight,
   canStartNight,
   getFuneralDurationHours,
-  isDuskReached,
   isWithinInteractionRange,
   startNextDay,
 } from '../core/dayLoop';
@@ -73,24 +69,21 @@ import {
 } from '../core/lighting';
 import { loadRecords, recordRunOutcome } from '../core/loot';
 import { applyShopAction } from '../core/shop';
-import {
-  absorbDamage,
-  checkSkillCast,
-  getSkillStats,
-  IDLE_SKILL_RUNTIME,
-  isAnySkillActive,
-  startSkill,
-  stepSkillRuntime,
-  WARD_SPEED_MULT,
-  type SkillRuntime,
-} from '../core/skills';
 import { applyGearAction } from '../core/loadout';
 import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
 import { GraveyardRenderer } from '../map/GraveyardRenderer';
 import { ZoneMistRenderer } from '../map/ZoneMistRenderer';
-import { NightCombatManager, type SkillAttack } from '../systems/NightCombatManager';
+import { NightCombatManager } from '../systems/NightCombatManager';
+import { syncHud } from './gameplay/hudSync';
 import { KeeperView } from './gameplay/KeeperView';
-import { createRunState, getMaxUnlockedZone, refreshUnlockedZones, resetRun } from './gameplay/runState';
+import {
+  createRunState,
+  FACING_ANGLES,
+  getMaxUnlockedZone,
+  refreshUnlockedZones,
+  resetRun,
+} from './gameplay/runState';
+import { SkillController } from './gameplay/SkillController';
 
 const HIGHLIGHT_GOLD = 0xd9ae54;
 const HIGHLIGHT_CONSECRATED = 0x85c7eb;
@@ -100,15 +93,6 @@ const HIGHLIGHT_ALLEY = 0x85c7eb;
 const HIGHLIGHT_OUT_OF_RANGE = 0x6b7382;
 
 const FPS_SAMPLE_INTERVAL_SEC = 0.25;
-const SKILL_HUD_INTERVAL_SEC = 0.1;
-const ROLL_GHOST_INTERVAL_SEC = 0.06;
-
-const FACING_ANGLES: Record<FacingDirection, number> = {
-  right: 0,
-  down: Math.PI / 2,
-  left: Math.PI,
-  up: -Math.PI / 2,
-};
 
 const PLOT_TIER_ORDER: readonly PlotTier[] = [1, 2, 3, 4, 5];
 
@@ -136,17 +120,13 @@ export class GameplayScene extends Phaser.Scene {
   private inputManager!: InputManager;
 
   private keeperView!: KeeperView;
+  private skills!: SkillController;
 
   private readonly run = createRunState();
   private lightingState: LightingState = createLightingState('day');
   private activeBuildDefense: DefenseType | null = null;
   private readonly plotsById = new Map<string, PlotPlacement>();
 
-  private skillRuntime: SkillRuntime = IDLE_SKILL_RUNTIME;
-  /** Slot pressed since the last frame; it is used in the next one. */
-  private pressedSkillSlot: SkillSlotIndex | null = null;
-  private skillHudTimerSec = 0;
-  private rollGhostTimerSec = 0;
   private readonly perf = new PerfRecorder(); // TEMPORARY QA
 
   private displayedFps = 60;
@@ -194,6 +174,9 @@ export class GameplayScene extends Phaser.Scene {
 
     const { x, y } = this.run.keeper;
     this.keeperView = new KeeperView(this, this.map, this.bridge, x, y);
+    this.skills = new SkillController(this.run, this.bridge, this.keeperView, () =>
+      this.syncHudFromState(),
+    );
 
     const worldW = this.map.width * TILE_SIZE;
     const worldH = this.map.height * TILE_SIZE;
@@ -303,23 +286,13 @@ export class GameplayScene extends Phaser.Scene {
       }
     }
 
-    let skillAttack: SkillAttack | null = null;
-    if (this.run.phase === 'night') {
-      this.stepSkills(dt);
-      const pressedByKey = input.skillTriggers.indexOf(true);
-      const slot = pressedByKey >= 0 ? (pressedByKey as SkillSlotIndex) : this.pressedSkillSlot;
-      this.pressedSkillSlot = null;
-      if (slot !== null) {
-        skillAttack = this.useSkillSlot(slot, input.move);
-      }
-    }
-    const { dashRemainingSec, dashVx, dashVy, wardRemainingSec } = this.skillRuntime;
-    const isRolling = dashRemainingSec > 0;
-    const walkSpeedPx =
-      KEEPER_BASE_STATS.moveSpeedPx * (wardRemainingSec > 0 ? WARD_SPEED_MULT : 1);
-    const rollSec = Math.min(dt, dashRemainingSec);
-    const dx = isRolling ? dashVx * rollSec : input.move.x * walkSpeedPx * dt;
-    const dy = isRolling ? dashVy * rollSec : input.move.y * walkSpeedPx * dt;
+    const skillAttack = this.run.phase === 'night' ? this.skills.step(dt, input) : null;
+    const { dash, speedMult } = this.skills.movement();
+    const isRolling = dash.remainingSec > 0;
+    const walkSpeedPx = KEEPER_BASE_STATS.moveSpeedPx * speedMult;
+    const rollSec = Math.min(dt, dash.remainingSec);
+    const dx = isRolling ? dash.vx * rollSec : input.move.x * walkSpeedPx * dt;
+    const dy = isRolling ? dash.vy * rollSec : input.move.y * walkSpeedPx * dt;
     const isMoving = dx !== 0 || dy !== 0;
 
     if (isMoving) {
@@ -380,7 +353,7 @@ export class GameplayScene extends Phaser.Scene {
           lanternRadiusPx: getDefensePower(this.run.day, 'lantern_post'),
           skillAttack,
           facingAngleRad: FACING_ANGLES[this.run.keeper.facing],
-          wardStrength: this.getWardStrength(),
+          wardStrength: this.skills.wardStrength(),
           camera: this.cameras.main,
           screenShakeEnabled: state.settings.screenShakeEnabled,
         }),
@@ -396,9 +369,8 @@ export class GameplayScene extends Phaser.Scene {
 
       let hudDirty = false;
       if (combatResult.keeperDamageTaken > 0) {
-        const hit = absorbDamage(this.skillRuntime, combatResult.keeperDamageTaken);
-        this.skillRuntime = hit.runtime;
-        this.run.keeper.hp = Math.max(0, this.run.keeper.hp - hit.hpDamage);
+        const hpDamage = this.skills.absorb(combatResult.keeperDamageTaken);
+        this.run.keeper.hp = Math.max(0, this.run.keeper.hp - hpDamage);
         hudDirty = true;
       }
       if (combatResult.keeperHealedHp > 0 && this.run.keeper.hp > 0) {
@@ -535,133 +507,7 @@ export class GameplayScene extends Phaser.Scene {
   }
 
   private syncHudFromState(): void {
-    const durationHours = getFuneralDurationHours(
-      this.run.day.funeralToolLevel,
-      this.run.day.equippedRareTool,
-    );
-    const lightingMood = resolveTargetLightingMood(
-      this.run.phase,
-      this.run.day.clockHours,
-      this.run.devLighting,
-    );
-
-    this.bridge.updateHud({
-      phase: this.run.phase,
-      dayNumber: this.run.day.dayNumber,
-      nightsSurvived: this.run.day.nightsSurvived,
-      clockHours: this.run.day.clockHours,
-      funeralsDoneToday: this.run.day.funeralsDoneToday,
-      unlockedZone: this.run.day.unlockedZone,
-      unlockedZones: Array.from(this.run.unlockedZones),
-      hp: this.run.keeper.hp,
-      maxHp: KEEPER_BASE_STATS.baseHp,
-      mana: this.run.keeper.mana,
-      maxMana: getMaxMana(this.run.day),
-      shieldHp: Math.ceil(this.skillRuntime.shieldHp),
-      potions: this.run.day.potions,
-      hasUnseenGear: this.run.day.hasUnseenGear,
-      skillSlots: [
-        this.createSkillSlotHud(0),
-        this.createSkillSlotHud(1),
-        this.createSkillSlotHud(2),
-        this.createSkillSlotHud(3),
-      ],
-      gold: this.run.day.wallet.gold,
-      faith: this.run.day.wallet.faith,
-      relics: this.run.day.wallet.relics,
-      zombiesRemaining: this.run.zombiesRemaining,
-      canStartNight: canStartNight(this.run.day.funeralsDoneToday, this.run.day.graves.size),
-      isDusk: isDuskReached(this.run.day.clockHours, durationHours),
-      lightingMood,
-      devLightingOverride: this.run.devLighting,
-      activeBuildDefense: this.activeBuildDefense,
-      defenseInventory: {
-        iron_spikes: this.run.day.defenseInventory.iron_spikes,
-        lantern_post: this.run.day.defenseInventory.lantern_post,
-      },
-      fps: this.displayedFps,
-    });
-  }
-
-  private createSkillSlotHud(slotIndex: SkillSlotIndex): SkillSlotHud {
-    const skillId = this.run.day.skillLoadout[slotIndex];
-    const skill = skillId ? SKILLS[skillId] : null;
-    const level = skillId ? (this.run.day.skillLevels[skillId] ?? 1) : 1;
-    return {
-      slotIndex,
-      skillId,
-      name: skill?.name ?? null,
-      cooldownRemainingSec: skillId ? (this.skillRuntime.cooldowns[skillId] ?? 0) : 0,
-      cooldownTotalSec: skillId ? getSkillStats(skillId, level).cooldownSec : 0,
-      manaCost: skill?.manaCost ?? 0,
-      isReady:
-        skillId !== null &&
-        checkSkillCast(this.skillRuntime, skillId, this.run.keeper.mana) === 'ready',
-      isTargeting: false,
-    };
-  }
-
-  private getWardStrength(): number {
-    const level = this.run.day.skillLevels.sanctuary_ward;
-    return level === undefined
-      ? 0
-      : this.skillRuntime.shieldHp / getSkillStats('sanctuary_ward', level).power;
-  }
-
-  /** Counts down cooldowns and effects, and refreshes the skill bar a few times per second. */
-  private stepSkills(dt: number): void {
-    const wasActive = isAnySkillActive(this.skillRuntime);
-    this.skillRuntime = stepSkillRuntime(this.skillRuntime, dt);
-    if (!wasActive) {
-      return;
-    }
-    this.skillHudTimerSec -= dt;
-    if (this.skillHudTimerSec <= 0 || !isAnySkillActive(this.skillRuntime)) {
-      this.skillHudTimerSec = SKILL_HUD_INTERVAL_SEC;
-      this.syncHudFromState();
-    }
-    if (this.skillRuntime.dashRemainingSec > 0) {
-      this.rollGhostTimerSec -= dt;
-      if (this.rollGhostTimerSec <= 0) {
-        this.rollGhostTimerSec = ROLL_GHOST_INTERVAL_SEC;
-        this.keeperView.spawnRollGhost();
-      }
-    }
-  }
-
-  /** Pays for and starts the skill in a slot. Returns it if it attacks zombies right away. */
-  private useSkillSlot(slot: SkillSlotIndex, move: Vec2): SkillAttack | null {
-    const skillId = this.run.day.skillLoadout[slot];
-    if (skillId === null) {
-      return null;
-    }
-    // TEMPORARY until Milestone 5, step 3
-    if (SKILLS[skillId].targeting !== 'instant') {
-      this.bridge.pushToast('Aimed skills start working in the next test version.', 'info');
-      return null;
-    }
-    const check = checkSkillCast(this.skillRuntime, skillId, this.run.keeper.mana);
-    if (check === 'mana') {
-      this.bridge.pushToast('Not enough Mana', 'danger');
-    }
-    if (check !== 'ready') {
-      return null;
-    }
-
-    const level = this.run.day.skillLevels[skillId] ?? 1;
-    const isWalking = Math.hypot(move.x, move.y) > 0.1;
-    const rollAngleRad = isWalking ? Math.atan2(move.y, move.x) : FACING_ANGLES[this.run.keeper.facing];
-    this.skillRuntime = startSkill(this.skillRuntime, skillId, level, rollAngleRad);
-    this.run.keeper.mana -= SKILLS[skillId].manaCost;
-    this.skillHudTimerSec = SKILL_HUD_INTERVAL_SEC;
-    this.rollGhostTimerSec = 0;
-    this.syncHudFromState();
-    return skillId === 'shovel_sweep' || skillId === 'fan_volley' ? { skillId, level } : null;
-  }
-
-  private resetSkills(): void {
-    this.skillRuntime = IDLE_SKILL_RUNTIME;
-    this.pressedSkillSlot = null;
+    syncHud(this.bridge, this.run, this.skills, this.activeBuildDefense, this.displayedFps);
   }
 
   private usePotion(type: PotionType): void {
@@ -1235,7 +1081,7 @@ export class GameplayScene extends Phaser.Scene {
     }
 
     this.run.devLighting = null;
-    this.resetSkills();
+    this.skills.reset();
     this.run.phase = 'night';
     this.run.keeper.hp = KEEPER_BASE_STATS.baseHp;
     this.run.keeper.mana = getMaxMana(this.run.day);
@@ -1257,7 +1103,7 @@ export class GameplayScene extends Phaser.Scene {
 
   private completeDawn(peaceful: boolean): void {
     this.nightCombat.reset();
-    this.resetSkills();
+    this.skills.reset();
     const nextDay = startNextDay(
       this.run.day.dayNumber,
       this.run.day.nightsSurvived,
@@ -1386,7 +1232,7 @@ export class GameplayScene extends Phaser.Scene {
     switch (intent.type) {
       case 'START_NEW_RUN': {
         this.nightCombat.reset();
-        this.resetSkills();
+        this.skills.reset();
         resetRun(this.run);
         this.lightingState = createLightingState('day');
         this.activeBuildDefense = null;
@@ -1643,7 +1489,7 @@ export class GameplayScene extends Phaser.Scene {
 
       case 'USE_SKILL':
         if (this.run.phase === 'night' && !this.simPaused) {
-          this.pressedSkillSlot = intent.slotIndex;
+          this.skills.press(intent.slotIndex);
         }
         break;
 

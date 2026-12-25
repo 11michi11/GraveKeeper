@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–36 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–37 (2026-12-18 to 2026-12-25). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -74,12 +74,12 @@ Summary of Entries 1–36 (2026-12-18 to 2026-12-25). Details are in the [archiv
 **Waiting for the user**
 - Playtest the Keeper Screen (step 3, copies, selling).
 - Playtest Entry 34 (daytime shooting, solid bodies). Watch whether nights got harder or easier.
-- Decide on the Zone 1 vertical wall vine sample ([preview](docs/art-samples/zone1-vertical-ivy/preview.png)). Nothing is integrated before approval.
 
 **Art (Nano Banana, sample and approve first)**
 - Zombie sheets for Ghoul, Blight Spitter and Dread Brute (now tinted and scaled Shamblers).
 - Keeper shooting animation, and a Keeper portrait (now the enlarged sprite).
 - Grave tiers 4 and 5 (now tier 3 art), and `1×2` / `2×2` graves (now enlarged `1×1` art).
+- Final ivy for the vertical Zone 1 walls ([order](docs/art-samples/zone1-vertical-ivy/nano_banana_brief.md)); the current one is an approved placeholder.
 - 14 icons for skills, potions, spikes and lanterns (now names).
 - App icon (now a placeholder made from the Chapel medallion).
 
@@ -96,11 +96,19 @@ Summary of Entries 1–36 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 36):**
+**Latest Verified Build (Entry 37):**
 - `tsc --noEmit`: **0 errors**
 - `vitest run`: **23 test files, 205/205 tests passing**
 - `npm run qa:layout`: **855 views pass**; `npm run qa:sim`: **113 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 37 — 2026-12-25 · Vines on Vertical Zone 1 Walls (DONE)
+
+- User approved the vine sample. `public/assets/tiles/wall_hedge.png` is replaced by it; the previous sheet is in git (`1520739`). Only vertical wall pieces changed, no code.
+- It is labelled a placeholder in `ART_DIRECTION_SPEC.md`, because it was assembled from existing pixels. Known flaws: the pattern repeats on every tile, and vines do not truly branch at junctions.
+- Verified in the real game, headless: long vertical runs, a corner and wall ends in Zone 1 show vines that join without visible seams. All checks rerun, see Latest Verified Build.
 
 ---
 
@@ -120,21 +128,3 @@ Summary of Entries 1–36 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ## Entry 35 — 2026-12-25 · Process Review (DONE)
 
 - `RETROSPECTIVE.md` rewritten with measured token use, causes of past problems, and an ordered list of changes. Approved by the user the same day; applied in Entry 36.
-
----
-
-## Entry 34 — 2026-12-25 · Bug Fixes: Daytime Shooting, Solid Bodies, Zone 1 Vertical Vines (1 and 2 DONE, awaiting playtest; 3 awaiting the user's decision)
-
-- User reports: (1) shooting should work at all times; (2) zombies stack on each other and on the Keeper, contact damage should apply when hitboxes touch; (3) vertical Zone 1 walls have no vines on top.
-- Rules for 1 and 2 are in `UI_AND_CONTROLS_SPEC.md` (§3.2) and `GAME_DESIGN_SPEC.md` (combat). Implementation by a Sonnet worker.
-- Cause of 3: the approved reference shows vines on vertical walls, but `wall_hedge.png` has bare tops in its vertical frames. A sample and a Nano Banana brief are being prepared; nothing is integrated before the user approves.
-
-### What Changed
-- **Shooting by Day:** press rule in `inputMath.ts` (hold `0.18 s` fires, shorter selects), right stick active by Day, silent in Build Mode; `NightCombatManager.updateDay()` shares the gun and bullet code with the Night.
-- **Solid bodies:** `bodyCollision.ts` (new) blocks the Keeper's steps at zombies, separates zombies without entering walls, and tests contact. Melee damage needs contact; `attackRangePx` now exists only for the Blight Spitter.
-- **Vines (not in the game):** placeholder sheet, before/after preview and Nano Banana brief are in `docs/art-samples/zone1-vertical-ivy/`. Frame 6 (plain vertical) covers 53 Zone 1 tiles and matters most.
-
-### Verification
-- `tsc` 0 errors, `npm test` 23 files, 205/205 passing, `npm run build` clean.
-- Real game, headless: 20 zombies chasing the Keeper overlap at most 0.25 px (0.05 px with the Keeper), 0 hits without contact, the Keeper is never pushed, 12 of 12 zombies pass a 1-tile corridor, 60 zombies cost about 0.4 ms per frame on desktop. Not tested on a phone or play-tested.
-- Nights may feel harder (zombies block the way) or easier (no hits from a distance); watch this in the playtest.

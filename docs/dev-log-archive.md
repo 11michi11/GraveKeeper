@@ -3,6 +3,24 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 34 — 2026-12-25 · Bug Fixes: Daytime Shooting, Solid Bodies, Zone 1 Vertical Vines (1 and 2 DONE, awaiting playtest; 3 DONE in Entry 37)
+
+- User reports: (1) shooting should work at all times; (2) zombies stack on each other and on the Keeper, contact damage should apply when hitboxes touch; (3) vertical Zone 1 walls have no vines on top.
+- Rules for 1 and 2 are in `UI_AND_CONTROLS_SPEC.md` (§3.2) and `GAME_DESIGN_SPEC.md` (combat). Implementation by a Sonnet worker.
+- Cause of 3: the approved reference shows vines on vertical walls, but `wall_hedge.png` has bare tops in its vertical frames. A sample and a Nano Banana brief are being prepared; nothing is integrated before the user approves.
+
+### What Changed
+- **Shooting by Day:** press rule in `inputMath.ts` (hold `0.18 s` fires, shorter selects), right stick active by Day, silent in Build Mode; `NightCombatManager.updateDay()` shares the gun and bullet code with the Night.
+- **Solid bodies:** `bodyCollision.ts` (new) blocks the Keeper's steps at zombies, separates zombies without entering walls, and tests contact. Melee damage needs contact; `attackRangePx` now exists only for the Blight Spitter.
+- **Vines (not in the game):** placeholder sheet, before/after preview and Nano Banana brief are in `docs/art-samples/zone1-vertical-ivy/`. Frame 6 (plain vertical) covers 53 Zone 1 tiles and matters most.
+
+### Verification
+- `tsc` 0 errors, `npm test` 23 files, 205/205 passing, `npm run build` clean.
+- Real game, headless: 20 zombies chasing the Keeper overlap at most 0.25 px (0.05 px with the Keeper), 0 hits without contact, the Keeper is never pushed, 12 of 12 zombies pass a 1-tile corridor, 60 zombies cost about 0.4 ms per frame on desktop. Not tested on a phone or play-tested.
+- Nights may feel harder (zombies block the way) or easier (no hits from a distance); watch this in the playtest.
+
+---
+
 ## Entry 33 — 2026-12-25 · Orchestrator & Worker Model Rule (DONE)
 
 - User decision: work that a cheaper model can do goes to a cheaper model. `AGENTS.md` no longer names Gemini models or `delegate_task`; it defines an **Orchestrator Model** (better, more expensive) and a **Worker Model** (cheaper, still capable; Sonnet in Claude Code) and gives standing permission to start workers.

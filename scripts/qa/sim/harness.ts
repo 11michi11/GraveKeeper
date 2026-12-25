@@ -119,10 +119,10 @@ async function boot() {
       return scene.phase;
     },
     get bullets(): any[] {
-      return scene.nightCombat.bullets;
+      return scene.nightCombat.projectiles.bullets;
     },
     get bile(): any[] {
-      return scene.nightCombat.bileOrbs;
+      return scene.nightCombat.projectiles.bileOrbs;
     },
     get loot(): any[] {
       return scene.nightCombat.loot.drops;
@@ -144,7 +144,7 @@ async function boot() {
     cooldowns: (): Record<string, number> => scene.skillRuntime.cooldowns,
     /** Lets a spitter's bile fly at a point, without the line of sight check. */
     spit(zombie: any, x: number, y: number) {
-      scene.nightCombat.spawnEnemyBileOrb(zombie, x, y);
+      scene.nightCombat.projectiles.spawnBile(zombie, x, y);
     },
 
     /** Starts the fixed random numbers again. */

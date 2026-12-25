@@ -59,7 +59,7 @@ const scenario: Scenario = async (sim) => {
   const close = target(70);
   const bullets = new Set<unknown>();
   sim.go({ type: 'USE_SKILL', slotIndex: 1 });
-  sim.step(0.6, () => sim.night.bullets.forEach((b: unknown) => bullets.add(b)));
+  sim.step(0.6, () => sim.bullets.forEach((b: unknown) => bullets.add(b)));
   sim.equal('volley shots', bullets.size, 7);
   sim.check('volley damage comes in 18s', lost(close) >= 18 && lost(close) % 18 === 0, lost(close));
   sim.equal('volley Mana', sim.scene.keeperMana, 60 - SKILLS.fan_volley.manaCost);
@@ -68,7 +68,7 @@ const scenario: Scenario = async (sim) => {
   fresh(sim);
   sim.scene.keeperMana = 9;
   use('fan_volley');
-  sim.equal('refused without Mana: shots, Mana, cooldown', [sim.night.bullets.length, sim.scene.keeperMana, cooldown('fan_volley')], [0, 9, 0]);
+  sim.equal('refused without Mana: shots, Mana, cooldown', [sim.bullets.length, sim.scene.keeperMana, cooldown('fan_volley')], [0, 9, 0]);
   sim.equal('refusal toast', sim.toast()?.text, 'Not enough Mana');
 
   // Evade Roll: a brute follows the Keeper and swings on every frame.

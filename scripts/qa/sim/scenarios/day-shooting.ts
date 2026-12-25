@@ -17,7 +17,7 @@ const scenario: Scenario = async (sim) => {
   sim.useRealInput();
   const canvas: HTMLCanvasElement = sim.game.canvas;
   const bullets = new Set<unknown>();
-  const watch = () => sim.night.bullets.forEach((b: unknown) => bullets.add(b));
+  const watch = () => sim.bullets.forEach((b: unknown) => bullets.add(b));
   const reset = () => {
     sim.bridge.setDialog(null);
     sim.step(0.5);

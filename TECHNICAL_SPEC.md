@@ -119,6 +119,7 @@ All control schemes map into a single per-frame `InputState` contract:
       - `src/game/core/gear.ts` — Everything the Keeper owns: a list of guns with their own levels, rare tools, potions, skills, Mana and defense upgrades.
       - `src/game/core/loadout.ts` — Choosing the gun, rare spade, and skill slots (Keeper Screen).
       - `src/game/core/shop.ts` — One quote function and one purchase function for all four stations; the UI and the game use the same rules.
+      - `src/game/core/bodyCollision.ts` — Solid circular bodies: blocks the Keeper's steps at zombies, separates overlapping zombies without entering walls, and tests contact.
       - `src/game/core/skills.ts` — Skill numbers by level, cooldowns, holy shield, roll, shovel arc, and volley fan.
       - `src/game/core/defenses.ts` — Defense stats by level, wear, nightly lantern burn-down, and lantern light checks.
     - **Scene Combat Manager (`src/game/systems/NightCombatManager.ts`):** Orchestrates projectiles, zombies, pickups, floating damage numbers (`1.0 s` rise & fade), always-visible zombie HP bars, Gravekeeper hit flash / screen shake / `0.6 s` invulnerability frames, off-screen last-zombie directional indicator, twin-stick firing (no auto-aim), Dawn resolution, and Game Over triggers inside `GameplayScene`.

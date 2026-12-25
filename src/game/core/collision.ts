@@ -9,6 +9,10 @@ import {
   type ZoneId,
 } from '../../data';
 
+/** Half extents of the box the Keeper collides with walls with. */
+export const KEEPER_HALF_W = 18;
+export const KEEPER_HALF_H = 16;
+
 function isTileWalkableWithOverrides(
   tile: MapTile | null,
   unlockedZone: ZoneId,

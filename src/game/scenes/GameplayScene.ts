@@ -29,7 +29,7 @@ import {
   type ZoneId,
 } from '../../data';
 import { InputManager, STICK_MAX_RADIUS } from '../../input';
-import { moveWithTileCollision } from '../core/collision';
+import { KEEPER_HALF_H, KEEPER_HALF_W, moveWithTileCollision } from '../core/collision';
 import {
   canFitFuneralInDaylight,
   canStartNight,
@@ -95,9 +95,6 @@ import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
 import { GraveyardRenderer } from '../map/GraveyardRenderer';
 import { ZoneMistRenderer } from '../map/ZoneMistRenderer';
 import { NightCombatManager, type SkillAttack } from '../systems/NightCombatManager';
-
-const KEEPER_HALF_W = 18;
-const KEEPER_HALF_H = 16;
 
 // Keeper 128x160 hi-bit spritesheet registration:
 // 134px tall Keeper stands with boots anchored at y = 152 inside the 160px cell.
@@ -286,6 +283,7 @@ export class GameplayScene extends Phaser.Scene {
     this.inputManager = new InputManager(this, {
       onSquareClickOrTap: (wx, wy) => this.handleSquareInteract(wx, wy),
       onInputModeChange: (mode) => this.bridge.updateHud({ inputMode: mode }),
+      isBuildMode: () => this.activeBuildDefense !== null,
     });
 
     this.syncHudFromState();
@@ -397,23 +395,48 @@ export class GameplayScene extends Phaser.Scene {
     const isMoving = dx !== 0 || dy !== 0;
 
     if (isMoving) {
-      const next = moveWithTileCollision(
-        this.map,
-        this.playerX,
-        this.playerY,
-        dx,
-        dy,
-        KEEPER_HALF_W,
-        KEEPER_HALF_H,
-        this.dayState.unlockedZone,
-        effectiveUnlockedZones,
-      );
+      // Zombies block the walk; Evade Roll passes through them.
+      const next = isRolling
+        ? moveWithTileCollision(
+            this.map,
+            this.playerX,
+            this.playerY,
+            dx,
+            dy,
+            KEEPER_HALF_W,
+            KEEPER_HALF_H,
+            this.dayState.unlockedZone,
+            effectiveUnlockedZones,
+          )
+        : this.nightCombat.moveKeeper(
+            this.playerX,
+            this.playerY,
+            dx,
+            dy,
+            this.dayState.unlockedZone,
+            effectiveUnlockedZones,
+          );
       this.playerX = next.x;
       this.playerY = next.y;
       this.updateCurrentAreaHud();
     }
 
     let aimAngleOverride: number | null = null;
+    const gun = getEquippedGun(this.dayState);
+    const weapon = resolveWeapon(gun.weaponId);
+    const gunContext = {
+      dtSec: dt,
+      playerX: this.playerX,
+      playerY: this.playerY,
+      input,
+      unlockedZone: this.dayState.unlockedZone,
+      unlockedZones: effectiveUnlockedZones,
+      ownedRareTools: this.dayState.ownedRareTools,
+      equippedFirearmId: weapon.firearmId,
+      equippedRareFirearm: weapon.rareId,
+      firearmLevel: gun.level,
+      isRolling,
+    };
     if (this.phase === 'night') {
       if (input.potionTriggers.hp) {
         this.usePotion('hp');
@@ -421,32 +444,22 @@ export class GameplayScene extends Phaser.Scene {
       if (input.potionTriggers.mana) {
         this.usePotion('mana');
       }
-      const gun = getEquippedGun(this.dayState);
-      const weapon = resolveWeapon(gun.weaponId);
       const combatResult = this.perf.measure('combat', () =>
         this.nightCombat.update({
-          dtSec: dt,
-          playerX: this.playerX,
-          playerY: this.playerY,
-          input,
-          unlockedZone: this.dayState.unlockedZone,
-          unlockedZones: effectiveUnlockedZones,
-          ownedRareTools: this.dayState.ownedRareTools,
-          equippedFirearmId: weapon.firearmId,
-          equippedRareFirearm: weapon.rareId,
-          firearmLevel: gun.level,
+          ...gunContext,
           placedDefenses: this.dayState.placedDefenses,
           spikeDamage: getDefensePower(this.dayState, 'iron_spikes'),
           lanternRadiusPx: getDefensePower(this.dayState, 'lantern_post'),
           skillAttack,
           facingAngleRad: FACING_ANGLES[this.facing],
-          isRolling,
           wardStrength: this.getWardStrength(),
           camera: this.cameras.main,
           screenShakeEnabled: state.settings.screenShakeEnabled,
         }),
       );
 
+      this.playerX = combatResult.keeperX;
+      this.playerY = combatResult.keeperY;
       if (combatResult.isFiring && combatResult.aimAngleRad !== null) {
         aimAngleOverride = combatResult.aimAngleRad;
       }
@@ -522,6 +535,10 @@ export class GameplayScene extends Phaser.Scene {
       }
     } else {
       this.keeperSprite.setAlpha(1.0);
+      const shot = this.perf.measure('combat', () => this.nightCombat.updateDay(gunContext));
+      if (shot.isFiring) {
+        aimAngleOverride = shot.aimAngleRad;
+      }
     }
 
     if (aimAngleOverride !== null) {

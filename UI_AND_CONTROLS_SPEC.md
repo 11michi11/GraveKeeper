@@ -85,7 +85,11 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
   - The aim line and all shots start at the Keeper's chest, where the weapon is held, on every input device, and bullets follow the aim line exactly.
   - Outer ring (`> 0.65`): aims **and** auto-fires continuously in the stick's aim direction (**no auto-aim**).
 - **Multi-Touch Isolation:** Each stick locks to its own `pointerId`; tapping a skill or potion button uses a separate pointer and never drops active stick movement. These buttons react to the touch itself (`pointerdown`), because phones send no click for an extra finger.
-- **Daytime Simplification:** During Day, the Right Aim/Fire stick is disabled so tapping anywhere on the map cleanly selects squares without accidental firing. The Left Move stick remains available for walking around the graveyard (or players can tap squares directly).
+- **Shooting by Day:** The gun works at all times, Day and Night. By Day a press can also select a square, so a short press and a held press differ:
+  - **Desktop:** a short left-click (under `0.18 s`) selects the square, as before. Holding the button longer fires until it is released, and that press selects nothing. At Night the gun fires at once.
+  - **Mobile:** the Right Aim/Fire stick works like at Night. A tap that does not move the stick selects the square, like a tap with the left stick.
+  - In Build Mode the gun stays silent, so a press only places the structure.
+  - Skills and potions stay Night-only.
 - **Combat Readability Overlays (Night):**
   - **Always-visible crisp pixel HP bars** rendered above all living zombies.
   - **Floating damage numbers** rising smoothly upward and fading out over **`1.0 s`**.

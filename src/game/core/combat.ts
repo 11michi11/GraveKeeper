@@ -28,7 +28,7 @@ export interface EffectiveZombieStats {
   readonly damage: number;
   readonly speedPx: number;
   readonly attackCooldownSec: number;
-  readonly attackRangePx: number;
+  readonly attackRangePx: number | null;
   readonly projectileSpeedPx: number | null;
   readonly knockbackResistance: number;
   readonly collisionRadiusPx: number;
@@ -178,7 +178,7 @@ export function computeEffectiveZombieStats(
     damage,
     speedPx,
     attackCooldownSec: def.attackCooldownSec,
-    attackRangePx: def.attackRangePx,
+    attackRangePx: def.attackRangePx ?? null,
     projectileSpeedPx: def.projectileSpeedPx ?? null,
     knockbackResistance: def.knockbackResistance,
     collisionRadiusPx,

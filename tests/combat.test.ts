@@ -37,7 +37,7 @@ describe('computeEffectiveZombieStats', () => {
       expect(stats.damage).toBe(def.damage);
       expect(stats.speedPx).toBe(def.speedPx);
       expect(stats.attackCooldownSec).toBe(def.attackCooldownSec);
-      expect(stats.attackRangePx).toBe(def.attackRangePx);
+      expect(stats.attackRangePx).toBe(def.attackRangePx ?? null);
       expect(stats.projectileSpeedPx).toBe(def.projectileSpeedPx ?? null);
       expect(stats.knockbackResistance).toBe(def.knockbackResistance);
       expect(stats.collisionRadiusPx).toBe(

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import type { InputState, Phase, Vec2 } from '../data';
 import {
+  isMousePressFiring,
+  isMouseReleaseSelecting,
   normalizeDigitalAxes,
   normalizeStickVector,
   RIGHT_STICK_FIRE_THRESHOLD,
@@ -47,6 +49,8 @@ function createEmptyStick(): ActiveStick {
 export interface InputManagerCallbacks {
   onSquareClickOrTap?: (worldX: number, worldY: number) => void;
   onInputModeChange?: (mode: 'desktop' | 'touch') => void;
+  /** In Build Mode nothing fires and a press only places the structure. */
+  isBuildMode?: () => boolean;
 }
 
 export class InputManager {
@@ -75,6 +79,9 @@ export class InputManager {
   private mouseDown = false;
   private mouseDownScreenX = 0;
   private mouseDownScreenY = 0;
+  private mouseDownAtMs = 0;
+  /** The current press has fired the gun, so releasing it selects nothing. */
+  private mousePressFired = false;
 
   private readonly leftStick: ActiveStick = createEmptyStick();
   private readonly rightStick: ActiveStick = createEmptyStick();
@@ -116,10 +123,13 @@ export class InputManager {
   }
 
   setPhase(phase: Phase): void {
-    this.phase = phase;
-    if (phase !== 'night') {
-      this.resetStick(this.rightStick);
+    if (phase === this.phase) {
+      return;
     }
+    // A shot held across dusk or dawn must be pressed again. The movement stick carries on.
+    this.phase = phase;
+    this.mouseDown = false;
+    this.resetStick(this.rightStick);
   }
 
   setEnabled(enabled: boolean): void {
@@ -192,6 +202,7 @@ export class InputManager {
     let aimWorld: Vec2 | null = null;
     let hasAimInput = false;
     let isFiring = false;
+    const isBuildMode = this.callbacks.isBuildMode?.() ?? false;
 
     if (this.leftStick.active && this.leftStick.magnitude >= STICK_DEADZONE) {
       move = { x: this.leftStick.vecX, y: this.leftStick.vecY };
@@ -201,8 +212,7 @@ export class InputManager {
       const len = Math.hypot(this.rightStick.vecX, this.rightStick.vecY) || 1;
       aim = { x: this.rightStick.vecX / len, y: this.rightStick.vecY / len };
       hasAimInput = true;
-      isFiring =
-        this.phase === 'night' && this.rightStick.magnitude >= RIGHT_STICK_FIRE_THRESHOLD;
+      isFiring = !isBuildMode && this.rightStick.magnitude >= RIGHT_STICK_FIRE_THRESHOLD;
     } else if (this.inputMode === 'desktop') {
       const worldPtr = this.getPointerWorldPosition();
       if (worldPtr) {
@@ -215,7 +225,11 @@ export class InputManager {
           hasAimInput = true;
         }
       }
-      isFiring = this.phase === 'night' && this.mouseDown;
+      if (this.mouseDown) {
+        const heldSec = (performance.now() - this.mouseDownAtMs) / 1000;
+        isFiring = isMousePressFiring(this.phase, isBuildMode, heldSec);
+        this.mousePressFired ||= isFiring;
+      }
     }
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -235,7 +249,7 @@ export class InputManager {
         aim = { x: gAim.x / len, y: gAim.y / len };
         hasAimInput = true;
       }
-      if (this.phase === 'night' && (pad.buttons[7]?.pressed ?? false)) {
+      if (!isBuildMode && (pad.buttons[7]?.pressed ?? false)) {
         isFiring = true;
       }
     }
@@ -298,7 +312,7 @@ export class InputManager {
       const halfW = this.scene.scale.width * 0.5;
       if (pointer.x < halfW && !this.leftStick.active) {
         this.activateStick(this.leftStick, pointer);
-      } else if (this.phase === 'night' && pointer.x >= halfW && !this.rightStick.active) {
+      } else if (pointer.x >= halfW && !this.rightStick.active) {
         this.activateStick(this.rightStick, pointer);
       } else if (this.phase === 'day') {
         const worldPoint = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -308,8 +322,10 @@ export class InputManager {
     }
 
     this.setInputMode('desktop');
-    if (pointer.leftButtonDown()) {
+    if (pointer.leftButtonDown() && !this.mouseDown) {
       this.mouseDown = true;
+      this.mousePressFired = false;
+      this.mouseDownAtMs = pointer.downTime;
       this.mouseDownScreenX = pointer.x;
       this.mouseDownScreenY = pointer.y;
     }
@@ -338,7 +354,12 @@ export class InputManager {
     }
 
     if (this.rightStick.active && pointer.id === this.rightStick.pointerId) {
+      const wasTap = !this.rightStick.movedBeyondTap;
       this.resetStick(this.rightStick);
+      if (this.enabled && this.phase === 'day' && wasTap) {
+        const worldPoint = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        this.callbacks.onSquareClickOrTap?.(worldPoint.x, worldPoint.y);
+      }
       return;
     }
 
@@ -348,7 +369,14 @@ export class InputManager {
         pointer.x - this.mouseDownScreenX,
         pointer.y - this.mouseDownScreenY,
       );
-      if (this.enabled && this.phase === 'day' && dragDist <= TAP_MAX_DRAG_PX) {
+      const isSelect = isMouseReleaseSelecting(
+        this.phase,
+        this.callbacks.isBuildMode?.() ?? false,
+        (pointer.upTime - this.mouseDownAtMs) / 1000,
+        dragDist,
+        this.mousePressFired,
+      );
+      if (this.enabled && isSelect) {
         const worldPoint = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
         this.callbacks.onSquareClickOrTap?.(worldPoint.x, worldPoint.y);
       }

@@ -15,7 +15,20 @@ import {
   type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
-import { isPointBlockedForProjectile, moveWithTileCollision } from '../core/collision';
+import {
+  KEEPER_BODY_RADIUS_PX,
+  isTouching,
+  moveKeeperAmongBodies,
+  resolveBodies,
+  type KeeperBody,
+  type WallMover,
+} from '../core/bodyCollision';
+import {
+  isPointBlockedForProjectile,
+  KEEPER_HALF_H,
+  KEEPER_HALF_W,
+  moveWithTileCollision,
+} from '../core/collision';
 import {
   applySpeedModifiers,
   computeDamageAgainstZombie,
@@ -145,6 +158,7 @@ interface ActiveZombie {
   id: number;
   x: number;
   y: number;
+  radius: number;
   hp: number;
   stats: EffectiveZombieStats;
   facing: FacingDirection;
@@ -249,7 +263,8 @@ export interface SkillAttack {
   readonly level: number;
 }
 
-export interface NightCombatUpdateContext {
+/** What firing the equipped gun needs, by Day and by Night. */
+export interface GunContext {
   readonly dtSec: number;
   readonly playerX: number;
   readonly playerY: number;
@@ -260,21 +275,32 @@ export interface NightCombatUpdateContext {
   readonly equippedFirearmId: FirearmId;
   readonly equippedRareFirearm: RareItemId | null;
   readonly firearmLevel: number;
+  /** Evade Roll: nothing hurts the Keeper and the gun stays silent. */
+  readonly isRolling: boolean;
+}
+
+export interface NightCombatUpdateContext extends GunContext {
   readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
   readonly spikeDamage: number;
   readonly lanternRadiusPx: number;
   readonly skillAttack: SkillAttack | null;
   /** Used for skills when the player is not aiming. */
   readonly facingAngleRad: number;
-  /** Evade Roll: nothing hurts the Keeper and the gun stays silent. */
-  readonly isRolling: boolean;
   /** Remaining Sanctuary Ward strength from 0 to 1. */
   readonly wardStrength: number;
   readonly camera: Phaser.Cameras.Scene2D.Camera;
   readonly screenShakeEnabled: boolean;
 }
 
-export interface NightCombatTickResult {
+export interface GunTickResult {
+  readonly isFiring: boolean;
+  readonly aimAngleRad: number | null;
+}
+
+export interface NightCombatTickResult extends GunTickResult {
+  /** Differs from the given position only if a wedged zombie had to nudge the Keeper. */
+  readonly keeperX: number;
+  readonly keeperY: number;
   readonly keeperDamageTaken: number;
   readonly keeperHealedHp: number;
   readonly relicsCollected: number;
@@ -284,8 +310,6 @@ export interface NightCombatTickResult {
   readonly spikeWear: ReadonlyMap<string, number>;
   readonly zombiesRemaining: number;
   readonly keeperIframeSec: number;
-  readonly isFiring: boolean;
-  readonly aimAngleRad: number | null;
   readonly dawnReady: boolean;
 }
 
@@ -400,6 +424,8 @@ export class NightCombatManager {
   update(ctx: NightCombatUpdateContext): NightCombatTickResult {
     if (this.destroyed || !this.active) {
       return {
+        keeperX: ctx.playerX,
+        keeperY: ctx.playerY,
         keeperDamageTaken: 0,
         keeperHealedHp: 0,
         relicsCollected: 0,
@@ -414,9 +440,7 @@ export class NightCombatManager {
       };
     }
 
-    const dt = Math.max(0, Math.min(ctx.dtSec, 0.05));
-    this.animTimeSec += dt;
-    this.fireCooldownSec = Math.max(0, this.fireCooldownSec - dt);
+    const dt = this.tickGunTimers(ctx.dtSec);
     this.keeperIframeSec = Math.max(0, this.keeperIframeSec - dt);
 
     let keeperDamageTaken = 0;
@@ -445,21 +469,11 @@ export class NightCombatManager {
     // 3. Resolve twin-stick aim angle from the Keeper's chest (NO auto-aim).
     const inputAngleRad = this.resolveAimAngle(ctx.input, ctx.playerX, ctx.playerY);
     const aimAngleRad = inputAngleRad ?? (ctx.skillAttack ? ctx.facingAngleRad : null);
-    const isFiring = ctx.input.isFiring && inputAngleRad !== null && !ctx.isRolling;
     if (ctx.skillAttack !== null && aimAngleRad !== null) {
       this.startSkillAttack(ctx.skillAttack, aimAngleRad, ctx);
     }
     this.stepVolley(dt, ctx.playerX, ctx.playerY);
-    if (isFiring && aimAngleRad !== null && this.fireCooldownSec <= 0) {
-      this.firePlayerWeapon(
-        ctx.playerX,
-        ctx.playerY,
-        aimAngleRad,
-        ctx.equippedFirearmId,
-        ctx.firearmLevel,
-        ctx.equippedRareFirearm,
-      );
-    }
+    const isFiring = this.stepGun(ctx, inputAngleRad);
 
     // 4. Update living zombies (flow-field, separation, melee & blight spitter ranged AI).
     const applyDamageToKeeper = (amount: number): void => {
@@ -474,7 +488,17 @@ export class NightCombatManager {
     };
 
     const spikeWear = this.updateZombieEffects(dt, ctx);
-    this.updateZombies(dt, ctx, applyDamageToKeeper);
+    this.updateZombies(dt, ctx);
+
+    // Contact is judged on final positions, so what hurts is what is seen touching.
+    const keeper = this.createKeeperBody(ctx.playerX, ctx.playerY);
+    resolveBodies(
+      this.zombies,
+      ctx.isRolling ? null : keeper,
+      this.createWallMover(ctx.unlockedZone, ctx.unlockedZones),
+    );
+    this.applyContactDamage(keeper, applyDamageToKeeper);
+    this.syncZombieVisuals();
 
     // 5. Step player bullets (sub-stepped <= 14px to prevent body/wall tunneling).
     this.updatePlayerBullets(
@@ -516,6 +540,8 @@ export class NightCombatManager {
       this.lootDrops.length === 0;
 
     return {
+      keeperX: keeper.x,
+      keeperY: keeper.y,
       keeperDamageTaken,
       keeperHealedHp,
       relicsCollected,
@@ -528,6 +554,72 @@ export class NightCombatManager {
       aimAngleRad,
       dawnReady,
     };
+  }
+
+  /** By Day only the gun works: bullets, wall impacts and flashes, with no night rules. */
+  updateDay(ctx: GunContext): GunTickResult {
+    if (this.destroyed || this.active) {
+      return { isFiring: false, aimAngleRad: null };
+    }
+    const dt = this.tickGunTimers(ctx.dtSec);
+    const aimAngleRad = this.resolveAimAngle(ctx.input, ctx.playerX, ctx.playerY);
+    const isFiring = this.stepGun(ctx, aimAngleRad);
+    this.updatePlayerBullets(dt, ctx.unlockedZone, ctx.unlockedZones, ctx.ownedRareTools);
+    this.renderProjectiles();
+    this.updateAndRenderVfx(dt);
+    return { isFiring, aimAngleRad };
+  }
+
+  /** The Keeper's walking step, blocked by zombies (not used while rolling). */
+  moveKeeper(
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    unlockedZone: ZoneId,
+    unlockedZones: ReadonlySet<ZoneId>,
+  ): { x: number; y: number } {
+    return moveKeeperAmongBodies(
+      this.createKeeperBody(x, y),
+      dx,
+      dy,
+      this.zombies,
+      this.createWallMover(unlockedZone, unlockedZones),
+    );
+  }
+
+  private tickGunTimers(dtSec: number): number {
+    const dt = Math.max(0, Math.min(dtSec, 0.05));
+    this.animTimeSec += dt;
+    this.fireCooldownSec = Math.max(0, this.fireCooldownSec - dt);
+    return dt;
+  }
+
+  /** Fires the equipped gun if the trigger is held. Returns whether it is being fired. */
+  private stepGun(ctx: GunContext, aimAngleRad: number | null): boolean {
+    if (!ctx.input.isFiring || aimAngleRad === null || ctx.isRolling) {
+      return false;
+    }
+    if (this.fireCooldownSec <= 0) {
+      this.firePlayerWeapon(
+        ctx.playerX,
+        ctx.playerY,
+        aimAngleRad,
+        ctx.equippedFirearmId,
+        ctx.firearmLevel,
+        ctx.equippedRareFirearm,
+      );
+    }
+    return true;
+  }
+
+  private createKeeperBody(x: number, y: number): KeeperBody {
+    return { x, y, radius: KEEPER_BODY_RADIUS_PX, halfW: KEEPER_HALF_W, halfH: KEEPER_HALF_H };
+  }
+
+  private createWallMover(unlockedZone: ZoneId, unlockedZones: ReadonlySet<ZoneId>): WallMover {
+    return (x, y, dx, dy, halfW, halfH) =>
+      moveWithTileCollision(this.map, x, y, dx, dy, halfW, halfH, unlockedZone, unlockedZones);
   }
 
   reset(): void {
@@ -694,6 +786,7 @@ export class NightCombatManager {
       id: this.nextZombieId++,
       x,
       y,
+      radius: stats.collisionRadiusPx,
       hp: stats.maxHp,
       stats,
       facing: 'down',
@@ -1052,11 +1145,7 @@ export class NightCombatManager {
     return true;
   }
 
-  private updateZombies(
-    dt: number,
-    ctx: NightCombatUpdateContext,
-    applyDamageToKeeper: (amount: number) => void,
-  ): void {
+  private updateZombies(dt: number, ctx: NightCombatUpdateContext): void {
     const sep = this.separationBuffer;
     sep.length = 0;
     for (let i = 0; i < this.zombies.length; i++) {
@@ -1092,7 +1181,7 @@ export class NightCombatManager {
       let holdingToSpit = false;
 
       if (z.stats.archetypeId === 'blight_spitter') {
-        const inRange = distToPlayer <= z.stats.attackRangePx;
+        const inRange = distToPlayer <= (z.stats.attackRangePx ?? 0);
         const hasLos =
           inRange &&
           hasProjectileLineOfSight(
@@ -1120,9 +1209,6 @@ export class NightCombatManager {
         } else {
           z.spitWindupSec = 0;
         }
-      } else if (distToPlayer <= z.stats.attackRangePx && z.attackCooldownSec <= 0) {
-        applyDamageToKeeper(z.stats.damage);
-        z.attackCooldownSec = z.stats.attackCooldownSec;
       }
 
       if (!holdingToSpit && this.flowField !== null) {
@@ -1140,7 +1226,18 @@ export class NightCombatManager {
         let dirX = flowDir.x + push.x * 0.85;
         let dirY = flowDir.y + push.y * 0.85;
         const len = Math.hypot(dirX, dirY);
-        if (len > 0.05) {
+        const isAtKeeper =
+          !ctx.isRolling && distToPlayer <= z.radius + KEEPER_BODY_RADIUS_PX + 1;
+        if (isAtKeeper) {
+          // Stop pressing, which would only jitter; still edge sideways to make room.
+          const nx = toPlayerX / (distToPlayer || 1);
+          const ny = toPlayerY / (distToPlayer || 1);
+          const side = push.y * nx - push.x * ny;
+          const speedPx = this.resolveZombieSpeed(z);
+          moveVx = -ny * side * speedPx;
+          moveVy = nx * side * speedPx;
+          z.facing = resolveFacingDirection(nx, ny, z.facing);
+        } else if (len > 0.05) {
           dirX /= len;
           dirY /= len;
           const speedPx = this.resolveZombieSpeed(z);
@@ -1172,8 +1269,27 @@ export class NightCombatManager {
       z.knockVy *= knockDecay;
       if (Math.abs(z.knockVx) < 2) z.knockVx = 0;
       if (Math.abs(z.knockVy) < 2) z.knockVy = 0;
+    }
+  }
 
-      // Sync sprite, shadow, HP bar & animation.
+  private applyContactDamage(
+    keeper: KeeperBody,
+    applyDamageToKeeper: (amount: number) => void,
+  ): void {
+    for (const z of this.zombies) {
+      if (
+        z.stats.archetypeId !== 'blight_spitter' &&
+        z.attackCooldownSec <= 0 &&
+        isTouching(z, keeper)
+      ) {
+        applyDamageToKeeper(z.stats.damage);
+        z.attackCooldownSec = z.stats.attackCooldownSec;
+      }
+    }
+  }
+
+  private syncZombieVisuals(): void {
+    for (const z of this.zombies) {
       const depth = Math.round(z.y);
       z.shadow.setPosition(z.x, z.y + ZOMBIE_FOOT_OFFSET_Y);
       z.shadow.setDepth(depth - 1);
@@ -1206,7 +1322,7 @@ export class NightCombatManager {
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       damage: z.stats.damage,
-      remainingRangePx: z.stats.attackRangePx * 1.35,
+      remainingRangePx: (z.stats.attackRangePx ?? 0) * 1.35,
       ageSec: 0,
     });
   }

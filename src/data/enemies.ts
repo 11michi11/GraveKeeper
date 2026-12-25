@@ -7,7 +7,8 @@ export interface ZombieArchetypeDefinition {
   speedPx: number;
   damage: number;
   attackCooldownSec: number;
-  attackRangePx: number;
+  /** Ranged attackers only; melee zombies hurt on contact. */
+  attackRangePx?: number;
   projectileSpeedPx?: number;
   knockbackResistance: number;
   dropRates: {
@@ -35,7 +36,6 @@ export const ZOMBIE_ARCHETYPES: Record<ZombieArchetypeId, ZombieArchetypeDefinit
     speedPx: 115,
     damage: 10,
     attackCooldownSec: 1.0,
-    attackRangePx: 48,
     knockbackResistance: 0,
     dropRates: {
       relic: 0.1,
@@ -50,7 +50,6 @@ export const ZOMBIE_ARCHETYPES: Record<ZombieArchetypeId, ZombieArchetypeDefinit
     speedPx: 144,
     damage: 8,
     attackCooldownSec: 0.85,
-    attackRangePx: 44,
     knockbackResistance: 0,
     dropRates: {
       relic: 0.12,
@@ -81,7 +80,6 @@ export const ZOMBIE_ARCHETYPES: Record<ZombieArchetypeId, ZombieArchetypeDefinit
     speedPx: 82,
     damage: 22,
     attackCooldownSec: 1.4,
-    attackRangePx: 56,
     knockbackResistance: 0.5,
     dropRates: {
       relic: 0.4,

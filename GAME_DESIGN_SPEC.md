@@ -153,7 +153,9 @@ Located around the central **Chapel** inside the **Chapel Courtyard**, open **on
 
 ### 6.1 Primary Combat & Controls
 - **Movement & Aim (No Auto-Aim):** Twin-stick control (`WASD` + mouse cursor on desktop; left move stick + right aim/fire stick on mobile). Desktop holds Left Mouse Button to fire continuously toward the mouse cursor; mobile drags the right thumb stick past its outer deadzone/fire threshold to auto-fire continuously in the stick's aim direction.
-- **Primary Firearms:** Infinite continuous firing (no manual reload interruption). Players start with the **Revolver** (active in M4) and unlock/swap firearms via the Blacksmith in M5 as they earn Gold and open zones:
+- **Solid Bodies:** The Keeper and zombies never overlap, and neither do zombies with each other. The Keeper cannot walk through zombies and zombies cannot push the Keeper; they stop at contact and queue or spread around. *Evade Roll* is the only exception: it passes through zombies, and any zombie the Keeper lands on is moved aside.
+- **Contact Damage:** Melee zombies (Shambler, Ghoul, Dread Brute) hurt the Keeper when their hitbox touches the Keeper's hitbox, not from a distance. Attack cooldowns and the `0.6 s` of protection after a hit still apply. Blight Spitters only hurt with bile.
+- **Primary Firearms:** Work by Day and Night. Infinite continuous firing (no manual reload interruption). Players start with the **Revolver** (active in M4) and unlock/swap firearms via the Blacksmith in M5 as they earn Gold and open zones:
   - **Revolver:** Balanced fire rate, medium range, reliable single-target damage.
   - **Blunderbuss:** Wide short-range pellet cone with knockback—ideal for narrow alleys and swarming Ghouls.
   - **Crossbow:** High-damage piercing bolts suited for lined-up alley corridors and armored Dread Brutes.

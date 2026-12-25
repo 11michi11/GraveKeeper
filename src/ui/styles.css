@@ -1917,7 +1917,16 @@ body {
     gap: 2px;
   }
 
+  .funeral-section + .funeral-section {
+    margin-top: 3px;
+    padding-top: 2px;
+  }
+
+  .funeral-warning {
+    padding: 1px 8px;
+  }
+
   .consecration-pill {
-    min-height: 38px;
+    min-height: 40px;
   }
 }

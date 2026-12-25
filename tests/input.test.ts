@@ -4,6 +4,10 @@ import {
   normalizeStickVector,
   STICK_DEADZONE,
   STICK_MAX_RADIUS,
+  DAY_FIRE_HOLD_SEC,
+  isMousePressFiring,
+  isMouseReleaseSelecting,
+  TAP_MAX_DRAG_PX,
 } from '../src/input/inputMath';
 
 describe('unified input vector math', () => {
@@ -29,5 +33,26 @@ describe('unified input vector math', () => {
     expect(Math.hypot(diag.x, diag.y)).toBeCloseTo(1, 5);
     expect(diag.x).toBeCloseTo(Math.SQRT1_2, 5);
     expect(diag.y).toBeCloseTo(-Math.SQRT1_2, 5);
+  });
+});
+
+describe('shooting by Day with the mouse', () => {
+  it('fires at once at Night and only after the hold time by Day', () => {
+    expect(isMousePressFiring('night', false, 0)).toBe(true);
+    expect(isMousePressFiring('day', false, DAY_FIRE_HOLD_SEC - 0.01)).toBe(false);
+    expect(isMousePressFiring('day', false, DAY_FIRE_HOLD_SEC)).toBe(true);
+    expect(isMousePressFiring('day', true, 5)).toBe(false);
+  });
+
+  it('selects on a short press, never after firing', () => {
+    expect(isMouseReleaseSelecting('day', false, 0.1, 0, false)).toBe(true);
+    expect(isMouseReleaseSelecting('day', false, DAY_FIRE_HOLD_SEC, 0, false)).toBe(false);
+    expect(isMouseReleaseSelecting('day', false, 0.1, 0, true)).toBe(false);
+    expect(isMouseReleaseSelecting('day', false, 0.1, TAP_MAX_DRAG_PX + 1, false)).toBe(false);
+    expect(isMouseReleaseSelecting('night', false, 0.1, 0, false)).toBe(false);
+  });
+
+  it('places on any press length in Build Mode', () => {
+    expect(isMouseReleaseSelecting('day', true, 2, 0, false)).toBe(true);
   });
 });

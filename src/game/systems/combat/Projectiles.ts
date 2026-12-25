@@ -167,7 +167,7 @@ export class Projectiles {
     dt: number,
     unlockedZone: ZoneId,
     unlockedZones: ReadonlySet<ZoneId>,
-    ownedRareTools: readonly RareToolId[],
+    rareSpadePool: readonly RareToolId[],
   ): void {
     for (let bi = this.bullets.length - 1; bi >= 0; bi--) {
       const b = this.bullets[bi]!;
@@ -223,7 +223,7 @@ export class Projectiles {
             z.burnRemainingSec = b.burnDurationSec;
           }
           this.effects.spark(b.x, b.y, 0xffd166, 5, 140, 0.2);
-          this.horde.damageAt(zi, dmg, '#ffe58f', ownedRareTools);
+          this.horde.damageAt(zi, dmg, '#ffe58f', rareSpadePool);
 
           if (b.hitZombieIds.size > b.pierceCount) {
             removeBullet = true;

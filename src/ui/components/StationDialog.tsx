@@ -10,13 +10,19 @@ import {
   SKILL_LIST,
   TILE_SIZE,
   type DefenseType,
-  type OwnedGun,
+  type ItemRef,
   type ShopAction,
   type SkillBranch,
 } from '../../data';
-import { getDefenseMaxDurability, getDefensePower } from '../../game/core/defenses';
+import {
+  getDefenseCount,
+  getDefenseMaxDurability,
+  getDefensePower,
+  getHighestDefenseLevel,
+} from '../../game/core/defenses';
 import { getEquippedGun, getMaxMana } from '../../game/core/gear';
-import { formatPrice, getGunSellValue, getShopQuote } from '../../game/core/shop';
+import { getSellPrice } from '../../game/core/inventory';
+import { formatPrice, getShopQuote } from '../../game/core/shop';
 import { DialogFrame } from './DialogFrame';
 import { describeGun, ItemPicker, Tabs, type PickerItem } from './ItemPicker';
 
@@ -54,11 +60,11 @@ function ActionButton({
 }
 
 /** Selling cannot be undone, so it takes a second tap. */
-function SellButton({ dialog, bridge, gun }: ShopProps & { gun: OwnedGun }) {
+function SellButton({ dialog, bridge, item }: ShopProps & { item: ItemRef }) {
   const [isAsking, setIsAsking] = useState(false);
-  const action: ShopAction = { kind: 'sell_gun', gunId: gun.id };
+  const action: ShopAction = { kind: 'sell_item', item };
   const { blocked } = getShopQuote(dialog.run, action, dialog.unlockedZone);
-  const gold = getGunSellValue(gun);
+  const gold = getSellPrice(dialog.run, item);
   return (
     <button
       type="button"
@@ -109,9 +115,13 @@ function GunsTab(props: ShopProps) {
           <ActionButton
             {...props}
             label={`Upgrade to Lv ${gun.level + 1}`}
-            action={{ kind: 'upgrade_gun', gunId: gun.id }}
+            action={{ kind: 'upgrade_item', item: { kind: 'gun', gunId: gun.id } }}
           />
-          <SellButton key={`${gun.id}:${gun.level}`} {...props} gun={gun} />
+          <SellButton
+            key={`${gun.id}:${gun.level}`}
+            {...props}
+            item={{ kind: 'gun', gunId: gun.id }}
+          />
         </div>
       ),
     }),
@@ -138,7 +148,7 @@ function SpadesTab(props: ShopProps) {
           <ActionButton
             {...props}
             label={`Upgrade to Lv ${spade.level + 1}`}
-            action={{ kind: 'upgrade_spade' }}
+            action={{ kind: 'upgrade_item', item: { kind: 'own_spade' } }}
           />
         </div>
       ),
@@ -147,24 +157,13 @@ function SpadesTab(props: ShopProps) {
   return <ItemPicker items={items} />;
 }
 
-const DEFENSE_COPY: Record<
-  DefenseType,
-  { description: string; durability: string; power: string }
-> = {
-  iron_spikes: {
-    description: 'Hurt and slow (35%) zombies that walk over them. Each hit wears them down.',
-    durability: '+8 hits',
-    power: '+5 damage',
-  },
-  lantern_post: {
-    description: 'Zombies in its light are 20% slower and take 20% more damage.',
-    durability: '+1 night',
-    power: 'Wider light',
-  },
+const DEFENSE_COPY: Record<DefenseType, string> = {
+  iron_spikes: 'Hurt and slow (35%) zombies that walk over them. Each hit wears them down.',
+  lantern_post: 'Zombies in its light are 20% slower and take 20% more damage.',
 };
 
 function SuppliesTab(props: ShopProps) {
-  const { run } = props.dialog;
+  const { run, unlockedZone } = props.dialog;
   const potions = (['hp', 'mana'] as const).map(
     (potionType): PickerItem => ({
       id: potionType,
@@ -182,32 +181,33 @@ function SuppliesTab(props: ShopProps) {
     }),
   );
   const defenses = (['iron_spikes', 'lantern_post'] as const).map((defenseType): PickerItem => {
-    const copy = DEFENSE_COPY[defenseType];
-    const durability = getDefenseMaxDurability(run, defenseType);
-    const power = getDefensePower(run, defenseType);
+    // The numbers of the level on sale.
+    const durability = getDefenseMaxDurability(defenseType, unlockedZone);
+    const power = getDefensePower(defenseType, unlockedZone);
+    const best = getHighestDefenseLevel(run.defenseInventory, defenseType);
     return {
       id: defenseType,
       name: DEFENSES[defenseType].name,
-      note: `You have ${run.defenseInventory[defenseType]}`,
+      note: `You have ${getDefenseCount(run.defenseInventory, defenseType)}`,
       isAvailable: true,
-      description: copy.description,
+      description: DEFENSE_COPY[defenseType],
       stats:
         defenseType === 'iron_spikes'
-          ? `Damage ${power} · Lasts ${durability} hits`
-          : `Light ${power / TILE_SIZE} squares · Lasts ${durability} nights`,
+          ? `Lv ${unlockedZone} · Damage ${power} · Lasts ${durability} hits`
+          : `Lv ${unlockedZone} · Light ${power / TILE_SIZE} squares · Lasts ${durability} nights`,
       actions: (
         <div class="shop-actions">
           <ActionButton {...props} label="Buy" action={{ kind: 'buy_defense', defenseType }} />
-          <ActionButton
-            {...props}
-            label={copy.durability}
-            action={{ kind: 'upgrade_defense', defenseType, track: 'durability' }}
-          />
-          <ActionButton
-            {...props}
-            label={copy.power}
-            action={{ kind: 'upgrade_defense', defenseType, track: 'power' }}
-          />
+          {best !== null && (
+            <ActionButton
+              {...props}
+              label={best < 5 ? `Upgrade one to Lv ${best + 1}` : 'Upgrade'}
+              action={{
+                kind: 'upgrade_item',
+                item: { kind: 'defense', defenseType, level: best },
+              }}
+            />
+          )}
         </div>
       ),
     };

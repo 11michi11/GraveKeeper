@@ -75,6 +75,55 @@ const scenario: Scenario = async (sim) => {
   sim.equal('lantern durability per dawn', nights, [2, 1, undefined]);
   sim.equal('spikes survive the dawns', sim.run().placedDefenses.size, 1);
   sim.equal('toast about the burned lantern', sim.toast()?.text, '1 Lantern Post burned out.');
+
+  // Two levels in the same night: each defense keeps its own damage, durability and radius.
+  sim.scene.phase = 'day';
+  sim.give({ placedDefenses: new Map() });
+  sim.scene.mapRenderer.resetPlacedDefenses();
+  const lowSpikes = sim.placeDefense('iron_spikes', -3, 1);
+  const highSpikes = sim.placeDefense('iron_spikes', 3, 3);
+  let lightRadii: number[] = [];
+  const lighting = sim.scene.lightingRenderer;
+  const setLights = lighting.setDynamicLightSources.bind(lighting);
+  lighting.setDynamicLightSources = (sources: any[]) => {
+    lightRadii = sources.filter((s) => s.kind === 'lantern_post').map((s) => s.radiusWorld);
+    setLights(sources);
+  };
+  sim.placeDefense('lantern_post', -4, 1);
+  sim.placeDefense('lantern_post', 4, 2);
+  lighting.setDynamicLightSources = setLights;
+  sim.equal('each lantern lights its own radius', lightRadii, [192, 240]);
+  sim.equal(
+    'each placed piece has its own durability',
+    [...sim.run().placedDefenses.values()].map((d) => [d.level, d.durability, d.maxDurability]),
+    [[1, 20, 20], [3, 36, 36], [1, 3, 3], [2, 4, 4]],
+  );
+
+  sim.beginNight();
+  sim.placeKeeper(260);
+  // 230 px from the level 1 lantern is dark; the same distance from the level 2 one is lit.
+  const dark = sim.spawn('shambler', -26, 0, { still: true, harmless: true, hp: 1000 });
+  const lit = sim.spawn('shambler', 26, 0, { still: true, harmless: true, hp: 1000 });
+  sim.step(0.1);
+  sim.equal('own light radius', [dark.isInLanternLight, lit.isInLanternLight], [false, true]);
+  // Without light, so that only the spikes count.
+  const onSpikes = (tiles: number) => {
+    sim.beginNight();
+    sim.placeKeeper(0, -400);
+    const zombie = sim.spawn('dread_brute', tiles * 64, 0, { still: true, harmless: true, hp: 1000 });
+    sim.frame();
+    return [1000 - zombie.hp, zombie.isInLanternLight];
+  };
+  sim.give({
+    placedDefenses: new Map([...sim.run().placedDefenses].filter(([, d]) => d.type === 'iron_spikes')),
+  });
+  sim.equal('level 1 spikes damage', onSpikes(-3), [12, false]);
+  sim.equal('level 3 spikes damage', onSpikes(3), [22, false]);
+  sim.equal(
+    'each spike wears its own durability',
+    [lowSpikes, highSpikes].map((key) => sim.run().placedDefenses.get(key)?.durability),
+    [19, 35],
+  );
 };
 
 export default scenario;

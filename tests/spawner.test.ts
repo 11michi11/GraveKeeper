@@ -22,7 +22,7 @@ function makeGrave(
     plotTier: 1,
     consecrated,
     zombieArchetype: 'shambler',
-    toolWeakeningPct: 0,
+    rareToolId: null,
   };
 }
 

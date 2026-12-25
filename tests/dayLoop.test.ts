@@ -23,14 +23,14 @@ describe('daylight clock, tool duration, dusk, and interaction range', () => {
     expect(getFuneralDurationHours(4, null)).toBe(2.0);
     expect(getFuneralDurationHours(99, null)).toBe(2.0);
 
-    // Rare funeral tools reduce duration by 0.5h
-    expect(getFuneralDurationHours(0, 'blessed_spade')).toBe(3.5);
-    expect(getFuneralDurationHours(4, 'blessed_spade')).toBe(1.5);
-    expect(getFuneralDurationHours(0, 'gilded_shovel')).toBe(3.5);
-    expect(getFuneralDurationHours(4, 'gilded_shovel')).toBe(1.5);
-
-    // Rare firearms do not modify funeral duration
-    expect(getFuneralDurationHours(2, 'hellfire_blunderbuss')).toBe(3.0);
+    // A rare spade replaces the own one: its level's time minus 0.5h, whatever the own level.
+    for (const ownLevel of [0, 4]) {
+      expect(getFuneralDurationHours(ownLevel, 'blessed_spade')).toBe(3.5);
+      expect(getFuneralDurationHours(ownLevel, 'gilded_shovel')).toBe(3.0);
+      expect(getFuneralDurationHours(ownLevel, 'relic_shovel')).toBe(2.5);
+      expect(getFuneralDurationHours(ownLevel, 'pallbearer_spade')).toBe(2.0);
+      expect(getFuneralDurationHours(ownLevel, 'saints_spade')).toBe(1.5);
+    }
   });
 
   it('enforces strict 08:00-22:00 no-overtime daylight checks with exact 0.5h arithmetic', () => {

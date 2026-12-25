@@ -176,7 +176,7 @@ describe('static game data invariants & hi-res asset manifest', () => {
     expect(Object.keys(FIREARMS)).toEqual(['revolver', 'blunderbuss', 'crossbow']);
     expect(FIREARMS.revolver.buyCost).toBe(0);
     expect(FIREARMS.revolver.rangePx).toBe(640);
-    expect(Object.keys(RARE_ITEMS)).toHaveLength(5);
+    expect(Object.keys(RARE_ITEMS)).toHaveLength(8);
     expect(Object.keys(ZOMBIE_ARCHETYPES)).toHaveLength(4);
     expect(ZOMBIE_ARCHETYPES.shambler.speedPx).toBe(115);
     expect(ZOMBIE_ARCHETYPES.ghoul.speedPx).toBe(144);

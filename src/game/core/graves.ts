@@ -2,13 +2,13 @@ import {
   DAY_START_HOUR,
   DEFENSES,
   getZoneById,
-  RARE_ITEMS,
   type ConsecrationMethod,
+  type DefenseLevel,
   type DefenseType,
   type GraveyardMapData,
   type PlotPlacement,
   type PlotTier,
-  type RareItemId,
+  type RareToolId,
   type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
@@ -24,7 +24,14 @@ import {
   getPlotTierConfig,
   type ResourceWallet,
 } from './economy';
-import { getDefenseMaxDurability } from './defenses';
+import {
+  changeDefenseStack,
+  createEmptyDefenseInventory,
+  getDefenseCount,
+  getDefenseMaxDurability,
+  getHighestDefenseLevel,
+  type DefenseInventory,
+} from './defenses';
 import { createInitialGear, type KeeperGear } from './gear';
 
 export interface GraveRecord {
@@ -35,7 +42,8 @@ export interface GraveRecord {
   readonly plotTier: PlotTier;
   readonly consecrated: boolean;
   readonly zombieArchetype: ZombieArchetypeId;
-  readonly toolWeakeningPct: number;
+  /** The rare spade the grave was dug with. */
+  readonly rareToolId: RareToolId | null;
 }
 
 export interface PlacedDefenseState {
@@ -43,6 +51,7 @@ export interface PlacedDefenseState {
   readonly tileX: number;
   readonly tileY: number;
   readonly type: DefenseType;
+  readonly level: DefenseLevel;
   readonly durability: number;
   readonly maxDurability: number;
 }
@@ -55,9 +64,10 @@ export interface DaySimulationState extends KeeperGear {
   readonly unlockedZone: ZoneId;
   readonly wallet: ResourceWallet;
   readonly funeralToolLevel: number;
-  readonly equippedRareTool: RareItemId | null;
+  /** Used instead of the own spade. */
+  readonly equippedRareTool: RareToolId | null;
   readonly graves: ReadonlyMap<string, GraveRecord>;
-  readonly defenseInventory: Readonly<Record<DefenseType, number>>;
+  readonly defenseInventory: DefenseInventory;
   readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
 }
 
@@ -133,7 +143,7 @@ export function createInitialDayState(): DaySimulationState {
     funeralToolLevel: 0,
     equippedRareTool: null,
     graves: new Map(),
-    defenseInventory: { iron_spikes: 0, lantern_post: 0 },
+    defenseInventory: createEmptyDefenseInventory(),
     placedDefenses: new Map(),
     ...createInitialGear(),
   };
@@ -256,10 +266,6 @@ export function performFuneral(
     return econ;
   }
 
-  const rareItem = state.equippedRareTool ? RARE_ITEMS[state.equippedRareTool] : null;
-  const toolWeakeningPct =
-    rareItem?.slot === 'funeral_tool' ? (rareItem.graveWeakeningPct ?? 0) : 0;
-
   const grave: GraveRecord = {
     plotId: plot.plotId,
     zoneId: plot.zoneId,
@@ -268,7 +274,7 @@ export function performFuneral(
     plotTier: options.plotTier,
     consecrated: options.consecrationMethod !== 'none',
     zombieArchetype: rollZoneZombieArchetype(plot.zoneId, options.rng),
-    toolWeakeningPct,
+    rareToolId: state.equippedRareTool,
   };
 
   const nextGraves = new Map(state.graves);
@@ -371,8 +377,7 @@ export function canPlaceDefenseAt(
   defenseType: DefenseType,
   unlockedZones?: ReadonlySet<ZoneId>,
 ): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
-  const stock = state.defenseInventory[defenseType] ?? 0;
-  if (stock < 1) {
+  if (getDefenseCount(state.defenseInventory, defenseType) < 1) {
     return {
       ok: false,
       reason: `No ${DEFENSES[defenseType].name} in inventory.`,
@@ -431,12 +436,15 @@ export function placeDefense(
   }
 
   const key = defenseTileKey(tileX, tileY);
-  const maxDurability = getDefenseMaxDurability(state, defenseType);
+  // The best held piece goes first; the check above made sure there is one.
+  const level = getHighestDefenseLevel(state.defenseInventory, defenseType)!;
+  const maxDurability = getDefenseMaxDurability(defenseType, level);
   const defense: PlacedDefenseState = {
     key,
     tileX,
     tileY,
     type: defenseType,
+    level,
     durability: maxDurability,
     maxDurability,
   };
@@ -444,14 +452,9 @@ export function placeDefense(
   const nextPlaced = new Map(state.placedDefenses);
   nextPlaced.set(key, defense);
 
-  const nextInventory: Record<DefenseType, number> = {
-    ...state.defenseInventory,
-    [defenseType]: state.defenseInventory[defenseType] - 1,
-  };
-
   const nextState: DaySimulationState = {
     ...state,
-    defenseInventory: nextInventory,
+    defenseInventory: changeDefenseStack(state.defenseInventory, defenseType, level, -1),
     placedDefenses: nextPlaced,
   };
 

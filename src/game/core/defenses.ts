@@ -1,19 +1,58 @@
-import { DEFENSES, TILE_SIZE, type DefenseType } from '../../data';
-import type { KeeperGear } from './gear';
+import { DEFENSE_LEVELS, DEFENSES, TILE_SIZE, type DefenseLevel, type DefenseType } from '../../data';
 import type { DaySimulationState, PlacedDefenseState } from './graves';
 
-/** Durability of a newly placed defense: hits for spikes, nights for lanterns. */
-export function getDefenseMaxDurability(gear: KeeperGear, type: DefenseType): number {
-  const def = DEFENSES[type];
+/** Held spikes and lanterns: a count per level, index 0 is level 1. */
+export type DefenseInventory = Readonly<Record<DefenseType, readonly number[]>>;
+
+export function createEmptyDefenseInventory(): DefenseInventory {
+  return { iron_spikes: [0, 0, 0, 0, 0], lantern_post: [0, 0, 0, 0, 0] };
+}
+
+export function getDefenseStackCount(
+  inventory: DefenseInventory,
+  type: DefenseType,
+  level: DefenseLevel,
+): number {
+  return inventory[type][level - 1] ?? 0;
+}
+
+export function getDefenseCount(inventory: DefenseInventory, type: DefenseType): number {
+  return inventory[type].reduce((sum, count) => sum + count, 0);
+}
+
+export function getHighestDefenseLevel(
+  inventory: DefenseInventory,
+  type: DefenseType,
+): DefenseLevel | null {
   return (
-    def.baseDurability + (gear.defenseUpgrades[type].durability - 1) * def.durabilityPerLevel
+    [...DEFENSE_LEVELS].reverse().find((level) => getDefenseStackCount(inventory, type, level) > 0) ??
+    null
   );
 }
 
-/** Damage per hit for spikes, light radius in pixels for lanterns. */
-export function getDefensePower(gear: KeeperGear, type: DefenseType): number {
+/** Adds or takes pieces of one level. */
+export function changeDefenseStack(
+  inventory: DefenseInventory,
+  type: DefenseType,
+  level: DefenseLevel,
+  delta: number,
+): DefenseInventory {
+  return {
+    ...inventory,
+    [type]: inventory[type].map((count, i) => (i === level - 1 ? count + delta : count)),
+  };
+}
+
+/** Durability of a newly placed defense: hits for spikes, nights for lanterns. */
+export function getDefenseMaxDurability(type: DefenseType, level: DefenseLevel): number {
   const def = DEFENSES[type];
-  return def.basePower + (gear.defenseUpgrades[type].power - 1) * def.powerPerLevel;
+  return def.baseDurability + (level - 1) * def.durabilityPerLevel;
+}
+
+/** Damage per hit for spikes, light radius in pixels for lanterns. */
+export function getDefensePower(type: DefenseType, level: DefenseLevel): number {
+  const def = DEFENSES[type];
+  return def.basePower + (level - 1) * def.powerPerLevel;
 }
 
 export interface DefenseWearResult {
@@ -60,13 +99,12 @@ export function isInsideLanternLight(
   worldX: number,
   worldY: number,
   lanterns: readonly PlacedDefenseState[],
-  radiusPx: number,
 ): boolean {
   return lanterns.some(
     (lantern) =>
       Math.hypot(
         worldX - (lantern.tileX + 0.5) * TILE_SIZE,
         worldY - (lantern.tileY + 0.5) * TILE_SIZE,
-      ) <= radiusPx,
+      ) <= getDefensePower('lantern_post', lantern.level),
   );
 }

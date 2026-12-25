@@ -37,6 +37,9 @@ function richRun(): DaySimulationState {
   for (const item of [
     'blessed_spade',
     'gilded_shovel',
+    'relic_shovel',
+    'pallbearer_spade',
+    'saints_spade',
     'silver_revolver',
     'silver_revolver',
     'hellfire_blunderbuss',
@@ -49,8 +52,8 @@ function richRun(): DaySimulationState {
     run,
     { kind: 'buy_weapon', weaponId: 'blunderbuss' },
     { kind: 'buy_weapon', weaponId: 'crossbow' },
-    { kind: 'upgrade_gun', gunId: 3 },
-    { kind: 'upgrade_gun', gunId: 3 },
+    { kind: 'upgrade_item', item: { kind: 'gun', gunId: 3 } },
+    { kind: 'upgrade_item', item: { kind: 'gun', gunId: 3 } },
     { kind: 'improve_skill', skillId: 'shovel_sweep' },
     { kind: 'improve_skill', skillId: 'gravebreaker_shot' },
     { kind: 'improve_skill', skillId: 'sanctuary_ward' },
@@ -61,9 +64,10 @@ function richRun(): DaySimulationState {
   return {
     ...run,
     equippedGunId: 3,
-    equippedRareTool: 'gilded_shovel',
+    equippedRareTool: 'saints_spade',
     potions: { hp: 12, mana: 10 },
-    defenseInventory: { iron_spikes: 14, lantern_post: 12 },
+    // Mixed levels; the best lantern is below the shop's, so its upgrade shows a price.
+    defenseInventory: { iron_spikes: [3, 2, 4, 3, 2], lantern_post: [5, 3, 4, 0, 0] },
     maxManaLevel: 5,
     wallet: { gold: 12345, faith: 4567, relics: 27 },
   };

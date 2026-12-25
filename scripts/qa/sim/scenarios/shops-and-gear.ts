@@ -1,7 +1,7 @@
 /** Buying, selling, equipping, refusals, and the view-only Keeper Screen at night. */
-import { DEFENSES, FUNERAL_TOOLS, POTIONS, type ShopAction } from '../../../../src/data';
+import { DEFENSES, FUNERAL_TOOLS, POTIONS, type ItemRef, type ShopAction } from '../../../../src/data';
 import { collectRareItem } from '../../../../src/game/core/gear';
-import { getGunSellValue } from '../../../../src/game/core/shop';
+import { getSellPrice } from '../../../../src/game/core/inventory';
 import type { Scenario } from '../harness';
 
 const scenario: Scenario = async (sim) => {
@@ -40,22 +40,30 @@ const scenario: Scenario = async (sim) => {
     shop(action);
     return before - gold();
   };
-  sim.equal('spikes price', spent({ kind: 'buy_defense', defenseType: 'iron_spikes' }), DEFENSES.iron_spikes.buyCost);
-  sim.equal('lantern price', spent({ kind: 'buy_defense', defenseType: 'lantern_post' }), DEFENSES.lantern_post.buyCost);
+  sim.equal('spikes price', spent({ kind: 'buy_defense', defenseType: 'iron_spikes' }), DEFENSES.iron_spikes.prices[0]);
+  sim.equal('lantern price', spent({ kind: 'buy_defense', defenseType: 'lantern_post' }), DEFENSES.lantern_post.prices[0]);
   sim.equal('potion price', spent({ kind: 'buy_potion', potionType: 'hp' }), POTIONS.hp.goldCost);
-  sim.equal('spade price', spent({ kind: 'upgrade_spade' }), FUNERAL_TOOLS[1]!.goldCost);
+  sim.equal('spade price', spent({ kind: 'upgrade_item', item: { kind: 'own_spade' } }), FUNERAL_TOOLS[1]!.goldCost);
   sim.equal(
     'bought items',
     [sim.run().defenseInventory, sim.run().potions.hp, sim.run().funeralToolLevel],
-    [{ iron_spikes: 1, lantern_post: 1 }, 1, 1],
+    [{ iron_spikes: [1, 0, 0, 0, 0], lantern_post: [1, 0, 0, 0, 0] }, 1, 1],
   );
   sim.equal('HUD and dialog follow', [sim.hud().gold, sim.dialog().run.wallet.gold], [gold(), gold()]);
 
   // Selling and refusals.
   const spare = sim.run().guns.find((g: any) => g.weaponId === 'silver_revolver');
   const count = sim.run().guns.length;
-  sim.equal('sale pays half', -spent({ kind: 'sell_gun', gunId: spare.id }), getGunSellValue(spare));
+  const sell = (item: ItemRef): ShopAction => ({ kind: 'sell_item', item });
+  const price = getSellPrice(sim.run(), { kind: 'gun', gunId: spare.id });
+  sim.equal('sale pays half', [price, -spent(sell({ kind: 'gun', gunId: spare.id }))], [100, 100]);
   sim.equal('sold gun is gone', sim.run().guns.length, count - 1);
+  sim.equal(
+    'spikes sell for half the shop price',
+    -spent(sell({ kind: 'defense', defenseType: 'iron_spikes', level: 1 })),
+    17,
+  );
+  sim.equal('sold spikes are gone', sim.run().defenseInventory.iron_spikes, [0, 0, 0, 0, 0]);
 
   const refused = (label: string, action: ShopAction) => {
     const before = JSON.stringify([sim.run().wallet, sim.run().guns, sim.run().potions]);
@@ -64,8 +72,10 @@ const scenario: Scenario = async (sim) => {
     sim.equal(`${label}: nothing changes`, JSON.stringify([sim.run().wallet, sim.run().guns, sim.run().potions]), before);
     sim.check(`${label}: a red toast says why`, sim.toast()?.id !== toasts && sim.toast()?.tone === 'danger', sim.toast());
   };
-  refused('selling the gun in use', { kind: 'sell_gun', gunId: hellfire });
-  refused('selling the first Revolver', { kind: 'sell_gun', gunId: 1 });
+  refused('selling the gun in use', sell({ kind: 'gun', gunId: hellfire }));
+  refused('selling the first Revolver', sell({ kind: 'gun', gunId: 1 }));
+  refused('selling the own spade', sell({ kind: 'own_spade' }));
+  refused('selling the rare spade in use', sell({ kind: 'rare_spade', itemId: 'blessed_spade' }));
   refused('buying a locked gun', { kind: 'buy_weapon', weaponId: 'crossbow' });
   wallet(0);
   refused('buying without money', { kind: 'buy_potion', potionType: 'mana' });

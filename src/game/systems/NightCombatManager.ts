@@ -181,7 +181,7 @@ export class NightCombatManager {
       dt,
       ctx.unlockedZone,
       ctx.unlockedZones,
-      ctx.ownedRareTools,
+      ctx.rareSpadePool,
     );
 
     // 6. Step enemy toxic bile orbs (blocked by walls/buildings/locked gates, passes over plots).
@@ -245,7 +245,7 @@ export class NightCombatManager {
     const dt = this.tickGunTimers(ctx.dtSec);
     const aimAngleRad = this.resolveAimAngle(ctx.input, ctx.playerX, ctx.playerY);
     const isFiring = this.projectiles.tryFire(ctx, aimAngleRad);
-    this.projectiles.updateBullets(dt, ctx.unlockedZone, ctx.unlockedZones, ctx.ownedRareTools);
+    this.projectiles.updateBullets(dt, ctx.unlockedZone, ctx.unlockedZones, ctx.rareSpadePool);
     this.projectiles.render();
     this.renderVfx(dt);
     return { isFiring, aimAngleRad };

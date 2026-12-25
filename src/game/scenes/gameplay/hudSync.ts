@@ -1,6 +1,7 @@
 import type { GameBridge } from '../../../bridge';
 import { KEEPER_BASE_STATS, type DefenseType } from '../../../data';
 import { canStartNight, getFuneralDurationHours, isDuskReached } from '../../core/dayLoop';
+import { getDefenseCount } from '../../core/defenses';
 import { getMaxMana } from '../../core/gear';
 import { resolveTargetLightingMood } from '../../core/lighting';
 import type { RunState } from './runState';
@@ -46,8 +47,8 @@ export function syncHud(
     devLightingOverride: run.devLighting,
     activeBuildDefense,
     defenseInventory: {
-      iron_spikes: run.day.defenseInventory.iron_spikes,
-      lantern_post: run.day.defenseInventory.lantern_post,
+      iron_spikes: getDefenseCount(run.day.defenseInventory, 'iron_spikes'),
+      lantern_post: getDefenseCount(run.day.defenseInventory, 'lantern_post'),
     },
     fps,
   });

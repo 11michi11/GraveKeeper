@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGraveyardMap, TILE_SIZE, ZOMBIE_ARCHETYPES, type GraveyardMapData } from '../src/data';
+import { createGraveyardMap, TILE_SIZE, ZOMBIE_ARCHETYPES, type GraveyardMapData, type RareToolId } from '../src/data';
 import {
   DREAD_BRUTE_COLLISION_RADIUS_PX,
   ZOMBIE_COLLISION_RADIUS_PX,
@@ -30,7 +30,7 @@ describe('computeEffectiveZombieStats', () => {
 
     for (const id of archetypes) {
       const def = ZOMBIE_ARCHETYPES[id];
-      const stats = computeEffectiveZombieStats(id, 1, 1, 0);
+      const stats = computeEffectiveZombieStats(id, 1, 1);
 
       expect(stats.archetypeId).toBe(id);
       expect(stats.maxHp).toBe(def.baseHp);
@@ -48,24 +48,24 @@ describe('computeEffectiveZombieStats', () => {
 
   it('scales stats across zones (Z1..Z5) and weakens with plot tiers (1..5)', () => {
     // Zone 5: hpMult 2.1, dmgMult 1.6; Tier 1: no weakening
-    const z5t1 = computeEffectiveZombieStats('shambler', 5, 1, 0);
+    const z5t1 = computeEffectiveZombieStats('shambler', 5, 1);
     expect(z5t1.maxHp).toBe(Math.round(36 * 2.1)); // 76
     expect(z5t1.damage).toBe(Math.round(10 * 1.6)); // 16
 
     // Zone 3: hpMult 1.45, dmgMult 1.25; Tier 3: -30% HP, -20% dmg
-    const z3t3 = computeEffectiveZombieStats('dread_brute', 3, 3, 0);
+    const z3t3 = computeEffectiveZombieStats('dread_brute', 3, 3);
     expect(z3t3.maxHp).toBe(Math.round(115 * 1.45 * 0.7)); // 117
     expect(z3t3.damage).toBe(Math.round(22 * 1.25 * 0.8)); // 22
 
     // Zone 2: hpMult 1.2, dmgMult 1.1; Tier 2: -15% HP, -10% dmg; Blessed Spade -15% HP
-    const z2t2Tool = computeEffectiveZombieStats('ghoul', 2, 2, 0.15);
+    const z2t2Tool = computeEffectiveZombieStats('ghoul', 2, 2, 'blessed_spade');
     expect(z2t2Tool.maxHp).toBe(Math.round(24 * 1.2 * 0.85 * 0.85)); // 21
     expect(z2t2Tool.damage).toBe(Math.round(8 * 1.1 * 0.9)); // 8
   });
 
   it('enforces the exact 0.35x stat multiplier floor', () => {
     // Zone 1 (1.0) * Tier 5 (0.40) * Blessed Spade (0.85) = 0.34 -> clamped to 0.35
-    const clamped = computeEffectiveZombieStats('dread_brute', 1, 5, 0.15);
+    const clamped = computeEffectiveZombieStats('dread_brute', 1, 5, 'blessed_spade');
     expect(clamped.maxHp).toBe(Math.round(115 * 0.35)); // 40 (not 39!)
     // Damage: Zone 1 (1.0) * Tier 5 (0.60) = 0.60 (above floor)
     expect(clamped.damage).toBe(Math.round(22 * 0.6)); // 13
@@ -79,6 +79,25 @@ describe('computeEffectiveZombieStats', () => {
     expect(computeEffectiveZombieStats('shambler', 1, 3).speedPx).toBe(Math.round(115 * 0.84));
     expect(computeEffectiveZombieStats('shambler', 1, 4).speedPx).toBe(Math.round(115 * 0.76));
     expect(computeEffectiveZombieStats('shambler', 1, 5).speedPx).toBe(Math.round(115 * 0.68));
+  });
+});
+
+describe('rare spade graves', () => {
+  it('applies each spade bonus on top of the plot tier', () => {
+    const plain = computeEffectiveZombieStats('shambler', 1, 2);
+    const stats = (id: RareToolId) => computeEffectiveZombieStats('shambler', 1, 2, id);
+    const numbers = ({ maxHp, damage, speedPx, relicDropBonus }: typeof plain) => [
+      maxHp,
+      damage,
+      speedPx,
+      relicDropBonus,
+    ];
+    expect(numbers(plain)).toEqual([31, 9, 106, 0]);
+    expect(numbers(stats('blessed_spade'))).toEqual([26, 9, 106, 0]);
+    expect(numbers(stats('gilded_shovel'))).toEqual([31, 9, 106, 0]);
+    expect(numbers(stats('relic_shovel'))).toEqual([31, 9, 106, 0.1]);
+    expect(numbers(stats('pallbearer_spade'))).toEqual([31, 9, 90, 0]);
+    expect(numbers(stats('saints_spade'))).toEqual([26, 8, 106, 0]);
   });
 });
 

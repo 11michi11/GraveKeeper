@@ -4,9 +4,10 @@ import {
   DUSK_START_HOUR,
   FUNERAL_TOOLS,
   RARE_ITEMS,
+  RARE_SPADE_HOURS_SAVED,
   TILE_SIZE,
   TOTAL_PLOTS,
-  type RareItemId,
+  type RareToolId,
 } from '../../data';
 
 export { DUSK_START_HOUR };
@@ -21,20 +22,16 @@ export interface NextDayState {
   readonly canStartNight: boolean;
 }
 
+/** A rare spade is used instead of the own one, so the own level then does not count. */
 export function getFuneralDurationHours(
   funeralToolLevel: number,
-  equippedRareTool: RareItemId | null,
+  equippedRareTool: RareToolId | null,
 ): number {
-  const clampedIndex = Math.max(
-    0,
-    Math.min(FUNERAL_TOOLS.length - 1, Math.floor(funeralToolLevel)),
-  );
-  const baseHours = FUNERAL_TOOLS[clampedIndex]!.hoursPerFuneral;
-  const rareItem = equippedRareTool ? RARE_ITEMS[equippedRareTool] : null;
-  const timeDelta =
-    rareItem?.slot === 'funeral_tool' ? (rareItem.funeralTimeDeltaHours ?? 0) : 0;
+  const level = equippedRareTool ? RARE_ITEMS[equippedRareTool].spadeLevel : funeralToolLevel;
+  const clampedIndex = Math.max(0, Math.min(FUNERAL_TOOLS.length - 1, Math.floor(level)));
+  const hours = FUNERAL_TOOLS[clampedIndex]!.hoursPerFuneral;
 
-  return Math.max(0.5, baseHours + timeDelta);
+  return equippedRareTool ? hours - RARE_SPADE_HOURS_SAVED : hours;
 }
 
 export function canFitFuneralInDaylight(

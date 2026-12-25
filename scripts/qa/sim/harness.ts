@@ -3,12 +3,14 @@ import { GameBridge, type GameIntent } from '../../../src/bridge';
 import {
   TILE_SIZE,
   type ConsecrationMethod,
+  type DefenseLevel,
   type DefenseType,
   type InputState,
   type WeaponId,
   type ZombieArchetypeId,
 } from '../../../src/data';
 import { createGame } from '../../../src/game/createGame';
+import { changeDefenseStack } from '../../../src/game/core/defenses';
 import { addGun } from '../../../src/game/core/gear';
 import { placeDefense, type GraveRecord } from '../../../src/game/core/graves';
 import { createNightSpawnerState } from '../../../src/game/core/spawner';
@@ -87,7 +89,7 @@ async function boot() {
     plotTier: 1,
     consecrated: false,
     zombieArchetype: archetype,
-    toolWeakeningPct: 0,
+    rareToolId: null,
   });
 
   const report = { checks: 0, failures: [] as string[], shots: [] as [string, string][] };
@@ -242,9 +244,10 @@ async function boot() {
     },
 
     /** Places a defense on the alley square `tiles` to the right of the middle. */
-    placeDefense(type: DefenseType, tiles = 0): string {
+    placeDefense(type: DefenseType, tiles = 0, level: DefenseLevel = 1): string {
+      // The best held piece is placed first, so nothing better than `level` may be held here.
       const stock = scene.dayState.defenseInventory;
-      sim.give({ defenseInventory: { ...stock, [type]: stock[type] + 1 } });
+      sim.give({ defenseInventory: changeDefenseStack(stock, type, level, 1) });
       const result = placeDefense(scene.dayState, map, alley.x + tiles, alley.y, type);
       if (!result.ok) throw new Error(result.reason);
       scene.dayState = result.state;

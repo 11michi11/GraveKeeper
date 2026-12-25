@@ -1,4 +1,4 @@
-import type { DefenseType, PlotTier, PotionType, ZoneId } from './types';
+import type { DefenseLevel, DefenseType, PlotTier, PotionType, ZoneId } from './types';
 
 export interface PlotTierDefinition {
   readonly tier: PlotTier;
@@ -14,7 +14,8 @@ export interface PlotTierDefinition {
 export interface DefenseDefinition {
   type: DefenseType;
   name: string;
-  buyCost: number;
+  /** Shop price per level; index 0 is level 1. */
+  prices: readonly [number, number, number, number, number];
   baseDurability: number;
   durabilityPerLevel: number;
   durabilityUnit: 'hits' | 'nights';
@@ -23,8 +24,9 @@ export interface DefenseDefinition {
   slowPct: number;
   damageAmpPct: number;
   tickIntervalSec?: number;
-  upgradeCosts: readonly [number, number, number, number];
 }
+
+export const DEFENSE_LEVELS: readonly DefenseLevel[] = [1, 2, 3, 4, 5];
 
 export interface PotionDefinition {
   type: PotionType;
@@ -95,7 +97,7 @@ export const DEFENSES: Record<DefenseType, DefenseDefinition> = {
   iron_spikes: {
     type: 'iron_spikes',
     name: 'Iron Spikes',
-    buyCost: 35,
+    prices: [35, 55, 80, 110, 145],
     baseDurability: 20,
     durabilityPerLevel: 8,
     durabilityUnit: 'hits',
@@ -104,12 +106,11 @@ export const DEFENSES: Record<DefenseType, DefenseDefinition> = {
     slowPct: 0.35,
     damageAmpPct: 0,
     tickIntervalSec: 0.6,
-    upgradeCosts: [70, 140, 240, 380],
   },
   lantern_post: {
     type: 'lantern_post',
     name: 'Lantern Post',
-    buyCost: 50,
+    prices: [50, 75, 105, 140, 180],
     baseDurability: 3,
     durabilityPerLevel: 1,
     durabilityUnit: 'nights',
@@ -117,7 +118,6 @@ export const DEFENSES: Record<DefenseType, DefenseDefinition> = {
     powerPerLevel: 48,
     slowPct: 0.2,
     damageAmpPct: 0.2,
-    upgradeCosts: [85, 165, 275, 420],
   },
 };
 

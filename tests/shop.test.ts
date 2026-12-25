@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { SKILL_LIST, type ShopAction, type SkillId, type ZoneId } from '../src/data';
+import {
+  DEFENSE_LEVELS,
+  SKILL_LIST,
+  type DefenseType,
+  type ItemRef,
+  type ShopAction,
+  type SkillId,
+  type ZoneId,
+} from '../src/data';
 import {
   collectRareItem,
   drinkPotion,
@@ -8,7 +16,9 @@ import {
 } from '../src/game/core/gear';
 import { createInitialDayState, type DaySimulationState } from '../src/game/core/graves';
 import { applyGearAction } from '../src/game/core/loadout';
-import { applyShopAction, getGunSellValue, getShopQuote } from '../src/game/core/shop';
+import { getSellPrice } from '../src/game/core/inventory';
+import { getRareSpadePool } from '../src/game/core/loot';
+import { applyShopAction, getShopQuote } from '../src/game/core/shop';
 
 function rich(): DaySimulationState {
   return {
@@ -34,6 +44,11 @@ function reason(state: DaySimulationState, action: ShopAction, zone: ZoneId): st
   return result.ok ? null : result.reason;
 }
 
+const gun = (gunId: number): ItemRef => ({ kind: 'gun', gunId });
+const sellItem = (item: ItemRef): ShopAction => ({ kind: 'sell_item', item });
+const upgradeItem = (item: ItemRef): ShopAction => ({ kind: 'upgrade_item', item });
+const OWN_SPADE: ItemRef = { kind: 'own_spade' };
+
 describe('station shops', () => {
   it('sells any number of copies once their Zone is open, without equipping them', () => {
     const buy: ShopAction = { kind: 'buy_weapon', weaponId: 'blunderbuss' };
@@ -56,22 +71,24 @@ describe('station shops', () => {
 
   it('keeps a separate level for every copy, capped by the open Zone', () => {
     const twoCopies = collectRareItem(collectRareItem(rich(), 'silver_revolver'), 'silver_revolver');
-    const upgrade: ShopAction = { kind: 'upgrade_gun', gunId: twoCopies.guns[2]!.id };
+    const upgrade = upgradeItem(gun(twoCopies.guns[2]!.id));
     const state = run(twoCopies, 2, upgrade);
     expect(state.guns.map(({ level }) => level)).toEqual([1, 1, 2]);
     expect(reason(state, upgrade, 2)).toBe('Opens in Zone 3');
-    expect(reason(state, { kind: 'upgrade_gun', gunId: 99 }, 5)).toBe('Not owned');
+    expect(reason(state, upgradeItem(gun(99)), 5)).toBe('Not owned');
   });
 
   it('buys spare guns back for half of everything spent on them', () => {
     const bought = run(rich(), 5, { kind: 'buy_weapon', weaponId: 'crossbow' });
     const gunId = bought.guns[1]!.id;
-    const upgraded = run(bought, 5, { kind: 'upgrade_gun', gunId }, { kind: 'upgrade_gun', gunId });
-    expect(getGunSellValue(bought.guns[1]!)).toBe(140);
-    expect(getGunSellValue(upgraded.guns[1]!)).toBe((280 + 120 + 220) / 2);
-    expect(getGunSellValue({ id: 9, weaponId: 'hellfire_blunderbuss', level: 2 })).toBe(207);
+    const upgraded = run(bought, 5, upgradeItem(gun(gunId)), upgradeItem(gun(gunId)));
+    expect(getSellPrice(bought, gun(gunId))).toBe(140);
+    expect(getSellPrice(upgraded, gun(gunId))).toBe((280 + 120 + 220) / 2);
+    const found = collectRareItem(rich(), 'hellfire_blunderbuss');
+    const hellfire = gun(found.guns[1]!.id);
+    expect(getSellPrice(run(found, 2, upgradeItem(hellfire)), hellfire)).toBe(207);
 
-    const sell: ShopAction = { kind: 'sell_gun', gunId };
+    const sell = sellItem(gun(gunId));
     const sold = run(upgraded, 5, sell);
     expect(sold.wallet.gold).toBe(upgraded.wallet.gold + 310);
     expect(sold.guns).toHaveLength(1);
@@ -83,15 +100,15 @@ describe('station shops', () => {
     const [revolver, rare] = found.guns;
     const equipped = applyGearAction(found, { kind: 'equip_gun', gunId: rare!.id })!;
     expect(getEquippedGun(equipped).weaponId).toBe('sanctified_crossbow');
-    expect(reason(equipped, { kind: 'sell_gun', gunId: rare!.id }, 1)).toBe('In use');
-    expect(reason(equipped, { kind: 'sell_gun', gunId: revolver!.id }, 1)).toBe('Cannot be sold');
+    expect(reason(equipped, sellItem(gun(rare!.id)), 1)).toBe('In use');
+    expect(reason(equipped, sellItem(gun(revolver!.id)), 1)).toBe('Cannot be sold');
     expect(applyGearAction(found, { kind: 'equip_gun', gunId: 99 })).toBeNull();
   });
 
   it('upgrades spades and equips only owned rare spades', () => {
-    const state = run(rich(), 1, { kind: 'upgrade_spade' });
+    const state = run(rich(), 1, upgradeItem(OWN_SPADE));
     expect(state.funeralToolLevel).toBe(1);
-    expect(reason(state, { kind: 'upgrade_spade' }, 1)).toBe('Opens in Zone 2');
+    expect(reason(state, upgradeItem(OWN_SPADE), 1)).toBe('Opens in Zone 2');
     const equip = { kind: 'equip_rare_tool', itemId: 'blessed_spade' } as const;
     expect(applyGearAction(state, equip)).toBeNull();
     const owner = collectRareItem(state, 'blessed_spade');
@@ -99,6 +116,88 @@ describe('station shops', () => {
     const using = applyGearAction(owner, equip)!;
     expect(using.equippedRareTool).toBe('blessed_spade');
     expect(applyGearAction(using, { ...equip, itemId: null })!.equippedRareTool).toBeNull();
+  });
+
+  it('never sells starting items, whatever their level', () => {
+    const state = run(rich(), 5, upgradeItem(gun(1)), upgradeItem(OWN_SPADE));
+    expect(reason(state, sellItem(gun(1)), 5)).toBe('Cannot be sold');
+    expect(reason(state, sellItem(OWN_SPADE), 5)).toBe('Cannot be sold');
+    const rare = collectRareItem(state, 'blessed_spade');
+    const using = applyGearAction(rare, { kind: 'equip_rare_tool', itemId: 'blessed_spade' })!;
+    expect(reason(using, sellItem(OWN_SPADE), 5)).toBe('Cannot be sold');
+    expect(reason(using, sellItem({ kind: 'rare_spade', itemId: 'blessed_spade' }), 5)).toBe(
+      'In use',
+    );
+  });
+
+  it('sells a rare spade for half its fixed value, after which it can drop again', () => {
+    const values = {
+      blessed_spade: 60,
+      gilded_shovel: 100,
+      relic_shovel: 160,
+      pallbearer_spade: 240,
+      saints_spade: 350,
+    } as const;
+    for (const [itemId, price] of Object.entries(values)) {
+      const id = itemId as keyof typeof values;
+      const item: ItemRef = { kind: 'rare_spade', itemId: id };
+      const owner = collectRareItem(rich(), id);
+      expect(reason(owner, upgradeItem(item), 5)).toBe('Cannot be upgraded');
+      expect(getRareSpadePool(owner, 5)).not.toContain(id);
+      const sold = run(owner, 1, sellItem(item));
+      expect(sold.wallet.gold).toBe(10000 + price);
+      expect(sold.ownedRareTools).toEqual([]);
+      expect(getRareSpadePool(sold, 5)).toContain(id);
+      expect(reason(sold, sellItem(item), 1)).toBe('Not owned');
+    }
+  });
+
+  it('sells and buys spikes and lanterns at the shop price of their level', () => {
+    const prices = { iron_spikes: [35, 55, 80, 110, 145], lantern_post: [50, 75, 105, 140, 180] };
+    for (const [type, list] of Object.entries(prices)) {
+      const defenseType = type as DefenseType;
+      for (const level of DEFENSE_LEVELS) {
+        const price = list[level - 1]!;
+        const bought = run(rich(), level, { kind: 'buy_defense', defenseType });
+        expect(bought.wallet.gold).toBe(10000 - price);
+        expect(bought.defenseInventory[defenseType][level - 1]).toBe(1);
+        const item: ItemRef = { kind: 'defense', defenseType, level };
+        const sold = run(bought, level, sellItem(item));
+        expect(sold.wallet.gold - bought.wallet.gold).toBe(Math.floor(price / 2));
+        expect(reason(sold, sellItem(item), 5)).toBe('Not owned');
+      }
+    }
+  });
+
+  it('upgrades one piece of a stack, one level at a time, for the price difference', () => {
+    const buy: ShopAction = { kind: 'buy_defense', defenseType: 'iron_spikes' };
+    let state = run(rich(), 1, buy, buy);
+    const at = (level: 1 | 2 | 3 | 4 | 5): ItemRef => ({
+      kind: 'defense',
+      defenseType: 'iron_spikes',
+      level,
+    });
+    expect(reason(state, upgradeItem(at(1)), 1)).toBe('Opens in Zone 2');
+    let gold = state.wallet.gold;
+    state = run(state, 2, upgradeItem(at(1)));
+    expect(state.defenseInventory.iron_spikes).toEqual([1, 1, 0, 0, 0]);
+    expect(gold - state.wallet.gold).toBe(20);
+    for (const [level, cost] of [[2, 25], [3, 30], [4, 35]] as const) {
+      gold = state.wallet.gold;
+      state = run(state, 5, upgradeItem(at(level)));
+      expect(gold - state.wallet.gold).toBe(cost);
+    }
+    expect(state.defenseInventory.iron_spikes).toEqual([1, 0, 0, 0, 1]);
+    expect(reason(state, upgradeItem(at(5)), 5)).toBe('Max level');
+    expect(reason(state, upgradeItem(at(3)), 5)).toBe('Not owned');
+  });
+
+  it('sells potions one by one and never upgrades them', () => {
+    const state = run(rich(), 1, { kind: 'buy_potion', potionType: 'mana' });
+    const item: ItemRef = { kind: 'potion', potionType: 'mana' };
+    expect(reason(state, upgradeItem(item), 5)).toBe('Cannot be upgraded');
+    const sold = run(state, 1, sellItem(item));
+    expect([sold.potions.mana, sold.wallet.gold - state.wallet.gold]).toEqual([0, 12]);
   });
 
   it('opens one Martial and one Spirit skill per Zone', () => {

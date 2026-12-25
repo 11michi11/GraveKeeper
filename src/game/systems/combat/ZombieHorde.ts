@@ -25,7 +25,7 @@ import {
   type FlowField,
   type SeparationBody,
 } from '../../core/flowField';
-import { isInsideLanternLight } from '../../core/defenses';
+import { getDefensePower, isInsideLanternLight } from '../../core/defenses';
 import { defenseTileKey, type GraveRecord, type PlacedDefenseState } from '../../core/graves';
 import type { Effects } from './Effects';
 import type { LootSystem } from './LootSystem';
@@ -160,7 +160,7 @@ export class ZombieHorde {
       grave.zombieArchetype,
       grave.zoneId,
       grave.plotTier,
-      grave.toolWeakeningPct,
+      grave.rareToolId,
     );
     const view = createZombieView(this.scene, grave.zombieArchetype, x, y);
 
@@ -203,7 +203,7 @@ export class ZombieHorde {
 
     for (let zi = this.list.length - 1; zi >= 0; zi--) {
       const z = this.list[zi]!;
-      z.isInLanternLight = isInsideLanternLight(z.x, z.y, this.lanterns, ctx.lanternRadiusPx);
+      z.isInLanternLight = isInsideLanternLight(z.x, z.y, this.lanterns);
       z.spikeCooldownSec = Math.max(0, z.spikeCooldownSec - dt);
 
       const key = defenseTileKey(Math.floor(z.x / TILE_SIZE), Math.floor(z.y / TILE_SIZE));
@@ -214,8 +214,8 @@ export class ZombieHorde {
         spikeWear ??= new Map();
         spikeWear.set(key, wear + 1);
         z.spikeCooldownSec = DEFENSES.iron_spikes.tickIntervalSec ?? 0.6;
-        const damage = this.scaleDamageInLight(z, ctx.spikeDamage);
-        if (this.damageAt(zi, damage, '#d8dde6', ctx.ownedRareTools)) {
+        const damage = this.scaleDamageInLight(z, getDefensePower('iron_spikes', defense!.level));
+        if (this.damageAt(zi, damage, '#d8dde6', ctx.rareSpadePool)) {
           continue;
         }
       }
@@ -227,7 +227,7 @@ export class ZombieHorde {
           z.burnTickSec -= BURN_TICK_SEC;
           this.effects.spark(z.x, z.y - 24, 0xff8a3d, 4, 60, 0.3);
           const damage = this.scaleDamageInLight(z, z.burnDps * BURN_TICK_SEC);
-          this.damageAt(zi, damage, '#ff9a4d', ctx.ownedRareTools);
+          this.damageAt(zi, damage, '#ff9a4d', ctx.rareSpadePool);
         }
       } else {
         z.burnTickSec = 0;
@@ -259,7 +259,7 @@ export class ZombieHorde {
     index: number,
     damage: number,
     color: string,
-    ownedRareTools: readonly RareToolId[],
+    rareSpadePool: readonly RareToolId[],
   ): boolean {
     const z = this.list[index]!;
     z.hp -= damage;
@@ -275,7 +275,7 @@ export class ZombieHorde {
     if (z.hp > 0) {
       return false;
     }
-    this.killAt(index, ownedRareTools);
+    this.killAt(index, rareSpadePool);
     this.slainThisTick += 1;
     return true;
   }
@@ -438,13 +438,13 @@ export class ZombieHorde {
     z.knockVy += Math.sin(angleRad) * impulse;
   }
 
-  killAt(index: number, ownedRareTools: readonly RareToolId[]): void {
+  killAt(index: number, rareSpadePool: readonly RareToolId[]): void {
     const z = this.list[index]!;
     this.list.splice(index, 1);
 
     this.effects.spark(z.x, z.y - 12, 0xd9434b, 8, 130, 0.28);
 
-    this.loot.dropFrom(z, ownedRareTools);
+    this.loot.dropFrom(z, rareSpadePool);
 
     destroyZombieView(z);
   }

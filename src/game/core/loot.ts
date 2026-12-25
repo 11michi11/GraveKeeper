@@ -1,12 +1,14 @@
 import {
   SPAWN_CONFIG,
   ZOMBIE_ARCHETYPES,
+  RARE_ITEMS,
   type RareItemId,
   type RareToolId,
   type RecordsV1,
   type ZombieArchetypeId,
+  type ZoneId,
 } from '../../data';
-import { isRareTool } from './gear';
+import { isRareTool, type KeeperGear } from './gear';
 
 export const LOOT_PICKUP_RADIUS_PX = 42;
 export const LOOT_MAGNET_SPEED_PX = 620;
@@ -23,20 +25,33 @@ export interface LootDropSpec {
 export const ALL_RARE_ITEM_IDS: readonly RareItemId[] = [
   'blessed_spade',
   'gilded_shovel',
+  'relic_shovel',
+  'pallbearer_spade',
+  'saints_spade',
   'silver_revolver',
   'hellfire_blunderbuss',
   'sanctified_crossbow',
 ];
 
-/** Rare guns can always drop; a rare tool only until it is owned or lies on the ground. */
+/** Rare spades that may drop: not owned, and their Zone is open. */
+export function getRareSpadePool(
+  gear: KeeperGear,
+  unlockedZone: ZoneId,
+): readonly RareToolId[] {
+  return ALL_RARE_ITEM_IDS.filter(isRareTool).filter(
+    (id) => !gear.ownedRareTools.includes(id) && RARE_ITEMS[id].unlockZone <= unlockedZone,
+  );
+}
+
+/** Rare guns can always drop; a rare spade only from the pool and while it is not on the ground. */
 export function getDroppableRareItems(
-  ownedRareTools: readonly RareToolId[],
+  rareSpadePool: readonly RareToolId[],
   groundDrops: readonly LootDropSpec[],
 ): readonly RareItemId[] {
   return ALL_RARE_ITEM_IDS.filter(
     (id) =>
       !isRareTool(id) ||
-      (!ownedRareTools.includes(id) && !groundDrops.some((drop) => drop.rareItemId === id)),
+      (rareSpadePool.includes(id) && !groundDrops.some((drop) => drop.rareItemId === id)),
   );
 }
 
@@ -44,11 +59,12 @@ export function rollZombieLootDrops(
   archetypeId: ZombieArchetypeId,
   droppableRareItems: readonly RareItemId[],
   rng: () => number = Math.random,
+  relicDropBonus = 0,
 ): readonly LootDropSpec[] {
   const { dropRates } = ZOMBIE_ARCHETYPES[archetypeId];
   const drops: LootDropSpec[] = [];
 
-  if (rng() < dropRates.relic) {
+  if (rng() < Math.min(1, dropRates.relic + relicDropBonus)) {
     drops.push({ kind: 'relic' });
   }
 

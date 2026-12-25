@@ -1,4 +1,4 @@
-import type { FirearmId, RareItemId, ZoneId } from './types';
+import type { FirearmId, RareFirearmId, RareItemId, RareToolId, ZoneId } from './types';
 
 export interface FirearmDefinition {
   id: FirearmId;
@@ -32,11 +32,15 @@ export interface RareItemDefinition {
   name: string;
   slot: 'funeral_tool' | 'firearm';
   baseFirearmId?: FirearmId;
-  /** Rare guns: what the Blacksmith pays for a level 1 copy. */
-  sellGold?: number;
+  /** What the item is worth; dropped items have this instead of a purchase price. */
+  value: number;
   description: string;
-  funeralTimeDeltaHours?: number;
-  graveWeakeningPct?: number;
+  /** Rare spades: how much weaker zombies from graves dug with it are. */
+  graveHpWeakeningPct?: number;
+  graveDmgWeakeningPct?: number;
+  graveSpeedWeakeningPct?: number;
+  /** Added to the Relic drop chance of those zombies. */
+  relicDropBonus?: number;
   funeralRewardBonusPct?: number;
   bonusVsHeavyPct?: number;
   burnDps?: number;
@@ -45,6 +49,18 @@ export interface RareItemDefinition {
   extraPierce?: number;
   lanternLightBonusPct?: number;
 }
+
+export interface RareSpadeDefinition extends RareItemDefinition {
+  id: RareToolId;
+  slot: 'funeral_tool';
+  /** The own spade level it is a variant of. */
+  spadeLevel: 0 | 1 | 2 | 3 | 4;
+  /** It drops only once this Zone is open. */
+  unlockZone: ZoneId;
+}
+
+/** A rare spade's funerals are this much shorter than those of its spade level. */
+export const RARE_SPADE_HOURS_SAVED = 0.5;
 
 export const KEEPER_BASE_STATS = {
   baseHp: 100,
@@ -122,22 +138,58 @@ export const FUNERAL_TOOLS: readonly FuneralToolLevel[] = [
   },
 ] as const;
 
-export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
+export const RARE_ITEMS: Record<RareToolId, RareSpadeDefinition> &
+  Record<RareFirearmId, RareItemDefinition> = {
   blessed_spade: {
     id: 'blessed_spade',
     name: 'Blessed Spade',
     slot: 'funeral_tool',
-    description: 'Funerals take 0.5 h less, and zombies from graves dug with it have 15% less health.',
-    funeralTimeDeltaHours: -0.5,
-    graveWeakeningPct: 0.15,
+    spadeLevel: 0,
+    unlockZone: 1,
+    value: 120,
+    description: 'Zombies from its graves have 15% less health.',
+    graveHpWeakeningPct: 0.15,
   },
   gilded_shovel: {
     id: 'gilded_shovel',
     name: "Gilded Undertaker's Shovel",
     slot: 'funeral_tool',
-    description: 'Funerals take 0.5 h less and pay 20% more Gold and Faith.',
-    funeralTimeDeltaHours: -0.5,
+    spadeLevel: 1,
+    unlockZone: 1,
+    value: 200,
+    description: 'Its funerals pay 20% more Gold and Faith.',
     funeralRewardBonusPct: 0.2,
+  },
+  relic_shovel: {
+    id: 'relic_shovel',
+    name: "Relic Hunter's Shovel",
+    slot: 'funeral_tool',
+    spadeLevel: 2,
+    unlockZone: 2,
+    value: 320,
+    description: 'Zombies from its graves drop Relics more often.',
+    relicDropBonus: 0.1,
+  },
+  pallbearer_spade: {
+    id: 'pallbearer_spade',
+    name: "Pallbearer's Grave-Spade",
+    slot: 'funeral_tool',
+    spadeLevel: 3,
+    unlockZone: 3,
+    value: 480,
+    description: 'Zombies from its graves are 15% slower.',
+    graveSpeedWeakeningPct: 0.15,
+  },
+  saints_spade: {
+    id: 'saints_spade',
+    name: "Saint's Reliquary Spade",
+    slot: 'funeral_tool',
+    spadeLevel: 4,
+    unlockZone: 4,
+    value: 700,
+    description: 'Zombies from its graves have 15% less health and deal 15% less damage.',
+    graveHpWeakeningPct: 0.15,
+    graveDmgWeakeningPct: 0.15,
   },
   silver_revolver: {
     id: 'silver_revolver',
@@ -145,7 +197,7 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     slot: 'firearm',
     baseFirearmId: 'revolver',
     description: '25% more damage to Dread Brutes and Blight Spitters.',
-    sellGold: 100,
+    value: 200,
     bonusVsHeavyPct: 0.25,
   },
   hellfire_blunderbuss: {
@@ -154,7 +206,7 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     slot: 'firearm',
     baseFirearmId: 'blunderbuss',
     description: 'Sets zombies on fire (6 damage per second for 2 s) and pushes 30% harder.',
-    sellGold: 160,
+    value: 320,
     burnDps: 6,
     burnDurationSec: 2.0,
     knockbackBonusPct: 0.3,
@@ -165,7 +217,7 @@ export const RARE_ITEMS: Record<RareItemId, RareItemDefinition> = {
     slot: 'firearm',
     baseFirearmId: 'crossbow',
     description: 'Bolts pass through 4 enemies and deal 20% more damage in lantern light.',
-    sellGold: 220,
+    value: 440,
     extraPierce: 2,
     lanternLightBonusPct: 0.2,
   },

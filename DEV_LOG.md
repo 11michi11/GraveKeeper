@@ -112,7 +112,8 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 - The user accepted all proposals of step 3b: the 3 new rare spades, their bonuses and values, no upgrades for rare spades, and the shop prices of spikes and lanterns.
 - Part 1, altar: opened for 40 Faith at the Sacrificial Altar; removed from the Chapel Altar. New scenario `sacrificial-altar`.
-- Open: part 2 (rules and data), part 3 (inventory grid, item dialog, Blacksmith), part 4 (Keeper Screen).
+- Part 2, rules and data: leveled spikes and lanterns, 5 rare spades used instead of the own spade, one sale rule for every item, `core/inventory.ts`. A grave remembers its rare spade (`rareToolId`). New scenario `rare-spades`. The determinism digest did not change: the Zone 1 drop pool is the same 5 items in the same order.
+- Open: part 3 (inventory grid, item dialog, Blacksmith), part 4 (Keeper Screen).
 
 ---
 

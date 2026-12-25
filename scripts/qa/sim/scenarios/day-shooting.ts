@@ -72,7 +72,7 @@ const scenario: Scenario = async (sim) => {
 
   reset();
   const spikes = sim.run().defenseInventory;
-  sim.give({ defenseInventory: { ...spikes, iron_spikes: 1 } });
+  sim.give({ defenseInventory: { ...spikes, iron_spikes: [1, 0, 0, 0, 0] } });
   sim.go({ type: 'SELECT_BUILD_DEFENSE', defenseType: 'iron_spikes' });
   await press(onScreen(sim, sim.scene.playerX + TILE_SIZE, sim.scene.playerY), 300);
   sim.equal('Build Mode does not shoot', bullets.size, 0);

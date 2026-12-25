@@ -10,6 +10,7 @@ import {
   type GraveyardMapData,
   type PlotTier,
   type RareItemId,
+  type RareToolId,
   type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
@@ -32,6 +33,8 @@ export interface EffectiveZombieStats {
   readonly projectileSpeedPx: number | null;
   readonly knockbackResistance: number;
   readonly collisionRadiusPx: number;
+  /** Added to the Relic drop chance (from the spade the grave was dug with). */
+  readonly relicDropBonus: number;
 }
 
 export interface ZombieHitboxBounds {
@@ -150,22 +153,28 @@ export function computeEffectiveZombieStats(
   archetypeId: ZombieArchetypeId,
   zoneId: ZoneId,
   plotTier: PlotTier,
-  toolWeakeningPct = 0,
+  rareToolId: RareToolId | null = null,
 ): EffectiveZombieStats {
   const def = ZOMBIE_ARCHETYPES[archetypeId];
   const zone = getZoneById(zoneId);
   const tier = PLOT_TIERS[plotTier];
 
+  const spade = rareToolId ? RARE_ITEMS[rareToolId] : null;
+
   const rawHpMult =
-    zone.zombieHpMult * (1 - tier.hpWeakeningPct) * (1 - clamp01(toolWeakeningPct));
+    zone.zombieHpMult * (1 - tier.hpWeakeningPct) * (1 - (spade?.graveHpWeakeningPct ?? 0));
   const hpMult = Math.max(SPAWN_CONFIG.minStatMultiplierFloor, rawHpMult);
   const maxHp = Math.max(1, Math.round(def.baseHp * hpMult));
 
-  const rawDmgMult = zone.zombieDmgMult * (1 - tier.dmgWeakeningPct);
+  const rawDmgMult =
+    zone.zombieDmgMult * (1 - tier.dmgWeakeningPct) * (1 - (spade?.graveDmgWeakeningPct ?? 0));
   const dmgMult = Math.max(SPAWN_CONFIG.minStatMultiplierFloor, rawDmgMult);
   const damage = Math.max(1, Math.round(def.damage * dmgMult));
 
-  const speedMult = Math.max(SPAWN_CONFIG.minStatMultiplierFloor, 1 - tier.speedWeakeningPct);
+  const speedMult = Math.max(
+    SPAWN_CONFIG.minStatMultiplierFloor,
+    (1 - tier.speedWeakeningPct) * (1 - (spade?.graveSpeedWeakeningPct ?? 0)),
+  );
   const speedPx = Math.max(1, Math.round(def.speedPx * speedMult));
 
   const collisionRadiusPx =
@@ -182,6 +191,7 @@ export function computeEffectiveZombieStats(
     projectileSpeedPx: def.projectileSpeedPx ?? null,
     knockbackResistance: def.knockbackResistance,
     collisionRadiusPx,
+    relicDropBonus: spade?.relicDropBonus ?? 0,
   };
 }
 

@@ -5,7 +5,7 @@ import {
   type ConsecrationMethod,
   type PlotTier,
   type PlotTierDefinition,
-  type RareItemId,
+  type RareToolId,
   type ZoneId,
 } from '../../data';
 
@@ -53,12 +53,10 @@ export function getPlotTierConfig(tier: PlotTier): PlotTierDefinition {
 
 export function calculateFuneralPayout(
   zoneId: ZoneId,
-  equippedRareTool: RareItemId | null,
+  equippedRareTool: RareToolId | null,
 ): FuneralPayout {
   const zone = getZoneById(zoneId);
-  const rareItem = equippedRareTool ? RARE_ITEMS[equippedRareTool] : null;
-  const bonusPct =
-    rareItem?.slot === 'funeral_tool' ? (rareItem.funeralRewardBonusPct ?? 0) : 0;
+  const bonusPct = equippedRareTool ? (RARE_ITEMS[equippedRareTool].funeralRewardBonusPct ?? 0) : 0;
   const multiplier = 1 + bonusPct;
 
   return {
@@ -110,7 +108,7 @@ export function applyFuneralEconomy(
   zoneId: ZoneId,
   tier: PlotTier,
   consecrationMethod: ConsecrationMethod,
-  equippedRareTool: RareItemId | null,
+  equippedRareTool: RareToolId | null,
 ): ApplyFuneralEconomyResult {
   const tierConfig = getPlotTierConfig(tier);
 

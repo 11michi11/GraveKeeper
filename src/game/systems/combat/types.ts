@@ -61,7 +61,8 @@ export interface GunContext {
   readonly input: InputState;
   readonly unlockedZone: ZoneId;
   readonly unlockedZones: ReadonlySet<ZoneId>;
-  readonly ownedRareTools: readonly RareToolId[];
+  /** Rare spades that a kill may drop. */
+  readonly rareSpadePool: readonly RareToolId[];
   readonly equippedFirearmId: FirearmId;
   readonly equippedRareFirearm: RareItemId | null;
   readonly firearmLevel: number;
@@ -71,8 +72,6 @@ export interface GunContext {
 
 export interface NightCombatUpdateContext extends GunContext {
   readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
-  readonly spikeDamage: number;
-  readonly lanternRadiusPx: number;
   readonly skillAttack: SkillAttack | null;
   /** Used for skills when the player is not aiming. */
   readonly facingAngleRad: number;

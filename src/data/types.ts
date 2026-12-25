@@ -70,7 +70,12 @@ export type ConsecrationMethod = 'none' | 'faith' | 'relic';
 
 export type FirearmId = 'revolver' | 'blunderbuss' | 'crossbow';
 
-export type RareToolId = 'blessed_spade' | 'gilded_shovel';
+export type RareToolId =
+  | 'blessed_spade'
+  | 'gilded_shovel'
+  | 'relic_shovel'
+  | 'pallbearer_spade'
+  | 'saints_spade';
 
 export type RareFirearmId = 'silver_revolver' | 'hellfire_blunderbuss' | 'sanctified_crossbow';
 
@@ -106,8 +111,8 @@ export type ZombieArchetypeId = 'shambler' | 'ghoul' | 'blight_spitter' | 'dread
 
 export type DefenseType = 'iron_spikes' | 'lantern_post';
 
-/** `power` is spike damage or lantern light radius. */
-export type DefenseTrack = 'durability' | 'power';
+/** Spikes and lanterns: one level raises both durability and damage or light radius. */
+export type DefenseLevel = 1 | 2 | 3 | 4 | 5;
 
 export type PotionType = 'hp' | 'mana';
 
@@ -120,19 +125,27 @@ export type SkillLoadout = readonly [
   SkillId | null,
 ];
 
+/** Points at one item (or one stack) the Keeper owns. */
+export type ItemRef =
+  | { readonly kind: 'gun'; readonly gunId: number }
+  | { readonly kind: 'own_spade' }
+  | { readonly kind: 'rare_spade'; readonly itemId: RareToolId }
+  | {
+      readonly kind: 'defense';
+      readonly defenseType: DefenseType;
+      readonly level: DefenseLevel;
+    }
+  | { readonly kind: 'potion'; readonly potionType: PotionType };
+
 /** Everything the player can do at the four daytime stations. */
 export type ShopAction =
   | { readonly kind: 'buy_weapon'; readonly weaponId: FirearmId }
-  | { readonly kind: 'upgrade_gun'; readonly gunId: number }
-  | { readonly kind: 'sell_gun'; readonly gunId: number }
-  | { readonly kind: 'upgrade_spade' }
+  /** Sells one piece for half its value. */
+  | { readonly kind: 'sell_item'; readonly item: ItemRef }
+  /** Raises one piece by one level. */
+  | { readonly kind: 'upgrade_item'; readonly item: ItemRef }
   | { readonly kind: 'buy_potion'; readonly potionType: PotionType }
   | { readonly kind: 'buy_defense'; readonly defenseType: DefenseType }
-  | {
-      readonly kind: 'upgrade_defense';
-      readonly defenseType: DefenseType;
-      readonly track: DefenseTrack;
-    }
   /** Learns the skill, or raises its level if it is already learned. */
   | { readonly kind: 'improve_skill'; readonly skillId: SkillId }
   | { readonly kind: 'upgrade_mana' }
@@ -177,13 +190,14 @@ export interface GraveRecord {
   plotTier: PlotTier;
   consecrated: boolean;
   archetypeId: ZombieArchetypeId;
-  toolWeakeningPct: number;
+  rareToolId: RareToolId | null;
 }
 
 export interface PlacedDefenseRecord {
   tileX: number;
   tileY: number;
   type: DefenseType;
+  level: DefenseLevel;
   remainingDurability: number;
 }
 
@@ -207,8 +221,9 @@ export interface RunSaveV1 {
     mana: number;
   };
   defenseInventory: {
-    ironSpikes: number;
-    lanternPosts: number;
+    /** Count per level; index 0 is level 1. */
+    ironSpikes: number[];
+    lanternPosts: number[];
   };
   keeper: {
     equippedGunId: number;
@@ -219,12 +234,6 @@ export interface RunSaveV1 {
     maxManaLevel: number;
     learnedSkills: Record<string, { level: number }>;
     skillLoadout: SkillLoadout;
-  };
-  defenseUpgrades: {
-    spikesDamageLv: number;
-    spikesDurabilityLv: number;
-    lanternRadiusLv: number;
-    lanternDurabilityLv: number;
   };
   graves: GraveRecord[];
   placedDefenses: PlacedDefenseRecord[];

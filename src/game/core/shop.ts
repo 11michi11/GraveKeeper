@@ -5,16 +5,18 @@ import {
   KEEPER_BASE_STATS,
   MAX_SKILL_LEVEL,
   POTIONS,
-  RARE_ITEMS,
   SACRIFICIAL_ALTAR_CONFIG,
   SKILLS,
-  type OwnedGun,
+  type DefenseLevel,
+  type ItemRef,
   type ShopAction,
   type SkillLoadout,
   type ZoneId,
 } from '../../data';
+import { changeDefenseStack } from './defenses';
 import { addGun, resolveWeapon } from './gear';
 import type { DaySimulationState } from './graves';
+import { findItem, getSellPrice } from './inventory';
 
 export type ShopCurrency = 'gold' | 'faith' | 'relics';
 
@@ -40,15 +42,6 @@ export function formatPrice(quote: ShopQuote): string {
   return `${quote.cost} ${CURRENCY_NAMES[quote.currency]}`;
 }
 
-/** Gold the Blacksmith pays for a gun: half of everything spent on it. */
-export function getGunSellValue({ weaponId, level }: OwnedGun): number {
-  const { firearmId, rareId } = resolveWeapon(weaponId);
-  const { buyCost, upgradeCosts } = FIREARMS[firearmId];
-  const spentOnUpgrades = upgradeCosts.slice(0, level - 1).reduce((sum, cost) => sum + cost, 0);
-  const baseValue = rareId ? (RARE_ITEMS[rareId].sellGold ?? 0) : buyCost / 2;
-  return Math.floor(baseValue + spentOnUpgrades / 2);
-}
-
 function opensIn(unlockZone: number, zone: ZoneId): string | null {
   return unlockZone > zone ? `Opens in Zone ${unlockZone}` : null;
 }
@@ -65,6 +58,58 @@ function upgradePrice(
     : { cost, blocked: opensIn(level + 1, zone) };
 }
 
+/** Why one piece of the item cannot be sold, or null. */
+function getSaleBlock(state: DaySimulationState, ref: ItemRef): string | null {
+  const item = findItem(state, ref);
+  if (!item) {
+    return 'Not owned';
+  }
+  // The starting items stay, so the Keeper always has a gun and a spade.
+  const isStartingItem =
+    ref.kind === 'own_spade' ||
+    (ref.kind === 'gun' &&
+      state.guns.some(({ id, weaponId }) => id === ref.gunId && weaponId === 'revolver'));
+  if (isStartingItem) {
+    return 'Cannot be sold';
+  }
+  return item.isInUse ? 'In use' : null;
+}
+
+function getUpgradePrice(
+  state: DaySimulationState,
+  ref: ItemRef,
+  zone: ZoneId,
+): { cost: number; blocked: string | null } {
+  if (!findItem(state, ref)) {
+    return { cost: 0, blocked: 'Not owned' };
+  }
+  switch (ref.kind) {
+    case 'gun': {
+      const gun = state.guns.find(({ id }) => id === ref.gunId)!;
+      return upgradePrice(
+        gun.level,
+        FIREARMS[resolveWeapon(gun.weaponId).firearmId].upgradeCosts,
+        zone,
+      );
+    }
+    case 'own_spade': {
+      const next = FUNERAL_TOOLS[state.funeralToolLevel + 1];
+      return next
+        ? { cost: next.goldCost, blocked: opensIn(next.unlockZone, zone) }
+        : { cost: 0, blocked: 'Max level' };
+    }
+    case 'defense': {
+      // An upgrade costs the difference between the two shop prices.
+      const { prices } = DEFENSES[ref.defenseType];
+      const steps = prices.slice(1).map((price, i) => price - prices[i]!);
+      return upgradePrice(ref.level, steps, zone);
+    }
+    case 'rare_spade':
+    case 'potion':
+      return { cost: 0, blocked: 'Cannot be upgraded' };
+  }
+}
+
 function getPrice(
   state: DaySimulationState,
   action: ShopAction,
@@ -78,39 +123,15 @@ function getPrice(
         blocked: buyCost === 0 ? 'Not for sale' : opensIn(unlockZone, zone),
       };
     }
-    case 'upgrade_gun': {
-      const gun = state.guns.find(({ id }) => id === action.gunId);
-      return gun
-        ? upgradePrice(gun.level, FIREARMS[resolveWeapon(gun.weaponId).firearmId].upgradeCosts, zone)
-        : { cost: 0, blocked: 'Not owned' };
-    }
-    case 'sell_gun': {
-      const gun = state.guns.find(({ id }) => id === action.gunId);
-      if (!gun) {
-        return { cost: 0, blocked: 'Not owned' };
-      }
-      // The free starting Revolver stays, so the Keeper always has a gun.
-      if (gun.weaponId === 'revolver') {
-        return { cost: 0, blocked: 'Cannot be sold' };
-      }
-      return { cost: 0, blocked: gun.id === state.equippedGunId ? 'In use' : null };
-    }
-    case 'upgrade_spade': {
-      const next = FUNERAL_TOOLS[state.funeralToolLevel + 1];
-      return next
-        ? { cost: next.goldCost, blocked: opensIn(next.unlockZone, zone) }
-        : { cost: 0, blocked: 'Max level' };
-    }
+    case 'sell_item':
+      return { cost: 0, blocked: getSaleBlock(state, action.item) };
+    case 'upgrade_item':
+      return getUpgradePrice(state, action.item, zone);
     case 'buy_potion':
       return { cost: POTIONS[action.potionType].goldCost, blocked: null };
     case 'buy_defense':
-      return { cost: DEFENSES[action.defenseType].buyCost, blocked: null };
-    case 'upgrade_defense':
-      return upgradePrice(
-        state.defenseUpgrades[action.defenseType][action.track],
-        DEFENSES[action.defenseType].upgradeCosts,
-        zone,
-      );
+      // The shop sells one version: the level of the open Zone.
+      return { cost: DEFENSES[action.defenseType].prices[zone - 1]!, blocked: null };
     case 'improve_skill': {
       const def = SKILLS[action.skillId];
       const level = state.skillLevels[action.skillId] ?? 0;
@@ -150,9 +171,97 @@ export function getShopQuote(
   return { cost, currency, blocked, canAfford: state.wallet[currency] >= cost };
 }
 
+/** Takes one piece away and pays for it. */
+function sellItem(
+  state: DaySimulationState,
+  ref: ItemRef,
+): { state: DaySimulationState; message: string } {
+  const { name } = findItem(state, ref)!;
+  const gold = getSellPrice(state, ref);
+  const paid = { ...state, wallet: { ...state.wallet, gold: state.wallet.gold + gold } };
+  const message = `${name} sold for ${gold} Gold`;
+  switch (ref.kind) {
+    case 'gun':
+      return { state: { ...paid, guns: paid.guns.filter(({ id }) => id !== ref.gunId) }, message };
+    case 'rare_spade':
+      // No longer owned, so it can drop again.
+      return {
+        state: {
+          ...paid,
+          ownedRareTools: paid.ownedRareTools.filter((id) => id !== ref.itemId),
+        },
+        message,
+      };
+    case 'defense':
+      return {
+        state: {
+          ...paid,
+          defenseInventory: changeDefenseStack(
+            paid.defenseInventory,
+            ref.defenseType,
+            ref.level,
+            -1,
+          ),
+        },
+        message,
+      };
+    case 'potion':
+      return {
+        state: {
+          ...paid,
+          potions: { ...paid.potions, [ref.potionType]: paid.potions[ref.potionType] - 1 },
+        },
+        message,
+      };
+    case 'own_spade':
+      throw new Error('The own spade cannot be sold');
+  }
+}
+
+/** Raises one piece by one level. */
+function upgradeItem(
+  state: DaySimulationState,
+  ref: ItemRef,
+): { state: DaySimulationState; message: string } {
+  switch (ref.kind) {
+    case 'gun': {
+      const guns = state.guns.map((gun) =>
+        gun.id === ref.gunId ? { ...gun, level: gun.level + 1 } : gun,
+      );
+      const { weaponId, level } = guns.find(({ id }) => id === ref.gunId)!;
+      return {
+        state: { ...state, guns },
+        message: `${resolveWeapon(weaponId).name} is now level ${level}`,
+      };
+    }
+    case 'own_spade': {
+      const funeralToolLevel = state.funeralToolLevel + 1;
+      return {
+        state: { ...state, funeralToolLevel },
+        message: `${FUNERAL_TOOLS[funeralToolLevel]!.name}: funerals are faster now`,
+      };
+    }
+    case 'defense': {
+      const level = (ref.level + 1) as DefenseLevel;
+      const taken = changeDefenseStack(state.defenseInventory, ref.defenseType, ref.level, -1);
+      return {
+        state: {
+          ...state,
+          defenseInventory: changeDefenseStack(taken, ref.defenseType, level, 1),
+        },
+        message: `${DEFENSES[ref.defenseType].name} is now level ${level}`,
+      };
+    }
+    case 'rare_spade':
+    case 'potion':
+      throw new Error(`${ref.kind} cannot be upgraded`);
+  }
+}
+
 function applyEffect(
   state: DaySimulationState,
   action: ShopAction,
+  zone: ZoneId,
 ): { state: DaySimulationState; message: string } {
   switch (action.kind) {
     case 'buy_weapon':
@@ -160,35 +269,10 @@ function applyEffect(
         state: addGun(state, action.weaponId),
         message: `${FIREARMS[action.weaponId].name} bought`,
       };
-    case 'upgrade_gun': {
-      const guns = state.guns.map((gun) =>
-        gun.id === action.gunId ? { ...gun, level: gun.level + 1 } : gun,
-      );
-      const { weaponId, level } = guns.find(({ id }) => id === action.gunId)!;
-      return {
-        state: { ...state, guns },
-        message: `${resolveWeapon(weaponId).name} is now level ${level}`,
-      };
-    }
-    case 'sell_gun': {
-      const gun = state.guns.find(({ id }) => id === action.gunId)!;
-      const gold = getGunSellValue(gun);
-      return {
-        state: {
-          ...state,
-          guns: state.guns.filter(({ id }) => id !== gun.id),
-          wallet: { ...state.wallet, gold: state.wallet.gold + gold },
-        },
-        message: `${resolveWeapon(gun.weaponId).name} sold for ${gold} Gold`,
-      };
-    }
-    case 'upgrade_spade': {
-      const funeralToolLevel = state.funeralToolLevel + 1;
-      return {
-        state: { ...state, funeralToolLevel },
-        message: `${FUNERAL_TOOLS[funeralToolLevel]!.name}: funerals are faster now`,
-      };
-    }
+    case 'sell_item':
+      return sellItem(state, action.item);
+    case 'upgrade_item':
+      return upgradeItem(state, action.item);
     case 'buy_potion':
       return {
         state: {
@@ -201,27 +285,15 @@ function applyEffect(
       return {
         state: {
           ...state,
-          defenseInventory: {
-            ...state.defenseInventory,
-            [action.defenseType]: state.defenseInventory[action.defenseType] + 1,
-          },
+          defenseInventory: changeDefenseStack(
+            state.defenseInventory,
+            action.defenseType,
+            zone,
+            1,
+          ),
         },
         message: `${DEFENSES[action.defenseType].name} bought`,
       };
-    case 'upgrade_defense': {
-      const levels = state.defenseUpgrades[action.defenseType];
-      const level = levels[action.track] + 1;
-      return {
-        state: {
-          ...state,
-          defenseUpgrades: {
-            ...state.defenseUpgrades,
-            [action.defenseType]: { ...levels, [action.track]: level },
-          },
-        },
-        message: `${DEFENSES[action.defenseType].name} upgraded`,
-      };
-    }
     case 'improve_skill': {
       const level = (state.skillLevels[action.skillId] ?? 0) + 1;
       const { name } = SKILLS[action.skillId];
@@ -276,5 +348,5 @@ export function applyShopAction(
     ...state.wallet,
     [quote.currency]: state.wallet[quote.currency] - quote.cost,
   };
-  return { ok: true, ...applyEffect({ ...state, wallet }, action) };
+  return { ok: true, ...applyEffect({ ...state, wallet }, action, zone) };
 }

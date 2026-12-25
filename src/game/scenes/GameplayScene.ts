@@ -31,6 +31,7 @@ import {
   isWithinInteractionRange,
 } from '../core/dayLoop';
 import {
+  getDefenseCount,
   getDefensePower,
   type DefenseWearResult,
 } from '../core/defenses';
@@ -64,7 +65,7 @@ import {
   type LightingState,
   type WorldLightSource,
 } from '../core/lighting';
-import { loadRecords } from '../core/loot';
+import { getRareSpadePool, loadRecords } from '../core/loot';
 import { applyShopAction } from '../core/shop';
 import { applyGearAction } from '../core/loadout';
 import { DayNightLightingRenderer } from '../map/DayNightLightingRenderer';
@@ -345,7 +346,7 @@ export class GameplayScene extends Phaser.Scene {
       input,
       unlockedZone: this.run.day.unlockedZone,
       unlockedZones: effectiveUnlockedZones,
-      ownedRareTools: this.run.day.ownedRareTools,
+      rareSpadePool: getRareSpadePool(this.run.day, this.run.day.unlockedZone),
       equippedFirearmId: weapon.firearmId,
       equippedRareFirearm: weapon.rareId,
       firearmLevel: gun.level,
@@ -362,8 +363,6 @@ export class GameplayScene extends Phaser.Scene {
         this.nightCombat.update({
           ...gunContext,
           placedDefenses: this.run.day.placedDefenses,
-          spikeDamage: getDefensePower(this.run.day, 'iron_spikes'),
-          lanternRadiusPx: getDefensePower(this.run.day, 'lantern_post'),
           skillAttack,
           facingAngleRad: FACING_ANGLES[this.run.keeper.facing],
           wardStrength: this.skills.wardStrength(),
@@ -448,7 +447,7 @@ export class GameplayScene extends Phaser.Scene {
             defense.key,
             defense.tileX,
             defense.tileY,
-            getDefensePower(this.run.day, 'lantern_post') / TILE_SIZE,
+            getDefensePower('lantern_post', defense.level) / TILE_SIZE,
           ),
         );
       }
@@ -565,8 +564,7 @@ export class GameplayScene extends Phaser.Scene {
       return;
     }
 
-    const stock = this.run.day.defenseInventory[defenseType] ?? 0;
-    if (stock <= 0) {
+    if (getDefenseCount(this.run.day.defenseInventory, defenseType) <= 0) {
       this.bridge.pushToast(`No ${DEFENSES[defenseType].name} in inventory.`, 'info');
       return;
     }

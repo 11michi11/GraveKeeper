@@ -46,10 +46,12 @@ export class LootSystem {
   }
 
   /** Rolls what a killed zombie leaves behind. */
-  dropFrom(z: ActiveZombie, ownedRareTools: readonly RareToolId[]): void {
+  dropFrom(z: ActiveZombie, rareSpadePool: readonly RareToolId[]): void {
     const drops = rollZombieLootDrops(
       z.stats.archetypeId,
-      getDroppableRareItems(ownedRareTools, this.drops),
+      getDroppableRareItems(rareSpadePool, this.drops),
+      Math.random,
+      z.stats.relicDropBonus,
     );
     for (let i = 0; i < drops.length; i++) {
       const spec = drops[i]!;

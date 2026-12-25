@@ -5,8 +5,10 @@ import {
   loadRecords,
   recordRunOutcome,
   getDroppableRareItems,
+  getRareSpadePool,
   rollZombieLootDrops,
 } from '../src/game/core/loot';
+import { collectRareItem, createInitialGear } from '../src/game/core/gear';
 
 function createSequenceRng(values: readonly number[]): () => number {
   let index = 0;
@@ -49,9 +51,29 @@ describe('rollZombieLootDrops', () => {
     expect(drops.every((d) => ['relic', 'healing_soul', 'rare_item'].includes(d.kind))).toBe(true);
   });
 
+  it('offers a rare spade only once its Zone is open and while it is not owned', () => {
+    const gear = createInitialGear();
+    expect(getRareSpadePool(gear, 1)).toEqual(['blessed_spade', 'gilded_shovel']);
+    expect(getRareSpadePool(gear, 2)).toContain('relic_shovel');
+    expect(getRareSpadePool(gear, 2)).not.toContain('pallbearer_spade');
+    expect(getRareSpadePool(gear, 3)).toContain('pallbearer_spade');
+    expect(getRareSpadePool(gear, 3)).not.toContain('saints_spade');
+    expect(getRareSpadePool(gear, 4)).toHaveLength(5);
+    const owner = collectRareItem(gear, 'saints_spade');
+    expect(getRareSpadePool(owner, 5)).not.toContain('saints_spade');
+  });
+
+  it('adds the spade bonus to the Relic chance', () => {
+    // Shambler relic rate 0.1
+    const roll = (bonus: number) =>
+      rollZombieLootDrops('shambler', ALL_RARE_ITEM_IDS, createSequenceRng([0.15]), bonus);
+    expect(roll(0)).toEqual([]);
+    expect(roll(0.1)).toEqual([{ kind: 'relic' }]);
+  });
+
   it('drops rare guns again and again, but each rare spade only once', () => {
     const droppable = getDroppableRareItems(
-      ['blessed_spade'],
+      ['gilded_shovel'],
       [
         { kind: 'relic' },
         { kind: 'rare_item', rareItemId: 'silver_revolver' },

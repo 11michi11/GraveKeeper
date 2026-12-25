@@ -9,6 +9,8 @@ import {
   type SkillDefinition,
   type SkillSlotIndex,
 } from '../../data';
+import { getFuneralDurationHours } from '../../game/core/dayLoop';
+import { getDefenseCount } from '../../game/core/defenses';
 import { getEquippedGun, getMaxMana, resolveWeapon } from '../../game/core/gear';
 import { getSkillStats } from '../../game/core/skills';
 import { DialogFrame } from './DialogFrame';
@@ -80,6 +82,7 @@ function SpadeList(props: PlayerDialogProps) {
       note: isInUse ? 'Rare · In use' : 'Rare',
       isAvailable: true,
       description: RARE_ITEMS[itemId].description,
+      stats: `Funeral ${getFuneralDurationHours(run.funeralToolLevel, itemId)} h`,
       actions: (
         <EquipButton
           {...props}
@@ -93,12 +96,12 @@ function SpadeList(props: PlayerDialogProps) {
     {
       id: 'spade',
       name: spade.name,
-      note: `Lv ${spade.level} · Always in use`,
+      note: `Lv ${spade.level}${run.equippedRareTool === null ? ' · In use' : ''}`,
       isAvailable: true,
       description:
         rareSpades.length > 0
-          ? 'Your own spade. A rare spade adds its bonus on top.'
-          : 'Your own spade. Zombies rarely drop a rare one that adds a bonus.',
+          ? 'Your own spade. A rare spade is used instead: put it away to use this one.'
+          : 'Your own spade. Zombies rarely drop a rare one with a bonus.',
       stats: `Funeral ${spade.hoursPerFuneral} h`,
     },
     ...rareSpades,
@@ -148,8 +151,8 @@ function EquipmentTab(props: PlayerDialogProps) {
         <p class="gear-stats">
           Max HP {KEEPER_BASE_STATS.baseHp} · Max Mana {getMaxMana(run)}
           <br />
-          Iron Spikes {run.defenseInventory.iron_spikes} · Lantern Posts{' '}
-          {run.defenseInventory.lantern_post}
+          Iron Spikes {getDefenseCount(run.defenseInventory, 'iron_spikes')} · Lantern Posts{' '}
+          {getDefenseCount(run.defenseInventory, 'lantern_post')}
         </p>
       </div>
       <div class={`gear-list is-${openSlot}`} key={openSlot}>

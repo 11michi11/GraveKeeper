@@ -1282,7 +1282,7 @@ body {
   --tile: calc(44 * var(--u));
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: auto;
+  grid-auto-rows: max-content;
   max-height: calc(var(--tile) * 2.5 + 12 * var(--u));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1292,11 +1292,6 @@ body {
 
 .shop-items.is-long-list .shop-item {
   min-height: var(--tile);
-}
-
-/* At most 3 spades exist, so that list always shows them all. */
-.gear-list.is-spade .shop-items.is-long-list {
-  max-height: none;
 }
 
 .shop-action.is-asking {
@@ -1887,7 +1882,7 @@ body {
     max-height: 98px;
   }
 
-  .gear-list:not(.is-spade) .shop-items.is-long-list {
+  .gear-list .shop-items.is-long-list {
     max-height: 94px;
   }
 

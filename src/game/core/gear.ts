@@ -3,8 +3,6 @@ import {
   KEEPER_BASE_STATS,
   POTIONS,
   RARE_ITEMS,
-  type DefenseTrack,
-  type DefenseType,
   type FirearmId,
   type OwnedGun,
   type PotionType,
@@ -23,7 +21,6 @@ export interface KeeperGear {
   readonly guns: readonly OwnedGun[];
   readonly equippedGunId: number;
   readonly ownedRareTools: readonly RareToolId[];
-  readonly defenseUpgrades: Readonly<Record<DefenseType, Readonly<Record<DefenseTrack, number>>>>;
   readonly maxManaLevel: number;
   readonly sacrificialAltarUnlocked: boolean;
   /** Level of every learned skill; skills that are not learned are missing. */
@@ -39,10 +36,6 @@ export function createInitialGear(): KeeperGear {
     guns: [{ id: 1, weaponId: 'revolver', level: 1 }],
     equippedGunId: 1,
     ownedRareTools: [],
-    defenseUpgrades: {
-      iron_spikes: { durability: 1, power: 1 },
-      lantern_post: { durability: 1, power: 1 },
-    },
     maxManaLevel: 0,
     sacrificialAltarUnlocked: false,
     skillLevels: {},

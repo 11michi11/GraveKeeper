@@ -92,7 +92,7 @@ export class InstantSkills {
         zi,
         this.horde.scaleDamageInLight(z, damage),
         '#f4f7ff',
-        ctx.ownedRareTools,
+        ctx.rareSpadePool,
       );
     }
   }

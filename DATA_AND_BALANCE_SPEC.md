@@ -337,7 +337,7 @@ Three independent keys isolate run state, arcade records, and user preferences:
   - `learnedSkills`: `Record<string, { level: number }>`
   - `skillLoadout`: `[string | null, string | null, string | null, string | null]`
 - *(`defenseUpgrades` removed: the level belongs to each item)*
-- `graves`: Array of `{ plotId: string, zoneId: number, plotTier: 1 | 2 | 3 | 4 | 5, consecrated: boolean, archetypeId: string, toolWeakeningPct: number }`
+- `graves`: Array of `{ plotId: string, zoneId: number, plotTier: 1 | 2 | 3 | 4 | 5, consecrated: boolean, archetypeId: string, rareToolId: string | null }`
 - `placedDefenses`: Array of `{ tileX: number, tileY: number, type: "iron_spikes" | "lantern_post", level: number, remainingDurability: number }`
 - `runStats`: `{ totalFunerals: number, gravesConsecrated: number, zombiesSlain: number }`
 

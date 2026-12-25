@@ -1,3 +1,4 @@
+import { createEmptyDefenseInventory } from '../src/game/core/defenses';
 import { describe, expect, it } from 'vitest';
 import {
   createGraveyardMap,
@@ -28,7 +29,7 @@ describe('graves, zone progression, archetype rolling, consecration, and defense
 
   it('starts with empty defense inventory and no placed defenses', () => {
     const initial = createInitialDayState();
-    expect(initial.defenseInventory).toEqual({ iron_spikes: 0, lantern_post: 0 });
+    expect(initial.defenseInventory).toEqual(createEmptyDefenseInventory());
     expect(initial.placedDefenses.size).toBe(0);
   });
 
@@ -182,7 +183,7 @@ describe('graves, zone progression, archetype rolling, consecration, and defense
     expect(countActiveUnconsecratedGraves(relicBurial.state.graves)).toBe(0);
   });
 
-  it('records blessed_spade weakening (0.15) and gilded_shovel bonus (+20% payout, -0.5h)', () => {
+  it('records the rare spade on the grave; gilded_shovel bonus (+20% payout, -0.5h)', () => {
     const z1Plots = zonePlots(1);
 
     const withBlessed: DaySimulationState = {
@@ -197,7 +198,7 @@ describe('graves, zone progression, archetype rolling, consecration, and defense
     expect(resBlessed.ok).toBe(true);
     if (!resBlessed.ok) return;
     expect(resBlessed.durationHours).toBe(3.5);
-    expect(resBlessed.grave.toolWeakeningPct).toBe(0.15);
+    expect(resBlessed.grave.rareToolId).toBe('blessed_spade');
     expect(resBlessed.goldEarned).toBe(30);
     expect(resBlessed.faithEarned).toBe(15);
 
@@ -212,8 +213,8 @@ describe('graves, zone progression, archetype rolling, consecration, and defense
     });
     expect(resGilded.ok).toBe(true);
     if (!resGilded.ok) return;
-    expect(resGilded.durationHours).toBe(3.5);
-    expect(resGilded.grave.toolWeakeningPct).toBe(0);
+    expect(resGilded.durationHours).toBe(3);
+    expect(resGilded.grave.rareToolId).toBe('gilded_shovel');
     expect(resGilded.goldEarned).toBe(36);
     expect(resGilded.faithEarned).toBe(18);
   });
@@ -282,7 +283,7 @@ describe('graves, zone progression, archetype rolling, consecration, and defense
 
     const stockedState: DaySimulationState = {
       ...emptyState,
-      defenseInventory: { iron_spikes: 2, lantern_post: 1 },
+      defenseInventory: { iron_spikes: [2, 0, 0, 0, 0], lantern_post: [1, 0, 0, 0, 0] },
     };
 
     // Invalid tile types
@@ -312,15 +313,16 @@ describe('graves, zone progression, archetype rolling, consecration, and defense
     if (!placed1.ok) return;
 
     // Original state unchanged (immutable)
-    expect(stockedState.defenseInventory.iron_spikes).toBe(2);
+    expect(stockedState.defenseInventory.iron_spikes).toEqual([2, 0, 0, 0, 0]);
     expect(stockedState.placedDefenses.size).toBe(0);
 
-    expect(placed1.state.defenseInventory.iron_spikes).toBe(1);
+    expect(placed1.state.defenseInventory.iron_spikes).toEqual([1, 0, 0, 0, 0]);
     expect(placed1.defense).toEqual({
       key: defenseTileKey(z1Alley.x, z1Alley.y),
       tileX: z1Alley.x,
       tileY: z1Alley.y,
       type: 'iron_spikes',
+      level: 1,
       durability: DEFENSES.iron_spikes.baseDurability,
       maxDurability: DEFENSES.iron_spikes.baseDurability,
     });

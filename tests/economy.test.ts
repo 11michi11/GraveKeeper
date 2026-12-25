@@ -84,7 +84,7 @@ describe('economy simulation', () => {
       const blessed = calculateFuneralPayout(zoneId, 'blessed_spade');
       expect(blessed).toEqual(base);
 
-      const firearmRare = calculateFuneralPayout(zoneId, 'silver_revolver');
+      const firearmRare = calculateFuneralPayout(zoneId, null);
       expect(firearmRare).toEqual(base);
 
       const gilded = calculateFuneralPayout(zoneId, 'gilded_shovel');

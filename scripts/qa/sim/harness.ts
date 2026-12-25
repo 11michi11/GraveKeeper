@@ -2,6 +2,7 @@
 import { GameBridge, type GameIntent } from '../../../src/bridge';
 import {
   TILE_SIZE,
+  type ConsecrationMethod,
   type DefenseType,
   type InputState,
   type WeaponId,
@@ -28,9 +29,13 @@ const IDLE_INPUT: InputState = {
   inputMode: 'desktop',
 };
 
+let randomCalls = 0;
+
 /** Fixed random numbers, so spread, drops and telegraphs repeat on every run. */
 function seedRandom(seed: number): void {
+  randomCalls = 0;
   Math.random = () => {
+    randomCalls++;
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -107,6 +112,89 @@ async function boot() {
     hud: () => bridge.getState().hud,
     dialog: () => bridge.getState().activeDialog as any,
     toast: () => bridge.getState().toasts.at(-1),
+
+    get phase(): string {
+      return scene.phase;
+    },
+    get bullets(): any[] {
+      return scene.nightCombat.bullets;
+    },
+    get bile(): any[] {
+      return scene.nightCombat.bileOrbs;
+    },
+    get loot(): any[] {
+      return scene.nightCombat.lootDrops;
+    },
+    get floatingTexts(): any[] {
+      return scene.nightCombat.floatingTexts;
+    },
+    /** Graves that are glowing before a zombie erupts. */
+    get telegraphs(): any[] {
+      return scene.nightCombat.spawnerState.activeTelegraphs;
+    },
+    keeper: () => ({ x: scene.playerX, y: scene.playerY, hp: scene.keeperHp, mana: scene.keeperMana }),
+    setKeeper({ hp, mana }: { hp?: number; mana?: number }) {
+      if (hp !== undefined) scene.keeperHp = hp;
+      if (mana !== undefined) scene.keeperMana = mana;
+      scene.syncHudFromState();
+    },
+    defensesOnMap: (): number => scene.mapRenderer.defenseSprites.size,
+    cooldowns: (): Record<string, number> => scene.skillRuntime.cooldowns,
+    /** Lets a spitter's bile fly at a point, without the line of sight check. */
+    spit(zombie: any, x: number, y: number) {
+      scene.nightCombat.spawnEnemyBileOrb(zombie, x, y);
+    },
+
+    /** Starts the fixed random numbers again. */
+    seed: seedRandom,
+    randomCalls: () => randomCalls,
+    /**
+     * Runs `action` with the loot rolls of every kill set to `value`: 0 gives every drop, 0.999
+     * none. Only the kill itself is affected, because Phaser needs real random numbers for texts.
+     */
+    withLootRoll(value: number, action: () => void) {
+      const night = scene.nightCombat;
+      const kill = night.killZombieAtIndex;
+      night.killZombieAtIndex = (...args: unknown[]) => {
+        const random = Math.random;
+        Math.random = () => value;
+        try {
+          kill.apply(night, args);
+        } finally {
+          Math.random = random;
+        }
+      };
+      try {
+        action();
+      } finally {
+        night.killZombieAtIndex = kill;
+      }
+    },
+
+    /** A real funeral on the n-th plot of Zone 1. */
+    funeral(n: number, consecrationMethod: ConsecrationMethod = 'none') {
+      const target = map.plots.filter((p: any) => p.zoneId === 1)[n];
+      go({ type: 'PERFORM_FUNERAL', tileX: target.x, tileY: target.y, plotTier: 1, consecrationMethod });
+      frame();
+    },
+    /** Fills the first Zone 1 plots with graves of the given zombies, without funerals. */
+    occupy(archetypes: ZombieArchetypeId[]) {
+      const plots = map.plots.filter((p: any) => p.zoneId === 1);
+      const graves = archetypes.map((archetype, i) => {
+        const { plotId, x, y } = plots[i];
+        return [plotId, { ...graveOf(archetype), plotId, tileX: x, tileY: y }] as const;
+      });
+      sim.give({ graves: new Map(graves), funeralsDoneToday: 1 });
+    },
+
+    /** Holds the trigger at the zombie closest to the Keeper. */
+    shootNearest(move: InputState['move'] = { x: 0, y: 0 }) {
+      const { x, y } = sim.keeper();
+      const distance = (z: any) => Math.hypot(z.x - x, z.y - y);
+      const target = [...sim.zombies].sort((a, b) => distance(a) - distance(b))[0];
+      sim.aim(target ? Math.atan2(target.y - y, target.x - x) : null);
+      fakeInput = { ...fakeInput, move };
+    },
 
     /** Overwrites parts of the run, e.g. money or learned skills. */
     give(patch: Record<string, unknown>) {

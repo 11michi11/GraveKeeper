@@ -12,6 +12,7 @@ import { createGame } from '../../../src/game/createGame';
 import { addGun } from '../../../src/game/core/gear';
 import { placeDefense, type GraveRecord } from '../../../src/game/core/graves';
 import { createNightSpawnerState } from '../../../src/game/core/spawner';
+import { refreshUnlockedZones } from '../../../src/game/scenes/gameplay/runState';
 
 export type Scenario = (sim: Sim) => void | Promise<void>;
 
@@ -59,6 +60,7 @@ async function boot() {
   let scene: any;
   while (!(scene = game.scene.getScene('GameplayScene'))?.nightCombat) await sleep(20);
   game.loop.sleep();
+  aliasScene(scene);
 
   const realSample = scene.inputManager.sample.bind(scene.inputManager);
   let fakeInput: InputState = IDLE_INPUT;
@@ -321,6 +323,32 @@ async function boot() {
 }
 
 export type Sim = Awaited<ReturnType<typeof boot>>;
+
+/** Maps the names the scenarios use to where the scene keeps these things now. */
+function aliasScene(scene: any): void {
+  const run = scene.run;
+  const alias = (name: string, target: () => any, key: string) =>
+    Object.defineProperty(scene, name, {
+      get: () => target()[key],
+      set: (value) => (target()[key] = value),
+    });
+  alias('playerX', () => run.keeper, 'x');
+  alias('playerY', () => run.keeper, 'y');
+  alias('keeperHp', () => run.keeper, 'hp');
+  alias('keeperMana', () => run.keeper, 'mana');
+  alias('facing', () => run.keeper, 'facing');
+  alias('phase', () => run, 'phase');
+  // A patched day state may open a Zone.
+  Object.defineProperty(scene, 'dayState', {
+    get: () => run.day,
+    set: (day) => {
+      run.day = day;
+      refreshUnlockedZones(run);
+    },
+  });
+  scene.getEffectiveUnlockedZones = () => run.unlockedZones;
+  scene.syncKeeperTransform = () => scene.keeperView.sync(run.keeper.x, run.keeper.y);
+}
 
 function findAlley(map: any): { x: number; y: number } {
   const isFree = (x: number, y: number) => map.tiles[y * map.width + x]?.type === 'ALLEY';

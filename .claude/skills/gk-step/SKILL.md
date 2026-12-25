@@ -19,7 +19,7 @@ description: Checklist for one GraveKeeper plan step or one round of bug fixes, 
    - "add or extend a `qa:sim` scenario" for new behaviour.
 6. **Review.** Read the diff. Look for wrong rules, edge cases, leftover code, and changes outside the task. Rerun:
    `npm test`, `npm run build`, `npm run qa:layout`, `npm run qa:sim`. Look at the pictures in `qa-shots/` for anything visible.
-7. **Finish.** Complete the log entry, update Snapshot and Open Items, archive old entries, commit locally on `main`. Push only if the user asked.
-8. **Report.** In plain words: what changed for the player, what to try in the playtest (phone too, if controls or combat changed), what is untested, decisions needed. Suggest a fresh session and give its opening prompt.
+7. **Finish.** Complete the log entry, update Snapshot and Open Items, archive old entries, rewrite `RESUME.txt` as the opening prompt for the next session (one goal, what to read, what waits for the user), commit locally on `main`. Push only if the user asked.
+8. **Report.** In plain words: what changed for the player, what to try in the playtest (phone too, if controls or combat changed), what is untested, decisions needed. Suggest a fresh session and point to its opening prompt in `RESUME.txt`.
 
 New graphics needed? Use the `gk-art-brief` skill and continue with a labelled placeholder.

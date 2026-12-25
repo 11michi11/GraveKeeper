@@ -45,6 +45,7 @@ Summary of Entries 1–36 (2026-12-18 to 2026-12-25). Details are in the [archiv
 ### Bug fixes and process
 - Shooting works by Day too (hold 0.18 s; silent in Build Mode).
 - The Keeper and zombies never overlap, and melee damage needs touching hitboxes.
+- `RESUME.txt` holds the opening prompt for the next session and is rewritten at the end of every step.
 - Cheaper work goes to a Worker Model; see `AGENTS.md`. Lessons are in [RETROSPECTIVE.md](RETROSPECTIVE.md).
 
 ---

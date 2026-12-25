@@ -1,8 +1,12 @@
 Read AGENTS.md, then Progress So Far, Current Snapshot and Open Items in DEV_LOG.md.
-Read other documents only where the task needs them.
+Read other documents only where the task needs them. Use the gk-step skill.
 
-Next: Milestone 5 step 4, pause-to-aim and the 6 aimed skills. Use the gk-step skill.
-docs/REFACTORING_PLAN.md says which code splits come first.
+Goal of this session: the code split S1-S3 and C1-C3 from docs/REFACTORING_PLAN.md, with no
+change in behaviour. It prepares Milestone 5 step 4 (pause-to-aim and the 6 aimed skills),
+which gets its own session afterwards.
+
+My playtest notes (Keeper Screen, daytime shooting, solid zombies): none yet.
+If I add notes here, fix those first as a bug round and leave the code split for the next session.
 
 First tell me in a few lines what you understand the current state and the next step to be.
 Then wait for me before you change anything.

@@ -11,7 +11,6 @@ import {
   type InputState,
   type RareItemId,
   type RareToolId,
-  type SkillId,
   type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
@@ -36,14 +35,12 @@ import {
   computeKnockbackImpulse,
   computeScreenEdgeIndicator,
   computeWeaponShotSpecs,
-  FLOATING_DAMAGE_DURATION_SEC,
   hasProjectileLineOfSight,
   isBulletBlockedByCover,
   isBulletHittingZombie,
   KEEPER_MUZZLE_HEIGHT_PX,
   KEEPER_COLLISION_RADIUS_PX,
   KEEPER_HIT_IFRAMES_SEC,
-  type EffectiveZombieStats,
 } from '../core/combat';
 import {
   computeFlowField,
@@ -56,14 +53,6 @@ import {
 import { isInsideLanternLight } from '../core/defenses';
 import { defenseTileKey, type GraveRecord, type PlacedDefenseState } from '../core/graves';
 import {
-  HEALING_SOUL_HP,
-  LOOT_MAGNET_SPEED_PX,
-  LOOT_PICKUP_RADIUS_PX,
-  getDroppableRareItems,
-  rollZombieLootDrops,
-  type LootDropKind,
-} from '../core/loot';
-import {
   FAN_VOLLEY_SHOTS,
   getFanVolleyAngle,
   getSkillStats,
@@ -74,6 +63,25 @@ import {
   stepNightSpawner,
   type NightSpawnerState,
 } from '../core/spawner';
+import { Effects } from './combat/Effects';
+import { LootSystem } from './combat/LootSystem';
+import type {
+  ActiveZombie,
+  ArchetypeVisualSpec,
+  GunContext,
+  GunTickResult,
+  NightCombatTickResult,
+  NightCombatUpdateContext,
+  SkillAttack,
+} from './combat/types';
+
+export type {
+  GunContext,
+  GunTickResult,
+  NightCombatTickResult,
+  NightCombatUpdateContext,
+  SkillAttack,
+} from './combat/types';
 
 const FLOW_FIELD_REFRESH_SEC = 0.2;
 const PROJECTILE_SUBSTEP_PX = 14;
@@ -81,7 +89,6 @@ const HIT_FLASH_DURATION_SEC = 0.09;
 const SPIT_WINDUP_SEC = 0.38;
 const KNOCKBACK_DECAY_RATE = 10;
 const KNOCKBACK_VELOCITY_MULT = 6.5;
-const DAWN_MAGNET_SAFETY_CAP_SEC = 1.4;
 const SHOVEL_SWING_SEC = 0.2;
 const BURN_TICK_SEC = 0.5;
 const BULLET_HIT_PADDING_PX = 7;
@@ -92,23 +99,8 @@ const ZOMBIE_ORIGIN_Y = 152 / 160;
 const ZOMBIE_FOOT_OFFSET_Y = 6;
 
 const DEPTH_TELEGRAPH = 18;
-const DEPTH_LOOT = 9000;
 const DEPTH_PLAYER_PROJECTILE = 14000;
-const DEPTH_VFX = 14002;
 const DEPTH_INDICATOR = 26000;
-const DEPTH_FLOATING_TEXT = 26050;
-
-const FONT_FAMILY = "'Courier New', Courier, monospace";
-
-interface ArchetypeVisualSpec {
-  readonly scale: number;
-  readonly tint: number;
-  readonly timeScale: number;
-  readonly barWidth: number;
-  readonly headOffsetY: number;
-  readonly shadowWidth: number;
-  readonly shadowHeight: number;
-}
 
 /**
  * TEMPORARY PLACEHOLDER (Option A): All 4 archetypes reuse `zombie_shambler_sheet`
@@ -154,32 +146,6 @@ const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
   },
 };
 
-interface ActiveZombie {
-  id: number;
-  x: number;
-  y: number;
-  radius: number;
-  hp: number;
-  stats: EffectiveZombieStats;
-  facing: FacingDirection;
-  attackCooldownSec: number;
-  spitWindupSec: number;
-  hitFlashSec: number;
-  knockVx: number;
-  knockVy: number;
-  isInLanternLight: boolean;
-  isOnSpikes: boolean;
-  spikeCooldownSec: number;
-  burnDps: number;
-  burnRemainingSec: number;
-  burnTickSec: number;
-  sprite: Phaser.GameObjects.Sprite;
-  shadow: Phaser.GameObjects.Ellipse;
-  hpBarBg: Phaser.GameObjects.Rectangle;
-  hpBarFill: Phaser.GameObjects.Rectangle;
-  visual: ArchetypeVisualSpec;
-}
-
 interface PlayerBullet {
   x: number;
   y: number;
@@ -220,97 +186,6 @@ interface PendingVolley {
 interface ShovelSwing {
   aimAngleRad: number;
   ageSec: number;
-}
-
-interface SparkParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: number;
-  size: number;
-  ageSec: number;
-  maxAgeSec: number;
-}
-
-interface MuzzleFlash {
-  x: number;
-  y: number;
-  angleRad: number;
-  ageSec: number;
-  maxAgeSec: number;
-}
-
-interface LootPickup {
-  kind: LootDropKind;
-  rareItemId?: RareItemId;
-  x: number;
-  y: number;
-  bobPhase: number;
-  container: Phaser.GameObjects.Graphics;
-}
-
-interface FloatingText {
-  textObj: Phaser.GameObjects.Text;
-  startY: number;
-  ageSec: number;
-  durationSec: number;
-}
-
-/** An instant attack skill used this tick. */
-export interface SkillAttack {
-  readonly skillId: SkillId;
-  readonly level: number;
-}
-
-/** What firing the equipped gun needs, by Day and by Night. */
-export interface GunContext {
-  readonly dtSec: number;
-  readonly playerX: number;
-  readonly playerY: number;
-  readonly input: InputState;
-  readonly unlockedZone: ZoneId;
-  readonly unlockedZones: ReadonlySet<ZoneId>;
-  readonly ownedRareTools: readonly RareToolId[];
-  readonly equippedFirearmId: FirearmId;
-  readonly equippedRareFirearm: RareItemId | null;
-  readonly firearmLevel: number;
-  /** Evade Roll: nothing hurts the Keeper and the gun stays silent. */
-  readonly isRolling: boolean;
-}
-
-export interface NightCombatUpdateContext extends GunContext {
-  readonly placedDefenses: ReadonlyMap<string, PlacedDefenseState>;
-  readonly spikeDamage: number;
-  readonly lanternRadiusPx: number;
-  readonly skillAttack: SkillAttack | null;
-  /** Used for skills when the player is not aiming. */
-  readonly facingAngleRad: number;
-  /** Remaining Sanctuary Ward strength from 0 to 1. */
-  readonly wardStrength: number;
-  readonly camera: Phaser.Cameras.Scene2D.Camera;
-  readonly screenShakeEnabled: boolean;
-}
-
-export interface GunTickResult {
-  readonly isFiring: boolean;
-  readonly aimAngleRad: number | null;
-}
-
-export interface NightCombatTickResult extends GunTickResult {
-  /** Differs from the given position only if a wedged zombie had to nudge the Keeper. */
-  readonly keeperX: number;
-  readonly keeperY: number;
-  readonly keeperDamageTaken: number;
-  readonly keeperHealedHp: number;
-  readonly relicsCollected: number;
-  readonly rareItemsCollected: readonly RareItemId[];
-  readonly zombiesSlainThisTick: number;
-  /** Durability lost by each Iron Spikes this tick. */
-  readonly spikeWear: ReadonlyMap<string, number>;
-  readonly zombiesRemaining: number;
-  readonly keeperIframeSec: number;
-  readonly dawnReady: boolean;
 }
 
 const NO_WEAR: ReadonlyMap<string, number> = new Map();
@@ -355,8 +230,9 @@ export class NightCombatManager {
 
   private readonly telegraphGraphics: Phaser.GameObjects.Graphics;
   private readonly projectileGraphics: Phaser.GameObjects.Graphics;
-  private readonly vfxGraphics: Phaser.GameObjects.Graphics;
   private readonly indicatorGraphics: Phaser.GameObjects.Graphics;
+  private readonly effects: Effects;
+  private readonly loot: LootSystem;
 
   private spawnerState: NightSpawnerState = createNightSpawnerState([]);
   private flowField: FlowField | null = null;
@@ -368,10 +244,6 @@ export class NightCombatManager {
   private zombies: ActiveZombie[] = [];
   private bullets: PlayerBullet[] = [];
   private bileOrbs: EnemyBileOrb[] = [];
-  private sparks: SparkParticle[] = [];
-  private muzzleFlashes: MuzzleFlash[] = [];
-  private lootDrops: LootPickup[] = [];
-  private floatingTexts: FloatingText[] = [];
   private readonly separationBuffer: SeparationBody[] = [];
 
   private nextZombieId = 1;
@@ -383,8 +255,6 @@ export class NightCombatManager {
   private fireCooldownSec = 0;
   private keeperIframeSec = 0;
   private animTimeSec = 0;
-  private dawnMagnetActive = false;
-  private dawnMagnetElapsedSec = 0;
   private active = false;
   private destroyed = false;
 
@@ -398,8 +268,8 @@ export class NightCombatManager {
     this.projectileGraphics = scene.add.graphics();
     this.projectileGraphics.setDepth(DEPTH_PLAYER_PROJECTILE);
 
-    this.vfxGraphics = scene.add.graphics();
-    this.vfxGraphics.setDepth(DEPTH_VFX);
+    this.effects = new Effects(scene);
+    this.loot = new LootSystem(scene, this.effects);
 
     this.indicatorGraphics = scene.add.graphics();
     this.indicatorGraphics.setScrollFactor(0);
@@ -513,9 +383,9 @@ export class NightCombatManager {
 
     // 7. Update loot drops & Dawn auto-magnetization.
     if (this.spawnerState.isComplete && this.zombies.length === 0) {
-      this.dawnMagnetActive = true;
+      this.loot.startDawnMagnet();
     }
-    const lootResult = this.updateLootDrops(dt, ctx.playerX, ctx.playerY);
+    const lootResult = this.loot.update(dt, ctx.playerX, ctx.playerY);
     relicsCollected += lootResult.relics;
     keeperHealedHp += lootResult.healedHp;
     for (const rareId of lootResult.rareItems) {
@@ -524,9 +394,9 @@ export class NightCombatManager {
 
     // 8. Render projectiles, muzzle flashes, sparks, floating texts & last-zombie chevron.
     this.renderProjectiles();
-    this.updateAndRenderVfx(dt);
+    this.renderVfx(dt);
     this.renderSkillEffects(dt, ctx);
-    this.updateFloatingTexts(dt);
+    this.effects.renderTexts(dt);
     this.renderLastZombieIndicator(ctx.camera);
 
     const unspawnedCount = Math.max(
@@ -537,7 +407,7 @@ export class NightCombatManager {
     const dawnReady =
       this.spawnerState.isComplete &&
       this.zombies.length === 0 &&
-      this.lootDrops.length === 0;
+      this.loot.count === 0;
 
     return {
       keeperX: keeper.x,
@@ -566,7 +436,7 @@ export class NightCombatManager {
     const isFiring = this.stepGun(ctx, aimAngleRad);
     this.updatePlayerBullets(dt, ctx.unlockedZone, ctx.unlockedZones, ctx.ownedRareTools);
     this.renderProjectiles();
-    this.updateAndRenderVfx(dt);
+    this.renderVfx(dt);
     return { isFiring, aimAngleRad };
   }
 
@@ -631,20 +501,11 @@ export class NightCombatManager {
     }
     this.zombies = [];
 
-    for (const drop of this.lootDrops) {
-      drop.container.destroy();
-    }
-    this.lootDrops = [];
-
-    for (const ft of this.floatingTexts) {
-      ft.textObj.destroy();
-    }
-    this.floatingTexts = [];
+    this.loot.clear();
+    this.effects.clear();
 
     this.bullets = [];
     this.bileOrbs = [];
-    this.sparks = [];
-    this.muzzleFlashes = [];
     this.separationBuffer.length = 0;
 
     this.spawnerState = createNightSpawnerState([]);
@@ -659,14 +520,12 @@ export class NightCombatManager {
     this.lanternSource = null;
     this.fireCooldownSec = 0;
     this.keeperIframeSec = 0;
-    this.dawnMagnetActive = false;
-    this.dawnMagnetElapsedSec = 0;
     this.active = false;
 
     if (!this.destroyed) {
       this.telegraphGraphics.clear();
       this.projectileGraphics.clear();
-      this.vfxGraphics.clear();
+      this.effects.graphics.clear();
       this.indicatorGraphics.clear();
     }
   }
@@ -679,7 +538,7 @@ export class NightCombatManager {
     this.destroyed = true;
     this.telegraphGraphics.destroy();
     this.projectileGraphics.destroy();
-    this.vfxGraphics.destroy();
+    this.effects.graphics.destroy();
     this.indicatorGraphics.destroy();
   }
 
@@ -809,7 +668,7 @@ export class NightCombatManager {
     });
 
     // Brief eerie dirt burst when erupting from the grave.
-    this.spawnSparks(x, y, 0x6dd985, 6, 95, 0.28);
+    this.effects.spark(x, y, 0x6dd985, 6, 95, 0.28);
   }
 
   private renderGraveTelegraphs(): void {
@@ -904,7 +763,7 @@ export class NightCombatManager {
       }
       const pushAngle = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : aimAngleRad;
       this.pushZombie(z, pushAngle, SKILLS.shovel_sweep.knockbackPx ?? 0);
-      this.spawnSparks(z.x, z.y - 24, 0xe8edf5, 6, 150, 0.22);
+      this.effects.spark(z.x, z.y - 24, 0xe8edf5, 6, 150, 0.22);
       this.damageZombieAtIndex(
         zi,
         this.scaleDamageInLight(z, damage),
@@ -950,13 +809,7 @@ export class NightCombatManager {
         remainingRangePx: def.rangePx,
         hitZombieIds: new Set<number>(),
       });
-      this.muzzleFlashes.push({
-        x: x + Math.cos(angleRad) * 26,
-        y: y + Math.sin(angleRad) * 26,
-        angleRad,
-        ageSec: 0,
-        maxAgeSec: 0.075,
-      });
+      this.effects.flash(x + Math.cos(angleRad) * 26, y + Math.sin(angleRad) * 26, angleRad);
       volley.nextShot += 1;
       volley.timerSec += def.durationSec / FAN_VOLLEY_SHOTS;
     }
@@ -966,7 +819,7 @@ export class NightCombatManager {
   }
 
   private renderSkillEffects(dt: number, ctx: NightCombatUpdateContext): void {
-    const g = this.vfxGraphics;
+    const g = this.effects.graphics;
 
     if (this.shovelSwing !== null) {
       const swing = this.shovelSwing;
@@ -1046,13 +899,7 @@ export class NightCombatManager {
       });
     }
 
-    this.muzzleFlashes.push({
-      x: muzzleX,
-      y: muzzleY,
-      angleRad: aimAngleRad,
-      ageSec: 0,
-      maxAgeSec: 0.075,
-    });
+    this.effects.flash(muzzleX, muzzleY, aimAngleRad);
   }
 
   /** Applies placed defenses and burning, and returns the durability each Iron Spikes lost. */
@@ -1090,7 +937,7 @@ export class NightCombatManager {
         z.burnTickSec += dt;
         if (z.burnTickSec >= BURN_TICK_SEC - 1e-6) {
           z.burnTickSec -= BURN_TICK_SEC;
-          this.spawnSparks(z.x, z.y - 24, 0xff8a3d, 4, 60, 0.3);
+          this.effects.spark(z.x, z.y - 24, 0xff8a3d, 4, 60, 0.3);
           const damage = this.scaleDamageInLight(z, z.burnDps * BURN_TICK_SEC);
           this.damageZombieAtIndex(zi, damage, '#ff9a4d', ctx.ownedRareTools);
         }
@@ -1130,7 +977,7 @@ export class NightCombatManager {
     z.hp -= damage;
     z.hitFlashSec = HIT_FLASH_DURATION_SEC;
     z.sprite.setTintFill(0xffffff);
-    this.spawnFloatingText(
+    this.effects.text(
       z.x + (Math.random() - 0.5) * 14,
       z.y - z.visual.headOffsetY - 8,
       `${damage}`,
@@ -1349,7 +1196,7 @@ export class NightCombatManager {
         b.remainingRangePx -= subDist;
 
         if (isBulletBlockedByCover(this.map, b.x, b.y, unlockedZone, unlockedZones)) {
-          this.spawnSparks(b.x, b.y, 0xf2d079, 4, 120, 0.18);
+          this.effects.spark(b.x, b.y, 0xf2d079, 4, 120, 0.18);
           removeBullet = true;
           break;
         }
@@ -1386,7 +1233,7 @@ export class NightCombatManager {
             z.burnDps = b.burnDps;
             z.burnRemainingSec = b.burnDurationSec;
           }
-          this.spawnSparks(b.x, b.y, 0xffd166, 5, 140, 0.2);
+          this.effects.spark(b.x, b.y, 0xffd166, 5, 140, 0.2);
           this.damageZombieAtIndex(zi, dmg, '#ffe58f', ownedRareTools);
 
           if (b.hitZombieIds.size > b.pierceCount) {
@@ -1411,141 +1258,14 @@ export class NightCombatManager {
     const z = this.zombies[index]!;
     this.zombies.splice(index, 1);
 
-    this.spawnSparks(z.x, z.y - 12, 0xd9434b, 8, 130, 0.28);
+    this.effects.spark(z.x, z.y - 12, 0xd9434b, 8, 130, 0.28);
 
-    const drops = rollZombieLootDrops(
-      z.stats.archetypeId,
-      getDroppableRareItems(ownedRareTools, this.lootDrops),
-    );
-    for (let i = 0; i < drops.length; i++) {
-      const spec = drops[i]!;
-      const spreadAngle = i * 2.1 + Math.random() * Math.PI * 2;
-      const offsetDist = drops.length > 1 ? 16 : 0;
-      this.spawnLootPickup(
-        spec.kind,
-        z.x + Math.cos(spreadAngle) * offsetDist,
-        z.y + Math.sin(spreadAngle) * offsetDist,
-        spec.rareItemId,
-      );
-    }
+    this.loot.dropFrom(z, ownedRareTools);
 
     z.sprite.destroy();
     z.shadow.destroy();
     z.hpBarBg.destroy();
     z.hpBarFill.destroy();
-  }
-
-  private spawnLootPickup(
-    kind: LootDropKind,
-    x: number,
-    y: number,
-    rareItemId?: RareItemId,
-  ): void {
-    const g = this.scene.add.graphics();
-    g.setDepth(DEPTH_LOOT);
-    g.setPosition(x, y);
-
-    if (kind === 'relic') {
-      g.fillStyle(0xf5b942, 0.28);
-      g.fillCircle(0, 0, 14);
-      g.fillStyle(0xffe17d, 1);
-      g.lineStyle(1.5, 0x3b2406, 1);
-      g.beginPath();
-      g.moveTo(0, -9);
-      g.lineTo(7, 0);
-      g.lineTo(0, 9);
-      g.lineTo(-7, 0);
-      g.closePath();
-      g.fillPath();
-      g.strokePath();
-    } else if (kind === 'healing_soul') {
-      g.fillStyle(0x63e6a0, 0.28);
-      g.fillCircle(0, 0, 14);
-      g.fillStyle(0x9bf5c2, 1);
-      g.lineStyle(1.5, 0x11452b, 1);
-      g.fillCircle(0, -1, 7);
-      g.strokeCircle(0, -1, 7);
-      g.fillStyle(0xe8fff2, 0.9);
-      g.fillCircle(-2, -3, 2.5);
-    } else {
-      g.fillStyle(0xb983ff, 0.34);
-      g.fillCircle(0, 0, 17);
-      g.lineStyle(2, 0xffe48a, 0.95);
-      g.strokeCircle(0, 0, 11);
-      g.fillStyle(0xdfc2ff, 1);
-      g.beginPath();
-      g.moveTo(0, -10);
-      g.lineTo(3, -3);
-      g.lineTo(10, 0);
-      g.lineTo(3, 3);
-      g.lineTo(0, 10);
-      g.lineTo(-3, 3);
-      g.lineTo(-10, 0);
-      g.lineTo(-3, -3);
-      g.closePath();
-      g.fillPath();
-    }
-
-    this.lootDrops.push({
-      kind,
-      rareItemId,
-      x,
-      y,
-      bobPhase: Math.random() * Math.PI * 2,
-      container: g,
-    });
-  }
-
-  private updateLootDrops(
-    dt: number,
-    playerX: number,
-    playerY: number,
-  ): { relics: number; healedHp: number; rareItems: RareItemId[] } {
-    let relics = 0;
-    let healedHp = 0;
-    const rareItems: RareItemId[] = [];
-
-    if (this.dawnMagnetActive) {
-      this.dawnMagnetElapsedSec += dt;
-    }
-    const forceCollectAll =
-      this.dawnMagnetActive && this.dawnMagnetElapsedSec >= DAWN_MAGNET_SAFETY_CAP_SEC;
-
-    for (let i = this.lootDrops.length - 1; i >= 0; i--) {
-      const drop = this.lootDrops[i]!;
-      drop.bobPhase += dt * 4.2;
-
-      const dx = playerX - drop.x;
-      const dy = playerY - drop.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (this.dawnMagnetActive && dist > 1) {
-        const step = Math.min(dist, LOOT_MAGNET_SPEED_PX * dt);
-        drop.x += (dx / dist) * step;
-        drop.y += (dy / dist) * step;
-      }
-
-      if (forceCollectAll || dist <= LOOT_PICKUP_RADIUS_PX) {
-        if (drop.kind === 'relic') {
-          relics += 1;
-        } else if (drop.kind === 'healing_soul') {
-          healedHp += HEALING_SOUL_HP;
-          this.spawnFloatingText(playerX, playerY - 46, `+${HEALING_SOUL_HP}`, '#7ff2ab', 16);
-        } else if (drop.kind === 'rare_item' && drop.rareItemId) {
-          rareItems.push(drop.rareItemId);
-        }
-        drop.container.destroy();
-        this.lootDrops.splice(i, 1);
-        continue;
-      }
-
-      const bobOffset = Math.sin(drop.bobPhase) * 4;
-      drop.container.setPosition(drop.x, drop.y + bobOffset);
-      const pulseScale = 0.94 + Math.sin(drop.bobPhase * 1.3) * 0.08;
-      drop.container.setScale(pulseScale);
-    }
-
-    return { relics, healedHp, rareItems };
   }
 
   private updateBileOrbs(
@@ -1581,7 +1301,7 @@ export class NightCombatManager {
             ctx.unlockedZones,
           )
         ) {
-          this.spawnSparks(orb.x, orb.y, 0x9ef03c, 5, 100, 0.22);
+          this.effects.spark(orb.x, orb.y, 0x9ef03c, 5, 100, 0.22);
           removeOrb = true;
           break;
         }
@@ -1591,7 +1311,7 @@ export class NightCombatManager {
           Math.hypot(orb.x - ctx.playerX, orb.y - keeperTorsoY) <= BILE_HIT_RADIUS_PX
         ) {
           applyDamageToKeeper(orb.damage);
-          this.spawnSparks(orb.x, orb.y, 0xa8f542, 6, 110, 0.24);
+          this.effects.spark(orb.x, orb.y, 0xa8f542, 6, 110, 0.24);
           removeOrb = true;
           break;
         }
@@ -1648,32 +1368,9 @@ export class NightCombatManager {
     }
   }
 
-  private spawnSparks(
-    x: number,
-    y: number,
-    color: number,
-    count: number,
-    speedPx: number,
-    maxAgeSec: number,
-  ): void {
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const spd = speedPx * (0.45 + Math.random() * 0.75);
-      this.sparks.push({
-        x,
-        y,
-        vx: Math.cos(angle) * spd,
-        vy: Math.sin(angle) * spd,
-        color,
-        size: 2 + Math.random() * 2,
-        ageSec: 0,
-        maxAgeSec: maxAgeSec * (0.7 + Math.random() * 0.5),
-      });
-    }
-  }
-
-  private updateAndRenderVfx(dt: number): void {
-    const g = this.vfxGraphics;
+  /** First on the shared vfx layer each tick: clears it, then spitter glows, flashes and sparks. */
+  private renderVfx(dt: number): void {
+    const g = this.effects.graphics;
     g.clear();
 
     // Blight Spitter toxic-lime charge telegraph glows.
@@ -1688,85 +1385,7 @@ export class NightCombatManager {
       }
     }
 
-    // Muzzle flashes.
-    for (let i = this.muzzleFlashes.length - 1; i >= 0; i--) {
-      const f = this.muzzleFlashes[i]!;
-      f.ageSec += dt;
-      if (f.ageSec >= f.maxAgeSec) {
-        this.muzzleFlashes.splice(i, 1);
-        continue;
-      }
-      const alpha = 1 - f.ageSec / f.maxAgeSec;
-      const r = 10 + (1 - alpha) * 8;
-      g.fillStyle(0xffc94d, alpha * 0.75);
-      g.fillCircle(f.x, f.y, r);
-      g.fillStyle(0xfffbe0, alpha);
-      g.fillCircle(f.x, f.y, r * 0.52);
-
-      g.lineStyle(3, 0xffe699, alpha * 0.9);
-      g.beginPath();
-      g.moveTo(f.x, f.y);
-      g.lineTo(f.x + Math.cos(f.angleRad) * (r + 12), f.y + Math.sin(f.angleRad) * (r + 12));
-      g.strokePath();
-    }
-
-    // Hit / wall / death sparks.
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const sp = this.sparks[i]!;
-      sp.ageSec += dt;
-      if (sp.ageSec >= sp.maxAgeSec) {
-        this.sparks.splice(i, 1);
-        continue;
-      }
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      sp.vx *= 0.88;
-      sp.vy *= 0.88;
-      const alpha = 1 - sp.ageSec / sp.maxAgeSec;
-      g.fillStyle(sp.color, alpha);
-      g.fillRect(sp.x - sp.size * 0.5, sp.y - sp.size * 0.5, sp.size, sp.size);
-    }
-  }
-
-  private spawnFloatingText(
-    x: number,
-    y: number,
-    label: string,
-    color: string,
-    fontSize: number,
-  ): void {
-    const textObj = this.scene.add.text(x, y, label, {
-      fontFamily: FONT_FAMILY,
-      fontSize: `${fontSize}px`,
-      fontStyle: 'bold',
-      color,
-      stroke: '#0d0e12',
-      strokeThickness: 3,
-    });
-    textObj.setOrigin(0.5, 0.5);
-    textObj.setDepth(DEPTH_FLOATING_TEXT);
-
-    this.floatingTexts.push({
-      textObj,
-      startY: y,
-      ageSec: 0,
-      durationSec: FLOATING_DAMAGE_DURATION_SEC,
-    });
-  }
-
-  private updateFloatingTexts(dt: number): void {
-    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
-      const ft = this.floatingTexts[i]!;
-      ft.ageSec += dt;
-      if (ft.ageSec >= ft.durationSec) {
-        ft.textObj.destroy();
-        this.floatingTexts.splice(i, 1);
-        continue;
-      }
-      const progress = ft.ageSec / ft.durationSec;
-      ft.textObj.setY(ft.startY - progress * 34);
-      ft.textObj.setAlpha(1 - progress * progress);
-    }
+    this.effects.render(dt);
   }
 
   private renderLastZombieIndicator(camera: Phaser.Cameras.Scene2D.Camera): void {

@@ -125,10 +125,10 @@ async function boot() {
       return scene.nightCombat.bileOrbs;
     },
     get loot(): any[] {
-      return scene.nightCombat.lootDrops;
+      return scene.nightCombat.loot.drops;
     },
     get floatingTexts(): any[] {
-      return scene.nightCombat.floatingTexts;
+      return scene.nightCombat.effects.floatingTexts;
     },
     /** Graves that are glowing before a zombie erupts. */
     get telegraphs(): any[] {

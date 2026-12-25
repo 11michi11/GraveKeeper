@@ -90,7 +90,7 @@ const scenario: Scenario = async (sim) => {
   sim.check('zombies move again after closing', zombie.x < frozenAt - 3, frozenAt - zombie.x);
 
   const owned = sim.run().guns.length;
-  sim.night.spawnLootPickup('rare_item', sim.scene.playerX, sim.scene.playerY, 'hellfire_blunderbuss');
+  sim.night.loot.spawnPickup('rare_item', sim.scene.playerX, sim.scene.playerY, 'hellfire_blunderbuss');
   sim.step(0.3);
   sim.equal('a gun found at night is kept', sim.run().guns.length, owned + 1);
   sim.equal('but not equipped', sim.run().equippedGunId, hellfire);

@@ -24,7 +24,8 @@ A `json` block in the order's section of `docs/art-samples/ORDERS.md`: a list wi
 | `sheet` | For a spritesheet instead: the one file that gets all cells. Cells are called `R1C1`, `R1C2`, ... |
 | `feetRow` | Pixel row right below the feet, the same in every cell. Characters use `152`. |
 | `swap` | Pairs of cells that change places, for example `[["R3C2", "R3C4"]]`. |
-| `scale` | Extra scale inside the cell, for example `0.94`. |
+| `scale` | Extra scale inside the cell, for example `0.94`. Cells of a padded picture are longer than the game file: use long side / short side, for example `1.40625` for `512x720`. |
+| `touchesEdge` | Cells whose art must reach the edge, such as a beam or a wall piece. They are not checked for cut-off art, so look closely. |
 | `keepColours` | Cells with real art close to the background colour, such as glass. Leftover background is not checked there, so look closely. |
 | `tints` | Turns bluish pixels in an area (left, top, right, bottom as fractions) into shades of one colour. Only if the user asked for it. |
 | `ground`, `beside`, `frameMs` | Preview only: floor tile, sheet to compare with, time per frame. |

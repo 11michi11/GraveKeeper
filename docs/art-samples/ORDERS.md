@@ -4,7 +4,7 @@ All graphics the game still needs. Each order is one image: fulfill via Antigrav
 
 **Single-session mode & status lifecycle:** Work `1–2` independent orders per fresh session using [ART_RESUME.txt](ART_RESUME.txt). Statuses move `Open` → `Sampled` → `Partial` (good cells kept, misses queued in `## Patch Sheet`) or `Approved` (archived to `docs/art-references/`) → `Integrated` (sliced into `public/assets/` with `npm run art:import -- <N>` and wired by Claude via `gk-art-brief` Part 2). The **Import recipe** in an order controls the slicing ([fields](../../scripts/art/README.md)).
 
-**Suggested quota-safe rollout:** Pilot: **1 + 4** → Wave 2: **5 + 6 + 2** *(optional: merge 10 skills + 6 pickups into one `4x4` `1:1` sheet to save 1 call)* → Wave 3: **7** (gate) → Wave 4: **8 + 9 + 10** → Wave 5: **3 (if separate) + 11 + 12**, plus 1 final **Patch Sheet** if any single cells missed.
+**Suggested quota-safe rollout:** Pilot: **1 + 4** → Wave 2: **5 + 6** (Wave 2A, Approved) + **2 + 3** (Wave 2B) → Wave 3: **7** (gate) → Wave 4: **8 + 9 + 10** → Wave 5: **11 + 12**, plus 1 final **Patch Sheet** if any single cells missed.
 
 | # | Image | Aspect | Key | Depends on | Status | Attempts | Candidate |
 | :---: | :--- | :---: | :---: | :--- | :--- | :---: | :--- |
@@ -12,14 +12,17 @@ All graphics the game still needs. Each order is one image: fulfill via Antigrav
 | 2 | Skill icons | `16:9` *(pad)* | `#FF00FF` | none | Open | 0 | — |
 | 3 | Pickups and money | `3:2` | `#00FFFF` | none | Open | 0 | — |
 | 4 | Ghoul | `4:5` | `#FF00FF` | none | Integrated | 2 | docs/art-references/ref_zombie_ghoul_spritesheet.jpg |
-| 5 | Blight Spitter | `4:5` | `#FF00FF` | none | Open | 0 | — |
-| 6 | Dread Brute | `4:5` | `#FF00FF` | none | Open | 0 | — |
+| 5 | Blight Spitter | `4:5` | `#FF00FF` | none | Approved | 2 | docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg |
+| 6 | Dread Brute | `4:5` | `#FF00FF` | none | Approved | 2 | docs/art-references/ref_zombie_dread_brute_spritesheet.jpg |
 | 7 | Standard graves `1x2` | `1:1` | `#FF00FF` | none | Open | 0 | — |
 | 8 | Large graves `2x2` | `16:9` *(pad)* | `#FF00FF` | Order 7 Approved | Open | 0 | — |
 | 9 | Keeper shooting | `4:5` | `#00FFFF` | none | Open | 0 | — |
 | 10 | Keeper portrait | `2:3` | `#00FFFF` | none | Open | 0 | — |
 | 11 | App icon | `1:1` | `opaque` | none | Open | 0 | — |
 | 12 | Vertical ivy, Zone 1 ([separate order](zone1-vertical-ivy/nano_banana_brief.md)) | `9:16` *(pad)* | `#FF00FF` | none | Open | 0 | — |
+| 13 | Skill effects: falling objects and impacts | `1:1` | `#FF00FF` | none | Open | 0 | — |
+| 14 | Skill effects: ground marks and rune ring | `3:2` | `#FF00FF` | none | Open | 0 | — |
+| 15 | Skill effects: the four older skills | `1:1` | `#FF00FF` | Order 13 Approved | Open | 0 | — |
 
 ---
 ## Order 1: Item icons
@@ -93,7 +96,7 @@ Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in e
 
 **Used for:** skill bar, Weapons Master, Chapel Altar, Keeper Screen. Now names.
 **Becomes:** 10 icons, `128x128 px` each, in `public/assets/ui/`
-**Pre-flight:** pad to a `16:9` blueprint (`5x2` grid) via `prepare_order.ps1` so cells remain square without aspect distortion. *(Optional quota saver: combine these 10 icons + Order 3's 6 pickups into one `4x4` `1:1` sheet.)*
+**Pre-flight:** pad to a `16:9` blueprint (`5x2` grid) via `prepare_order.ps1` (`2560x1440`). Its cells are `512x720`; the art stays in the middle square of each cell, and the recipe's `scale` brings it back to full size. *(Optional quota saver: combine these 10 icons + Order 3's 6 pickups into one `4x4` `1:1` sheet.)*
 
 **Attach, in this order**
 1. `public/assets/sprites/keeper_spritesheet.png` (style and equipment of the Keeper)
@@ -107,12 +110,12 @@ Draw one sheet of 10 skill icons for a gothic graveyard game. The top row is mar
 
 Style: dark-fantasy Victorian gothic hi-bit pixel art, matching the attached images exactly in pixel size, outline weight and shading. Crisp dark outlines (#14151a to #1d2028), painterly weathered stone, wood, iron and cloth, light from the upper left, hard edges. No blur, no anti-aliased haze, no half-transparent pixels, no new bright colours.
 
-Layout: landscape canvas 2560x1024, a grid of 5 columns and 2 rows, each cell 512x512 (128x128 at 4x enlargement).
+Layout: landscape canvas 2560x1440, a grid of 5 columns and 2 rows, each cell 512 wide and 720 high. Each icon stays inside the 512x512 square in the middle of its cell (128x128 at 4x enlargement); above and below it is only background.
 Row 1: (1) Shovel Sweep: a spade with a wide curved swing trail; (2) Evade Roll: a wide-brimmed hat and coat tail in a round motion trail, no face; (3) Fan Volley: seven bullets spreading in a fan; (4) Gravebreaker Shot: one heavy bullet smashing through a headstone; (5) Lead Tempest: a circle of silver bullets raining down.
 Row 2: (1) Sanctuary Ward: a round holy shield with a cross; (2) Hallowed Chains: glowing chains crossing over a circle; (3) Consecrated Bolt: a straight beam of pale gold light; (4) Lantern Flare: a breaking lantern with a ring of flames; (5) Divine Judgment: a pillar of dawn light striking the ground.
 
 Rules:
-- One object per cell, centred, filling about 80% of the cell, nothing touching the cell edge.
+- One object per cell, centred, filling about 80% of that square, nothing touching its edge.
 - Every object must be recognisable at 44x44 px: strong silhouette, few details, clear light-dark contrast. It will stand on a very dark slot.
 - All icons share one scale, outline weight and light direction, so they read as one set.
 - No slot background, no border, no glow around the object unless named. No faces, no full characters.
@@ -129,7 +132,7 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 [
   {
     "source": "docs/art-references/ref_skill_icons.jpg",
-    "key": "magenta", "grid": [5, 2], "size": [128, 128],
+    "key": "magenta", "grid": [5, 2], "size": [128, 128], "scale": 1.40625,
     "out": "public/assets/ui/icon_{name}.png",
     "cells": [
       "shovel_sweep", "evade_roll", "fan_volley", "gravebreaker_shot", "lead_tempest",
@@ -143,7 +146,7 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 ## Order 3: Pickups and money
 
 **Used for:** loot on the ground at night, bile shots, and the resource bar. Now simple shapes drawn by code or CSS.
-**Becomes:** 6 sprites, `64x64 px` each
+**Becomes:** 6 sprites, `64x64 px` each, in `public/assets/ui/`
 
 **Attach, in this order**
 1. `public/assets/sprites/station_sacrificial_altar.png` (the place where Relics are used)
@@ -171,6 +174,20 @@ Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in e
 ```
 
 **Check in the result:** does each one still read at 24 px on the ground picture?
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 3`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_pickups.jpg",
+    "key": "cyan", "grid": [3, 2], "size": [64, 64],
+    "out": "public/assets/ui/icon_{name}.png",
+    "cells": ["relic", "healing_soul", "rare_item", "gold", "faith", "bile"],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  }
+]
+```
 
 ---
 ## Order 4: Ghoul walking sheet
@@ -261,6 +278,24 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Check in the result:** feet on one line in all rows, same height everywhere, silhouette recognisable at thumbnail size next to the Shambler, no pink fringe.
 
+**Attempt 1 (Rejected, 2026-12-25):** `docs/art-samples/candidates/order-5-attempt-1.jpg` (`864x1152`, `3:4`). Technically clean (`qa_candidate.ps1`: `none` edge warnings, raw feet spread 0–1 px; `art:import --try`: `PASS`, 0 `FAIL`, 0 `NOTE`, 0 magenta/pink fringe; heights `124–126 px`, margins `L/R=14..30`, `T=26..28`, `B=8`; R2/R3 mirror IoU `92.9–97.4%`). **Rejected because:** (1) design cloned the Shambler (same trenchcoat, vest, balding hair, upright-leaning posture, width `74–78 px` vs Shambler `70–73 px`) with green pustules added rather than a distinct slimy, bloated, blight-dripping undead; (2) weak walk cycle — R1 `C2/C3/C4` lift the same leg, R2/R3 `C2` and `C4` are near-duplicates (`2.5%` / `2.0%` silhouette diff), and arms barely/never swing in any row.
+
+**Attempt 2 fix (prompt & blueprint):**
+- **Blueprint:** `docs/art-samples/work/order-5-v2/blueprint_spitter_v2.png` (`1920x2560`, `4x4`, magenta), squat/wide dashed safe-zone box `X=28..452`, `Y=148..595` (`106x112 native px`, feet baseline `93.0%`). At `scale: 0.70`, this yields roughly `74–78 px` tall × `68–74 px` wide at desktop zoom `1.0` (bloated and distinct without towering over the `84 px` Keeper).
+- **Attach ONLY 2 positive refs:** (1) `public/assets/sprites/zombie_shambler_spritesheet.png` (pixel-art style, outline weight, palette discipline, 4-row order ONLY) + (2) `blueprint_spitter_v2.png`. Do **NOT** attach `order-5-attempt-1.jpg` or `ref_zombie_shambler_spritesheet.jpg`.
+- **Prompt changes:** explicitly forbid copying the Shambler's trenchcoat, lapels, vest, hair, or upright posture. Describe a **massively bloated, hunched, slimy undead in a ragged burial shroud / tattered robe**, glistening wet skin, dense clusters of toxic-green blight pustules across back/shoulders/throat, swollen dripping jaw, and **solid-pixel dripping blight slime** clinging to chin, chest, forearms, and torn robe hem (no detached ground puddles or floating droplets), visible on all 4 views. Enforce **unmistakable alternating left/right leg stride AND opposite arm swing** across all 4 rows (`C2` and `C4` clearly opposite strides, never duplicates).
+
+**Attempt 2 (Sampled, 2026-12-25):** `docs/art-samples/candidates/order-5-attempt-2.jpg` (`864x1152`, `3:4`). Previews: `docs/art-samples/work/order-5-v2/qa_sheet.png`, `docs/art-samples/work/order-5/import/compare.png`, `docs/art-samples/work/order-5/import/walk.gif`, `docs/art-samples/work/order-5-v2/r2_vs_r3_mirror.png`, `docs/art-samples/work/true_scale_lineup_v2.png`.
+- **Automated checks:** `qa_candidate.ps1`: `Edge-touching warnings: none`, raw feet baseline Y range R1 `152..153` (`1 px`), R2 `152..154` (`2 px`), R3 `152..155` (`3 px`), R4 `152..153` (`1 px`). `npm run art:import -- 5 --try docs/art-samples/candidates/order-5-attempt-2.jpg`: `art:import PASS: candidate only, no game file was changed` (`0 FAIL`, `0 NOTE`, exit `0`). Chroma: `residue(>13)=0 px`, `softPinkFringe(>35)=0 px`.
+- **Measurements:** placed heights `134..137 px` (R1 `135..137`, R2 `134..136`, R3 `134..136`, R4 `136`), widths R1 `104`, R2 `92..99`, R3 `91..92`, R4 `103..104`, min margins `L=12, R=12, T=15, B=8`, raw feet spread R1 `1.7`, R2 `1.7`, R3 `1.7`, R4 `0.0 px`, raw top `16.7..19.4 px`. R2 vs `flipX(R3)` IoU: `C1 98.50%`, `C2 88.99%`, `C3 97.50%`, `C4 96.43%` (cross-check `R2C2` vs `flipX(R3C4)` `90.59%`, `R2C4` vs `flipX(R3C2)` **`97.77%`**). `C2↔C4` silhouette diff: R1 `3.85%`, R2 `11.30%`, R3 `3.21%`, R4 `6.00%` (`C1↔C3`: R1 `11.55%`, R2 `18.27%`, R3 `18.17%`, R4 `8.56%`).
+- **Visual audit & flaws:** Design fix **succeeded** (distinct bloated, hunched undead in ragged burial shroud, wet grey-green skin, dense toxic-green pustules visible on all 4 rows including Row 4 back, clinging bile strands, zero detached puddles, zero Shambler trenchcoat/vest/hair). Remaining flaws: (1) **`R3C2` duplicated `flipX(R2C4)`** (`97.77%` IoU) instead of mirroring `R2C2` (`88.99%`), collapsing R3 `C2↔C4` diff to `3.21%` vs R2 `11.30%` *(optional 0-quota fix on user approval: overwrite R3 with `flipX(R2)` during import)*; (2) **scale overshoot vs blueprint** — sprite filled `134..137 px` tall instead of the `112 px` squat box, so at `scale 0.70` it measures `74x96 px` front / `70x94 px` left (taller than the `84 px` Keeper; `~0.58–0.62` would stay at or under Keeper height while remaining wide); (3) **walk cycle weakness** — Row 1 `C2↔C4` diff is only `3.85%` (arms barely move in R1/R4), and in R2 both `C2` and `C4` place the far leg forward/near leg back (only the arms strongly alternate in R2; R4 alternates feet `6.00%`).
+
+**Approved & archived (2026-12-25):** `docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg` (`864x1152`, `3:4` JPEG; magenta `#FF00FF`; lossless archive of Attempt 2, SHA-256 `71FD4EED71EE75626024E003752950278BDE83E689B89F2F10C33DE84DB520D4`). Both fixes below were explicitly approved by the user for integration.
+**Integration notes for Claude (`gk-art-brief` Part 2):**
+1. **Deterministic `R3 = flipX(R2)` mirror fix (user-approved):** Add recipe support for mirroring a row horizontally (e.g., `"mirrorRow": [[2, 3]]` or equivalent in `scripts/art/convert.mjs`, `scripts/art/import.mjs`, `scripts/art/README.md`, and `tests/artConvert.test.ts` — verify Orders 1 and 4 remain byte-identical), and enable it in Order 5's import recipe so Row 3 (`R3C1..R3C4`) is generated from `flipX(Row 2)` (`R2C1..R2C4`) after keying/placement (restoring `100.00%` mirror IoU and Row 2's `11.30%` `C2↔C4` arm swing instead of `R3C2` duplicating `flipX(R2C4)`). Preview verified at `docs/art-samples/work/order-5-v2/walk_r3_fixed.gif`.
+2. **Scale adjustment to `0.60` (user-approved, reduced from `0.70`):** Because Attempt 2 filled `134..137 px` native height instead of `112 px`, render at **`scale: 0.60`** in `zombieView.ts` (no tint), yielding **`63x82 px` front / `60x80 px` left** at desktop zoom `1.0` (wider than Keeper `48x84` and Shambler `34x64` without towering over the `84 px` Keeper; preview verified at `docs/art-samples/work/true_scale_lineup_v2_approved.png`).
+3. Update specs first, then update `blight_spitter` hitbox (`ZOMBIE_HITBOX_BOUNDS`), collision radius (`collisionRadiusPx`), ground shadow, and HP bar (`barWidth`, `headOffsetY`) in code to match the `0.60` visual size.
+
 **Import recipe** (not part of the prompt; used by `npm run art:import -- 5`)
 
 ```json
@@ -310,6 +345,24 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Check in the result:** feet on one line in all rows, same height everywhere, silhouette recognisable at thumbnail size next to the Shambler, no pink fringe.
 
+**Attempt 1 (Rejected, 2026-12-25):** `docs/art-samples/candidates/order-6-attempt-1.jpg` (`864x1152`, `3:4`). Technically clean (`qa_candidate.ps1`: `none` edge warnings, raw feet spread 0–2 px; `art:import --try`: `PASS`, 0 `FAIL`, 0 `NOTE`, 0 magenta/pink fringe; heights `133–136 px`, widths R1 `94–98 px` / R4 `96–97 px`, margins `L/R=15..28`, `T=16..19`, `B=8`). Strong armour/chains/grave-slab design praised by user. **Rejected for targeted Attempt 2 polish because:** (1) the cracked stone tombstone on its back is **not visible when facing front (Row 1)**; (2) `R3C2` duplicated `R3C4`/`flip(R2C4)` instead of mirroring `R2C2` (IoU `83.5%` vs `R2C2`, `97.3%` vs `R2C4`; `R3C2`–`R3C4` silhouette diff `4.2%` vs `R2C2`–`R2C4` `10.0%`), losing Row 2's full arm alternation; (3) minor hanging wrist chain drift across frames (`R1C1` both wrists, `C2`/`C4` viewer-left, `C3` viewer-right; `R4C2` viewer-right vs others viewer-left) and slight grave-slab tilt shift in `R4C3`.
+
+**Attempt 2 fix (prompt & blueprint):**
+- **Blueprint:** `docs/art-samples/work/order-6-v2/blueprint_brute_v2.png` (`1920x2560`, `4x4`, magenta), tall/broad dashed safe-zone box `X=30..450`, `Y=36..595` (`105x140 native px`, feet baseline `93.0%`, ~`9 native px` raw / `12 native px` placed headroom above the tombstone crest).
+- **Attach 3 positive refs (in order):** (1) `public/assets/sprites/zombie_shambler_spritesheet.png` (style/palette/4-row layout anchor), (2) `docs/art-samples/candidates/order-6-attempt-1.jpg` (approved heavy rusted pauldrons, broken chains, and cracked stone grave slab design to keep), and (3) `blueprint_brute_v2.png`. Do **NOT** attach `ref_zombie_shambler_spritesheet.jpg`.
+- **Prompt changes:** preserve Attempt 1's armour/chains/slab design and apply 3 fixes: (a) **raise the cracked stone grave slab** on its back slightly so its weathered arched top clearly rises behind the shoulders and head in **Row 1 (front view)** too, staying strictly inside the top dashed box margin (`>= 8 native px` headroom); (b) enforce strict column-for-column horizontal mirroring between Row 2 and Row 3 so **`R3C2` mirrors `R2C2`** (preserving Row 2's full alternating arm swing); (c) keep hanging wrist chains consistent on both wrists or the same side across all frames.
+
+**Attempt 2 (Sampled, 2026-12-25):** `docs/art-samples/candidates/order-6-attempt-2.jpg` (`864x1152`, `3:4`). Previews: `docs/art-samples/work/order-6-v2/qa_sheet.png`, `docs/art-samples/work/order-6/import/compare.png`, `docs/art-samples/work/order-6/import/walk.gif`, `docs/art-samples/work/order-6-v2/r2_vs_r3_mirror.png`, `docs/art-samples/work/true_scale_lineup_v2.png`.
+- **Automated checks:** `qa_candidate.ps1`: `Edge-touching warnings: none`, raw feet baseline Y range R1 `153..154` (`1 px`), R2 `154..155` (`1 px`), R3 `153..155` (`2 px`), R4 `153..153` (`0 px`). `npm run art:import -- 6 --try docs/art-samples/candidates/order-6-attempt-2.jpg`: `art:import PASS: candidate only, no game file was changed` (`0 FAIL`, `0 NOTE`, exit `0`). Chroma: `residue(>13)=0 px`, `softPinkFringe(>35)=0 px`.
+- **Measurements:** placed heights `134..143 px` (R1 `142..143`, R2 `135..136`, R3 `135..136`, R4 `134..135`), widths R1 `94..98`, R2 `82..90`, R3 `82..86`, R4 `96..98`, min margins `L=15, R=14, T=9, B=8`, raw feet spread R1 `0.0`, R2 `0.6`, R3 `0.6`, R4 `0.6 px`, raw top R1 `11.7..12.2 px` / R2–R4 `19.4 px`. R2 vs `flipX(R3)` IoU: `C1 97.98%`, `C2 90.11%`, `C3 95.71%`, `C4 96.40%` (cross-check `R2C2` vs `flipX(R3C4)` `90.23%`, `R2C4` vs `flipX(R3C2)` **`96.31%`**). `C2↔C4` silhouette diff: R1 `3.96%`, R2 `10.02%`, R3 `4.00%`, R4 `3.84%` (`C1↔C3`: R1 `13.09%`, R2 `18.91%`, R3 `18.46%`, R4 `7.70%`). At `scale 0.80`: `78x115 px` front / `72x108 px` left.
+- **Visual audit & flaws:** Fixes 1 & 3 mostly **succeeded**: Attempt 1's armour/pauldrons/chains/slab kept intact; arched cracked stone slab now clearly rises behind head/shoulders in **all 4 Row 1 frames** (`T=9..10 px`, `>= 8 native px` headroom); Row 4 slab tilt is consistent across all 4 frames; dangling wrist chains appear consistently on **both wrists** in all R1 and R4 frames. Remaining flaws: (1) **`R3C2` still duplicated `flipX(R2C4)`** (`96.31%` IoU) instead of mirroring `R2C2` (`90.11%`), collapsing R3 `C2↔C4` diff to `4.00%` vs R2 `10.02%`; (2) minor side-profile wrist-chain drift in `R3C3` (extra dangling chain strand vs `R2C3`/`R3C1,C2,C4`) *(both flaws 1 & 2 can be fixed with 0 quota if user approves overwriting R3 with `flipX(R2)` during import)*; (3) Row 1 slab arches `~7–8 px` higher (`142..143 px`) than Rows 2–4 (`134..136 px`) and sits upright/centered in R1 vs diagonally tilted in R4; (4) subtle `C2↔C4` diffs in R1 (`3.96%`) and R4 (`3.84%`), though R4 alternates feet cleanly and R2 has strong arm swing (`10.02%`).
+
+**Approved & archived (2026-12-25):** `docs/art-references/ref_zombie_dread_brute_spritesheet.jpg` (`864x1152`, `3:4` JPEG; magenta `#FF00FF`; lossless archive of Attempt 2, SHA-256 `90CC11C1722F1ED08B55D4EE68542A564EE799AA78C40370A84D288554AFFBC6`). User approved Attempt 2 with the deterministic Row 3 mirror fix below.
+**Integration notes for Claude (`gk-art-brief` Part 2):**
+1. **Deterministic `R3 = flipX(R2)` mirror fix (user-approved):** Enable the same `import.mjs` row-mirroring recipe option as Order 5 so Row 3 (`R3C1..R3C4`) is generated from `flipX(Row 2)` (`R2C1..R2C4`) after keying/placement — restoring `100.00%` mirror IoU, preserving Row 2's `10.02%` `C2↔C4` arm swing (fixing `R3C2` duplicating `flipX(R2C4)`), and removing the stray dangling wrist chain in `R3C3`. Preview verified at `docs/art-samples/work/order-6-v2/walk_r3_fixed.gif`.
+2. Render at **`scale: 0.80`** in `zombieView.ts` (no tint; **`78x115 px` front / `72x108 px` left** at desktop zoom `1.0`; preview verified at `docs/art-samples/work/true_scale_lineup_v2_approved.png`).
+3. Update specs first, then update `dread_brute` hitbox (`ZOMBIE_HITBOX_BOUNDS`), collision radius (`DREAD_BRUTE_COLLISION_RADIUS_PX`), ground shadow, and HP bar (`barWidth`, `headOffsetY`) in code so hitboxes and collisions match the `0.80` visual size. Also check corridor clearance and the open item on wall-top shooting clearance.
+
 **Import recipe** (not part of the prompt; used by `npm run art:import -- 6`)
 
 ```json
@@ -348,7 +401,7 @@ Bottom row, left to right: (1) Reinforced Crypt: the tomb with heavy iron bands 
 
 Rules:
 - All graves have exactly the same outer footprint and position in their cell; only the content changes. The head is at the top.
-- The grave fills the full width of its cell except for about 6 px (native) on each side, and its full length. Gables and crosses may rise at the top but stay inside the cell.
+- The grave fills its cell except for about 6 px (native) of background on the left and right and about 4 px (native) at the top and bottom. Gables and crosses rise inside that space. Nothing touches the cell edge.
 - Graves become richer from tier to tier, but keep one stone colour family. Stone blocks have the same size as in image 1.
 - They must read as free-standing graves, never as a piece of wall.
 - No grass or earth outside the stone border. No characters, no zombies.
@@ -358,12 +411,26 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Check in the result:** same footprint in every cell, tiers 4 and 5 clearly better than tier 3, stone blocks the same size as in the approved picture.
 
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 7`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_graves_1x2.jpg",
+    "key": "magenta", "grid": [4, 2], "size": [128, 256],
+    "out": "public/assets/tiles/tile_grave_1x2_{name}.png",
+    "cells": ["empty", "t1", "t2", "t3", "t4", "t5", "consecrated", null],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  }
+]
+```
+
 ---
 ## Order 8: Large graves 2x2
 
 **Used for:** the big landmark graves, 2 by 2 squares. Now enlarged `1x1` art.
 **Becomes:** 7 images, `256x256 px` each, in `public/assets/tiles/`
-**Pre-flight:** pad to a `16:9` blueprint (`4x2` grid) via `prepare_order.ps1` so cells remain square without aspect distortion. **Depends on:** Order 7 `Approved`.
+**Pre-flight:** pad to a `16:9` blueprint (`4x2` grid) via `prepare_order.ps1` (`2048x1152`). Its cells are `512x576`; the art stays in the middle square of each cell, and the recipe's `scale` brings it back to full size. **Depends on:** Order 7 `Approved`.
 
 **Attach, in this order**
 1. `docs/art-references/ref_graves_spikes_decals.jpg` (the approved graves: style and steps between tiers)
@@ -378,13 +445,13 @@ Draw the seven graves of image 4 as large family graves, two squares wide and tw
 
 Style: dark-fantasy Victorian gothic hi-bit pixel art, matching the attached images exactly in pixel size, outline weight and shading. Crisp dark outlines (#14151a to #1d2028), painterly weathered stone, wood, iron and cloth, light from the upper left, hard edges. No blur, no anti-aliased haze, no half-transparent pixels, no new bright colours.
 
-Layout: landscape canvas 2048x1024, a grid of 4 columns and 2 rows, each cell 512x512 (256x256 at 2x enlargement).
+Layout: landscape canvas 2048x1152, a grid of 4 columns and 2 rows, each cell 512 wide and 576 high. Each grave stays inside the 512x512 square in the middle of its cell (256x256 at 2x enlargement); above and below it is only background.
 Top row, left to right: (1) empty plot: open rectangular grave pit with a low stone border and fresh dark earth inside; (2) Earth Grave: the same border with a full earth mound and a wooden cross at the head; (3) Stone Headstone: grass inside the border and an arched headstone at the head; (4) Stone Tomb: a closed stone slab with a small gothic gable at the head.
 Bottom row, left to right: (1) Reinforced Crypt: the tomb with heavy iron bands and corner bolts across the slab and a barred gable; (2) Hallowed Vault: the richest grave, pale stone, dull gold inlay and a small carved angel at the head; (3) Consecrated Grave: a stone tomb with a lit candle in the gable and a warm golden sacred sign glowing on the slab; (4) nothing, only background.
 
 Rules:
 - All graves have exactly the same outer footprint and position in their cell; only the content changes. The head is at the top.
-- The grave fills the full width of its cell except for about 6 px (native) on each side, and its full length. Gables and crosses may rise at the top but stay inside the cell.
+- The grave fills the middle square of its cell except for about 6 px (native) of background on every side. Gables and crosses rise inside that space. Nothing touches the edge of the square.
 - Graves become richer from tier to tier, but keep one stone colour family. Stone blocks have the same size as in image 1.
 - They must read as free-standing graves, never as a piece of wall.
 - No grass or earth outside the stone border. No characters, no zombies.
@@ -393,6 +460,20 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 ```
 
 **Check in the result:** same footprint in every cell, tiers 4 and 5 clearly better than tier 3, stone blocks the same size as in the approved picture. Compare with Order 7.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 8`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_graves_2x2.jpg",
+    "key": "magenta", "grid": [4, 2], "size": [256, 256], "scale": 1.125,
+    "out": "public/assets/tiles/tile_grave_2x2_{name}.png",
+    "cells": ["empty", "t1", "t2", "t3", "t4", "t5", "consecrated", null],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  }
+]
+```
 
 ---
 ## Order 9: Keeper shooting
@@ -469,6 +550,19 @@ Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in e
 
 **Check in the result:** is he clearly the same man as in the game? Spade and gun not cut off?
 
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 10`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_keeper_portrait.jpg",
+    "key": "cyan", "grid": [1, 1], "size": [256, 384],
+    "out": "public/assets/ui/{name}.png",
+    "cells": ["keeper_portrait"]
+  }
+]
+```
+
 ---
 ## Order 11: App icon
 
@@ -500,11 +594,213 @@ Background: the dark night sky described above, opaque to every edge. No text, n
 
 **Check in the result:** shrink it to thumb size: are headstone, spade and lantern still clear?
 
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 11`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_app_icon.jpg",
+    "key": "none", "grid": [1, 1], "size": [192, 192],
+    "out": "public/pwa-icon-{name}.png", "cells": ["192"]
+  },
+  {
+    "source": "docs/art-references/ref_app_icon.jpg",
+    "key": "none", "grid": [1, 1], "size": [512, 512],
+    "out": "public/pwa-icon-{name}.png", "cells": ["512"]
+  },
+  {
+    "source": "docs/art-references/ref_app_icon.jpg",
+    "key": "none", "grid": [1, 1], "size": [512, 512],
+    "out": "public/pwa-icon-{name}.png", "cells": ["maskable-512"]
+  }
+]
+```
+
 ---
 
 ## Order 12: Vertical ivy, Zone 1
 
-The full order is in [zone1-vertical-ivy/nano_banana_brief.md](zone1-vertical-ivy/nano_banana_brief.md), with its attachments in the same folder. **Pre-flight:** pad `source_strip.png` (`512x2048`, `1:4`) onto a native `9:16` magenta canvas via `prepare_order.ps1 -PadSource` before sending, so Nano Banana does not crop the wall ends.
+The full order is in [zone1-vertical-ivy/nano_banana_brief.md](zone1-vertical-ivy/nano_banana_brief.md), with its attachments in the same folder. **Pre-flight:** pad `source_strip.png` (`512x2048`, `1:4`) onto a native `9:16` magenta canvas via `prepare_order.ps1 -PadSource` before sending, so Nano Banana does not crop the wall ends. The recipe only cuts the strip into its 4 frames for the check and for later work; it changes nothing in the game.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 12`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_zone1_vertical_ivy.jpg",
+    "key": "magenta", "grid": [1, 4], "size": [128, 128], "scale": 2.25,
+    "out": "docs/art-samples/zone1-vertical-ivy/frames/{name}.png",
+    "cells": ["far_end", "middle_a", "middle_b", "near_end"],
+    "touchesEdge": ["far_end", "middle_a", "middle_b", "near_end"]
+  }
+]
+```
+
+---
+
+## Order 13: Skill effects: falling objects and impacts
+
+**Used for:** the six aimed skills at night. Code moves, turns and fades the pieces.
+**Becomes:** 16 sprites, `128x128 px` each, in `public/assets/fx/`
+
+**Attach, in this order**
+1. `public/assets/sprites/defense_lantern.png` (the lantern: iron, glass and flame colours)
+2. `public/assets/sprites/station_chapel_altar.png` (holy light and gold)
+3. *(prepared `4x4` `1:1` magenta blueprint grid from `prepare_order.ps1`)*
+
+**Prompt (paste as is)**
+
+```text
+Draw one sheet of 16 spell effect pieces for a gothic graveyard game, seen from the same slightly raised view as the attached game sprites. Objects fall from the sky and hit the ground.
+
+Style: dark-fantasy Victorian gothic hi-bit pixel art, matching the attached images exactly in pixel size, outline weight and shading. Crisp dark outlines (#14151a to #1d2028) on solid objects, hard edges, light from the upper left. Light, fire, smoke and sparks are solid pixel shapes in 3 to 4 flat tones, bright core to darker rim, without a dark outline. No blur, no soft glow, no anti-aliased haze, no half-transparent pixels, no new bright colours.
+
+Layout: square canvas 2048x2048, a 4x4 grid of equal 512x512 cells (each is 128x128 at 4x enlargement).
+Row 1, objects falling straight down, upright, centred: (1) a heavy pale-blue ghostly iron chain, vertical, with a sharp iron spike at its lower end; (2) a burning brass graveyard lantern, flames streaming upwards behind it; (3) one silver bullet, nose down, with a short straight steel-white streak above it; (4) a slim spear of pale gold light, point down.
+Row 2, the matching impacts on the ground, each a burst that opens upwards and to the sides from the lower middle of the cell: (1) stone splinters and pale-blue sparks around an iron spike stuck in the ground; (2) broken lantern glass, brass pieces and a splash of orange fire; (3) a small puff of grey dust with two or three silver sparks; (4) a crown of pale gold light shards.
+Row 3: (1) a loop of the same pale-blue chain lying around an invisible standing body, seen slightly from above, open in the middle; (2), (3) and (4) three animation frames of one low ground flame, orange with a pale yellow core, same base and width, different tongues.
+Row 4: (1) one large heavy lead bullet flying to the right, glowing orange at the back; (2) a burst of grey stone splinters and dust flying to the left; (3) one round puff of grey gunsmoke; (4) a horizontal beam of pale gold light, white core, uneven flickering edges, that touches the left and right cell edges.
+
+Rules:
+- One piece per cell, centred, filling about 80% of the cell and not touching the cell edge. Only the beam in row 4, cell 4 reaches the left and right edges, and its two ends match, so copies can be joined into one long beam.
+- Every piece must be recognisable at 48x48 px on dark cobblestones at night: strong silhouette, few details, clear contrast.
+- Pieces of one spell share the same colours: chains pale blue and iron, lantern orange and brass, bullets silver and grey, holy light pale gold.
+- No ground, no characters, no hands.
+
+Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells and in the holes inside the art. No pink or violet in the art. No cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+```
+
+**Check in the result:** do the falling objects and their impacts clearly belong together? Do the three flames stand on the same base? Do two copies of the beam join without a seam?
+
+**Integration notes for Claude:** the `beam` cell touches its edges on purpose (`touchesEdge`). The pillar of Divine Judgment is the beam turned upright and enlarged.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 13`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_fx_falling.jpg",
+    "key": "magenta", "grid": [4, 4], "size": [128, 128],
+    "out": "public/assets/fx/fx_{name}.png",
+    "cells": [
+      "chain_fall", "lantern_fall", "bullet_fall", "spear_fall",
+      "chain_hit", "lantern_hit", "bullet_hit", "spear_hit",
+      "chain_loop", "flame_1", "flame_2", "flame_3",
+      "heavy_bullet", "stone_burst", "smoke_puff", "beam"
+    ],
+    "touchesEdge": ["beam"],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  }
+]
+```
+
+---
+
+## Order 14: Skill effects: ground marks and rune ring
+
+**Used for:** what lies on the ground while a circle skill works, and the aiming preview.
+**Becomes:** 6 sprites, `512x512 px` each, in `public/assets/fx/`
+
+**Attach, in this order**
+1. `public/assets/tiles/tile_path_0.png` (the cobblestones the marks lie on)
+2. `public/assets/sprites/station_chapel_altar.png` (holy light and gold)
+3. *(prepared `3x2` `3:2` magenta blueprint grid from `prepare_order.ps1`)*
+
+**Prompt (paste as is)**
+
+```text
+Draw one sheet of 6 round ground marks for spells in a gothic graveyard game. They lie flat on the cobblestones of image 1 and are seen exactly from above.
+
+Style: dark-fantasy Victorian gothic hi-bit pixel art, matching the attached images exactly in pixel size, outline weight and shading. Crisp dark outlines (#14151a to #1d2028) on solid objects, hard edges, light from the upper left. Light, fire, smoke and sparks are solid pixel shapes in 3 to 4 flat tones, bright core to darker rim, without a dark outline. No blur, no soft glow, no anti-aliased haze, no half-transparent pixels, no new bright colours.
+
+Layout: landscape canvas 1536x1024, a grid of 3 columns and 2 rows, each cell 512x512.
+Row 1: (1) Hallowed Chains: thin pale-blue glowing cracks running outwards from the middle, with a few flat chain links between them; (2) Lantern Flare: scorched black earth patches with glowing orange embers and cracks; (3) Lead Tempest: many small scattered bullet holes with grey dust and short cracks, evenly spread.
+Row 2: (1) Divine Judgment: a pale gold sun mark, a small cross in the middle and broken rays outwards; (2) rune ring: one thin perfect circle line of worn, chipped bone-white stone with small simple carved marks along it, empty inside; (3) a small round crater with cracked stones, filling only the middle third of the cell.
+
+Rules:
+- Marks 1 to 4 are round, centred and fill 94% of the cell width. They are loose: large open gaps show the background through them, and towards the rim they break up into single cracks, embers, holes or rays. No closed outline, no filled disc.
+- The rune ring is an exact circle, centred, the same thickness all around, and its outer edge fills 94% of the cell width. The marks on it are plain strokes, not letters.
+- Seen exactly from above: circles, not ovals.
+- Calm enough that zombies standing on them stay easy to see.
+
+Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells and in the holes inside the art. No pink or violet in the art. No cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+```
+
+**Check in the result:** are the marks round and not oval? Is the rune ring a true circle of even thickness? Can you see much of the ground through marks 1 to 4?
+
+**Integration notes for Claude:** measure the real outer radius of `rune_ring` in the finished file and scale it to the skill radius, because the preview must show the exact hit area.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 14`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_fx_ground.jpg",
+    "key": "magenta", "grid": [3, 2], "size": [512, 512],
+    "out": "public/assets/fx/fx_{name}.png",
+    "cells": [
+      "mark_chains", "mark_flare", "mark_tempest",
+      "mark_judgment", "rune_ring", "crater"
+    ],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  }
+]
+```
+
+---
+
+## Order 15: Skill effects: the four older skills
+
+**Used for:** Shovel Sweep, Sanctuary Ward, Evade Roll and Fan Volley. Wait with this one until the user likes Orders 13 and 14 in the game.
+**Becomes:** 9 sprites, `256x256 px` each, in `public/assets/fx/`
+
+**Attach, in this order**
+1. `public/assets/sprites/keeper_spritesheet.png` (the Keeper: his size, spade and gun)
+2. the approved picture of Order 13, `docs/art-references/ref_fx_falling.jpg` (style and colours of the effects)
+3. *(prepared `3x3` `1:1` magenta blueprint grid from `prepare_order.ps1`)*
+
+**Prompt (paste as is)**
+
+```text
+Draw one sheet of 9 spell effect pieces for a gothic graveyard game, in exactly the style and colours of the effects in image 2.
+
+Style: dark-fantasy Victorian gothic hi-bit pixel art, matching the attached images exactly in pixel size, outline weight and shading. Crisp dark outlines (#14151a to #1d2028) on solid objects, hard edges, light from the upper left. Light, fire, smoke and sparks are solid pixel shapes in 3 to 4 flat tones, bright core to darker rim, without a dark outline. No blur, no soft glow, no anti-aliased haze, no half-transparent pixels, no new bright colours.
+
+Layout: square canvas 2304x2304, a 3x3 grid of equal 768x768 cells (each is 256x256 at 3x enlargement).
+Row 1, three animation frames of one wide spade swing, a curved steel-white slash opening to the right, about 140 degrees wide, seen from above: (1) the first third of the arc, thin; (2) the full arc, broad and bright, with flying clods of dark earth; (3) the arc breaking up into streaks and falling earth.
+Row 2, a holy shield around an invisible standing person, an upright oval made of pale gold and pale blue light lines with a small cross in the front, mostly open so the person stays visible: (1) whole; (2) the same shield with cracks; (3) the same shield bursting into shards.
+Row 3: (1) a muzzle burst of a revolver firing to the right, orange and pale yellow; (2) one silver bullet flying to the right with a short steel-white streak; (3) a low, wide puff of brown-grey dust kicked up from the ground.
+
+Rules:
+- One piece per cell, centred, filling about 80% of the cell, nothing touching the cell edge.
+- The three swings share the same centre point, at the left middle of the cell, and the same radius.
+- The three shields have the same size, position and lines; only cracks and shards are added.
+- No characters, no hands, no weapons, no ground.
+
+Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty cells and in the holes inside the art. No pink or violet in the art. No cast shadows on the background, no text, no numbers, no labels, no frames, no grid lines.
+```
+
+**Check in the result:** do the three swings turn around the same point? Is the shield open enough to see the Keeper inside?
+
+**Integration notes for Claude:** cells must keep their position, so do not centre them again on import.
+
+**Import recipe** (not part of the prompt; used by `npm run art:import -- 15`)
+
+```json
+[
+  {
+    "source": "docs/art-references/ref_fx_older_skills.jpg",
+    "key": "magenta", "grid": [3, 3], "size": [256, 256],
+    "out": "public/assets/fx/fx_{name}.png",
+    "cells": [
+      "sweep_1", "sweep_2", "sweep_3",
+      "ward", "ward_cracked", "ward_burst",
+      "muzzle", "bullet_fly", "dust"
+    ],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  }
+]
+```
 
 ---
 

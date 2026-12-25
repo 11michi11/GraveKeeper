@@ -80,19 +80,24 @@ async function convertPart(part, source) {
     }
     const pixels = place(cell, width, height, scale, offsetX, offsetY, key !== null);
     if (key) cleanUp(pixels, width, height, key, { kind, keepColours });
-    return [{ name, pixels, width, height, key, kind, keepColours, image, area, source: margins }];
+    const mayTouchEdge = part.touchesEdge?.includes(name) ?? false;
+    return [
+      { name, pixels, width, height, key, kind, keepColours, mayTouchEdge, image, area, source: margins },
+    ];
   });
 }
 
-function inspect({ name, pixels, width, height, key, kind, keepColours, source }) {
+function inspect({ name, pixels, width, height, key, kind, keepColours, mayTouchEdge, source }) {
   const margins = getMargins(pixels, width, height);
   if (!margins) return { problems: [`${name}: the cell is empty`], notes: [] };
   if (!key) return { problems: [], notes: [] };
   const problems = [];
   const notes = [];
-  if (Math.min(...Object.values(source)) === 0) problems.push(`${name}: the art touches the edge of its cell`);
-  const smallest = Math.min(...Object.values(margins));
-  if (smallest === 0) problems.push(`${name}: the art is cut off at the edge of the game file`);
+  if (!mayTouchEdge) {
+    if (Math.min(...Object.values(source)) === 0) problems.push(`${name}: the art touches the edge of its cell`);
+    const smallest = Math.min(...Object.values(margins));
+    if (smallest === 0) problems.push(`${name}: the art is cut off at the edge of the game file`);
+  }
   const residue = keepColours ? 0 : countResidue(pixels, key);
   if (residue > 0) problems.push(`${name}: ${residue} pixels still show the ${key} background`);
   if (kind === 'sheet' && Math.min(margins.left, margins.right, margins.top) < MIN_SHEET_MARGIN_PX) {

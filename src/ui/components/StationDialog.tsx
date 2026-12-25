@@ -264,34 +264,26 @@ function SanctumTab(props: ShopProps) {
         </div>
       ),
     },
-    {
-      id: 'altar',
-      name: 'Sacrificial Altar',
-      note: run.sacrificialAltarUnlocked ? 'Open' : 'Closed',
-      isAvailable: true,
-      description: 'Opens the altar in the Courtyard, where you can turn Relics into Faith.',
-      stats: `1 Relic gives ${SACRIFICIAL_ALTAR_CONFIG.faithPerRelic} Faith`,
-      actions: (
-        <div class="shop-actions">
-          <ActionButton {...props} label="Open" action={{ kind: 'unlock_sacrificial_altar' }} />
-        </div>
-      ),
-    },
   ];
   return <ItemPicker items={items} />;
 }
 
 function SacrificialAltar(props: ShopProps) {
   const { run } = props.dialog;
-  const { faithPerRelic, unlockFaithCost } = SACRIFICIAL_ALTAR_CONFIG;
+  const { faithPerRelic } = SACRIFICIAL_ALTAR_CONFIG;
   if (!run.sacrificialAltarUnlocked) {
     return (
-      <div class="shop-detail">
-        <p>
-          The altar is closed. Open it at the Chapel Altar for {unlockFaithCost} Faith, then turn
-          Relics into Faith here.
-        </p>
-      </div>
+      <>
+        <div class="shop-detail">
+          <p>
+            The altar is closed. Open it once, then turn Relics into Faith here: each Relic gives{' '}
+            {faithPerRelic} Faith.
+          </p>
+        </div>
+        <div class="shop-actions">
+          <ActionButton {...props} label="Open" action={{ kind: 'unlock_sacrificial_altar' }} />
+        </div>
+      </>
     );
   }
   const { relics } = run.wallet;

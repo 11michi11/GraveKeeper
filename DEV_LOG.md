@@ -108,6 +108,14 @@ Summary of Entries 1–39 (2026-12-18 to 2026-12-25). Details are in the [archiv
 
 ---
 
+## Entry 40 — 2026-12-25 · Milestone 5 Step 3b: Blacksmith and Inventory (IN PROGRESS)
+
+- The user accepted all proposals of step 3b: the 3 new rare spades, their bonuses and values, no upgrades for rare spades, and the shop prices of spikes and lanterns.
+- Part 1, altar: opened for 40 Faith at the Sacrificial Altar; removed from the Chapel Altar. New scenario `sacrificial-altar`.
+- Open: part 2 (rules and data), part 3 (inventory grid, item dialog, Blacksmith), part 4 (Keeper Screen).
+
+---
+
 ## Entry 39 — 2026-12-25 · Code Split S1–S3 and C1–C3 (DONE)
 
 - Goal: move code out of `GameplayScene.ts` and `NightCombatManager.ts` with no change in behaviour. One commit per step.

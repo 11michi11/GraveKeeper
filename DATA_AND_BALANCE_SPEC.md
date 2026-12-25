@@ -178,7 +178,7 @@ Dropped rarely by slain zombies. The Blacksmith never offers them for sale, but 
 | **Hellfire Blunderbuss** | Firearm | Pellets apply a 2s burn (`6 DPS`) and `+30%` knockback. |
 | **Sanctified Crossbow** | Firearm | Bolts pierce `+2` extra enemies and deal `+20%` holy bonus damage inside Lantern light. |
 
-**Rare spades** *(Approved 2026-12-25; built in Milestone 5 step 3b.)*: one variant for each spade level. It is used **instead of** the own spade, has the funeral time of its level minus `0.5 h`, and one extra bonus. Its level is fixed: it cannot be upgraded, so a better own spade can overtake it. It drops only once its Zone is open, and not again while it is owned or lies on the ground. *(Which bonus belongs to which level, the three new spades, and all values are Claude's proposal, to be confirmed.)*
+**Rare spades** *(Approved 2026-12-25; built in Milestone 5 step 3b.)*: one variant for each spade level. It is used **instead of** the own spade, has the funeral time of its level minus `0.5 h`, and one extra bonus. Its level is fixed: it cannot be upgraded, so a better own spade can overtake it. It drops only once its Zone is open, and not again while it is owned or lies on the ground.
 
 | Rare Spade | Variant of | Drops from Zone | Funeral | Bonus | Value |
 | :--- | :--- | :---: | :---: | :--- | :---: |
@@ -244,7 +244,7 @@ Players have **4 customizable skill slots**. **1 Martial** and **1 Spirit** skil
 ### 6.1 Free-Placed Defenses (Non-Pickable, With Durability)
 Once placed on an `ALLEY` square via the Daytime Building Bar, defenses **cannot be picked up**. They wear down during Night combat and are destroyed when durability reaches `0` (freeing the square again). Each spike and lantern is an item with its own level (`1–5`), and one level raises both of its numbers. The shop always sells exactly one version of each: level = `unlockedZone`. Held ones are upgraded one piece and one level at a time, up to `unlockedZone`; the cost is the difference between the two shop prices. Placed ones keep their level. *(Approved 2026-12-25; built in Milestone 5 step 3b.)* *(Until then the game has two separate upgrade tracks that apply to all defenses.)*
 
-| Shop price *(proposal, to be confirmed)* | Lv 1 | Lv 2 | Lv 3 | Lv 4 | Lv 5 |
+| Shop price | Lv 1 | Lv 2 | Lv 3 | Lv 4 | Lv 5 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Iron Spikes** | `35` | `55` | `80` | `110` | `145` |
 | **Lantern Post** | `50` | `75` | `105` | `140` | `180` |

@@ -13,6 +13,7 @@
   --accent-hp: #b83737;
   --accent-mana: #386cb8;
   --accent-danger: #9e2f38;
+  --border-in-use: #4d9fff;
 }
 
 @media (min-width: 901px) and (min-height: 501px) {
@@ -1403,12 +1404,6 @@ body {
   background: var(--accent-gold);
 }
 
-/* 6 goods stand as 3 + 3. */
-.shop-item:first-child:nth-last-child(6),
-.shop-item:first-child:nth-last-child(6) ~ .shop-item {
-  flex-basis: 30%;
-}
-
 .shop-item.is-unavailable {
   opacity: 0.55;
 }
@@ -1482,6 +1477,242 @@ body {
 
 .shop-slot {
   font-size: calc(11 * var(--u));
+}
+
+/* Blacksmith: tabs on the left, the inventory on the right, over the full safe width. */
+.is-full .dialog-card {
+  width: min(calc(900 * var(--u)), 100%);
+  height: min(calc(470 * var(--u)), 100%);
+}
+
+.is-full .dialog-body {
+  flex: 1 1 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.smithy {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: calc(8 * var(--u));
+  user-select: none;
+}
+
+.smithy-left,
+.smithy-right {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(3 * var(--u));
+  border: 2px solid transparent;
+  border-radius: calc(4 * var(--u));
+}
+
+.smithy-right {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(99, 88, 70, 0.55);
+}
+
+.smithy-left.is-drop-target,
+.smithy-right.is-drop-target {
+  border-color: var(--accent-gold);
+  border-style: dashed;
+  background: rgba(217, 174, 84, 0.1);
+}
+
+.smithy-left .shop-tabs {
+  flex: none;
+}
+
+.smithy-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.smithy-hint {
+  margin: auto 0;
+  color: var(--text-muted);
+  font-size: calc(12 * var(--u));
+  text-align: center;
+}
+
+.goods-grid,
+.inventory-grid {
+  display: grid;
+  gap: calc(4 * var(--u));
+  grid-auto-rows: calc(58 * var(--u));
+}
+
+.goods-grid {
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.inventory-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fill, minmax(calc(78 * var(--u)), 1fr));
+  align-content: start;
+  /* Room for the scroll bar, which lies over the content on phones. */
+  padding-right: calc(6 * var(--u));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-highlight) transparent;
+}
+
+.item-slot {
+  pointer-events: auto;
+  min-width: calc(44 * var(--u));
+  min-height: calc(44 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(2 * var(--u));
+  border: 2px solid var(--panel-border);
+  border-radius: calc(4 * var(--u));
+  background: #1b1f2b;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: calc(11 * var(--u));
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+}
+
+button.item-slot:hover {
+  background: #4d3f2c;
+}
+
+.item-slot.is-in-use {
+  border-color: var(--border-in-use);
+  box-shadow: inset 0 0 0 1px var(--border-in-use);
+}
+
+.item-slot.is-rare .item-name {
+  color: var(--accent-relic);
+}
+
+.item-slot.is-unavailable {
+  opacity: 0.5;
+}
+
+.item-note {
+  color: var(--text-muted);
+  font-size: calc(10 * var(--u));
+  font-weight: 600;
+}
+
+.upgrade-bench {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+}
+
+.upgrade-top {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+
+.upgrade-slot {
+  flex: none;
+  width: calc(88 * var(--u));
+  height: calc(62 * var(--u));
+  border-color: var(--accent-gold);
+}
+
+.upgrade-slot.is-empty {
+  border-style: dashed;
+  cursor: default;
+}
+
+.upgrade-text {
+  margin: 0;
+  font-size: calc(12 * var(--u));
+  line-height: 1.25;
+}
+
+.upgrade-stats {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+  font-size: calc(13 * var(--u));
+  text-align: center;
+}
+
+.upgrade-bench .shop-actions {
+  margin-top: auto;
+}
+
+.stat-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--u)) calc(12 * var(--u));
+  margin: 0;
+}
+
+.stat-next {
+  color: #8fdc7a;
+}
+
+/* A short reason over the lower edge, so nothing moves. */
+.smithy-notice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(6 * var(--u));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.smithy-notice span {
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  border: 2px solid var(--accent-danger);
+  border-radius: calc(4 * var(--u));
+  background: #12141c;
+  color: #ffd6da;
+  font-size: calc(13 * var(--u));
+  font-weight: 700;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+  padding: calc(6 * var(--u)) calc(10 * var(--u));
+  border: 2px solid var(--accent-gold);
+  border-radius: calc(4 * var(--u));
+  background: #2e2820;
+  color: var(--text-primary);
+  font-size: calc(12 * var(--u));
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 calc(6 * var(--u)) calc(16 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+
+.drag-ghost.is-returning {
+  opacity: 0.7;
+  transition: left 0.15s ease, top 0.15s ease;
+}
+
+/* The small dialog with one item, on top of a screen. */
+.is-item-dialog .dialog-card {
+  width: min(calc(320 * var(--u)), 92vw);
 }
 
 .dialog-detail-list {
@@ -1765,6 +1996,46 @@ body {
 
   .shop-tab {
     min-height: 40px;
+  }
+
+  .goods-grid,
+  .inventory-grid {
+    grid-auto-rows: 54px;
+  }
+
+  .smithy {
+    gap: 6px;
+  }
+
+  .smithy-left,
+  .smithy-right {
+    padding: 2px;
+  }
+
+  .item-slot {
+    padding: 1px;
+    font-size: 11px;
+  }
+
+  .item-note {
+    font-size: 10px;
+  }
+
+  .upgrade-bench {
+    gap: 4px;
+  }
+
+  .upgrade-slot {
+    height: 56px;
+  }
+
+  .upgrade-text {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .upgrade-stats {
+    font-size: 12px;
   }
 
   .shop-item {

@@ -67,15 +67,19 @@ function textOverflow(root: Element): Problem[] {
   return problems;
 }
 
+/** Checks the topmost dialog; the ones below it only for staying on the screen. */
 export function checkDialog(isTouch: boolean): Problem[] {
-  const backdrop = document.querySelector('.dialog-backdrop');
+  const backdrops = [...document.querySelectorAll('.dialog-backdrop')];
+  const backdrop = backdrops.at(-1);
   const card = backdrop?.querySelector('.dialog-card');
   if (!backdrop || !card) return [{ rule: 'missing', text: 'no dialog on screen' }];
   const problems: Problem[] = [];
 
-  const over = outside(card.getBoundingClientRect(), screenRect());
-  if (over > 0.5) {
-    problems.push({ rule: 'off-screen', text: `dialog is ${Math.ceil(over)} px off the screen` });
+  for (const each of backdrops) {
+    const over = outside(each.querySelector('.dialog-card')!.getBoundingClientRect(), screenRect());
+    if (over > 0.5) {
+      problems.push({ rule: 'off-screen', text: `dialog is ${Math.ceil(over)} px off the screen` });
+    }
   }
 
   // Only a long list of owned things may scroll; anything else hides content.

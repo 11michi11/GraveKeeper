@@ -13,8 +13,9 @@ import { getFuneralDurationHours } from '../../game/core/dayLoop';
 import { getDefenseCount } from '../../game/core/defenses';
 import { getEquippedGun, getMaxMana, resolveWeapon } from '../../game/core/gear';
 import { getSkillStats } from '../../game/core/skills';
+import { describeGun } from '../itemInfo';
 import { DialogFrame } from './DialogFrame';
-import { describeGun, ItemPicker, Tabs, type PickerItem } from './ItemPicker';
+import { ItemPicker, Tabs, type PickerItem } from './ItemPicker';
 
 interface PlayerDialogProps {
   dialog: Extract<ActiveDialog, { kind: 'player' }>;

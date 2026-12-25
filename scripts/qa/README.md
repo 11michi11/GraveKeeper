@@ -30,6 +30,8 @@ styles, combat, input or shop rules. They do not check balance, art or how the g
 - **A dialog, station or HUD situation:** one entry in `layout/states.ts`. New kinds of selectable
   elements need a loop in `walkDialog` (`layout/entry.tsx`); a new HUD group goes in `HUD_GROUPS`
   (`layout/checks.ts`).
+- **An action inside a dialog** (tap, drag, Esc): a check in `layout/interact.ts`, which drives the real
+  UI with the real shop rules.
 - **A scenario:** a new file in `sim/scenarios/` that exports a `Scenario` as default. It is found
   by its file name. `sim/harness.ts` has the helpers: `beginNight`, `spawn`, `placeKeeper`, `aim`,
   `input`, `step`, `check`, `equal`, `near`, `snapshot`.

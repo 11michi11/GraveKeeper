@@ -8,6 +8,8 @@ interface DialogFrameProps {
   title: string;
   subtitle?: string;
   wide?: boolean;
+  /** Extra class of the backdrop, to style one kind of dialog. */
+  className?: string;
   /** Shows the red X in the top right corner. Omit only when the player must pick an option. */
   onClose?: () => void;
   closeOnBackdrop?: boolean;
@@ -22,6 +24,7 @@ export function DialogFrame({
   title,
   subtitle,
   wide = false,
+  className,
   onClose,
   closeOnBackdrop = true,
   children,
@@ -31,7 +34,7 @@ export function DialogFrame({
 
   return (
     <div
-      class="dialog-backdrop"
+      class={`dialog-backdrop${className ? ` ${className}` : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={title}

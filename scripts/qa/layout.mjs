@@ -4,10 +4,10 @@ import { clearShots, runInBrowsers, saveShot } from './lib/pool.mjs';
 import { ALLOWED } from './layout/allow.mjs';
 
 const VIEWPORTS = [
-  { width: 568, height: 320, touch: true },
+  { width: 568, height: 320, touch: true, interact: true },
   { width: 667, height: 331, touch: true },
   { width: 832, height: 354, touch: true },
-  { width: 1280, height: 720, touch: false },
+  { width: 1280, height: 720, touch: false, interact: true },
   { width: 3440, height: 1277, touch: false },
 ];
 const MAX_LINES = 40;
@@ -41,6 +41,9 @@ const results = await runInBrowsers(
         const result = await browser.evaluate('window.qa.next()');
         if (!result) break;
         views++;
+        if (result.shot && shootAll) {
+          await saveShot(`layout-${size}-${state}--${result.shot}`, await browser.screenshot());
+        }
         if (!shot && (result.problems.length > 0 || shootAll)) {
           await saveShot(`layout-${size}-${state}`, await browser.screenshot());
           shot = true;
@@ -50,12 +53,21 @@ const results = await runInBrowsers(
         }
       }
     }
+    let actions = 0;
+    if (viewport.interact) {
+      const result = await browser.evaluate('window.qa.interact()');
+      actions = result.checks;
+      for (const text of result.failures) {
+        found.push({ size, state: 'blacksmith-actions', view: '', text });
+      }
+    }
     found.push(...browser.errors.map((text) => ({ size, state: 'run', view: '', text })));
-    return { found, views };
+    return { found, views, actions };
   },
   ({ width, height }, error) => ({
     found: [{ size: `${width}x${height}`, state: 'run', view: '', text: error.message }],
     views: 0,
+    actions: 0,
   }),
 )
   .catch((error) => {
@@ -88,9 +100,10 @@ for (const entry of ALLOWED.filter((item) => !used.has(item))) {
 }
 
 const views = results.reduce((sum, result) => sum + result.views, 0);
+const actions = results.reduce((sum, result) => sum + result.actions, 0);
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
 const allowed = used.size > 0 ? `, ${used.size} allow-list entries in use` : '';
 console.log(
-  `qa:layout ${failures.size === 0 ? 'PASS' : `FAIL (${failures.size})`}: ${views} views on ${VIEWPORTS.length} screen sizes${allowed}, ${seconds} s`,
+  `qa:layout ${failures.size === 0 ? 'PASS' : `FAIL (${failures.size})`}: ${views} views on ${VIEWPORTS.length} screen sizes, ${actions} action checks${allowed}, ${seconds} s`,
 );
 process.exitCode = failures.size === 0 ? 0 : 1;

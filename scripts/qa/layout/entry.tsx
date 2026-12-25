@@ -4,11 +4,14 @@ import { GameBridge } from '../../../src/bridge';
 import '../../../src/ui/styles.css';
 import { App } from '../../../src/ui/App';
 import { checkDialog, checkHud, type Problem } from './checks';
-import { baseHud, dialogStates, hudStates } from './states';
+import { createDrag, runInteractions } from './interact';
+import { baseHud, blacksmithSample, dialogStates, hudStates } from './states';
 
 interface View {
   view: string;
   problems: Problem[];
+  /** Saves an extra picture of this view under this name. */
+  shot?: string;
 }
 
 const bridge = new GameBridge();
@@ -26,6 +29,76 @@ async function select(selector: string, index: number): Promise<string> {
   element.click();
   await settle();
   return (element.firstElementChild ?? element).textContent!.trim();
+}
+
+const one = (selector: string) => document.querySelector<HTMLElement>(selector);
+
+async function tap(selector: string | HTMLElement | null) {
+  (typeof selector === 'string' ? one(selector) : selector)?.click();
+  await settle();
+}
+
+/** Both tabs, the item dialog of every good and item, and the slot with each upgradable item. */
+async function* walkBlacksmith(isTouch: boolean): AsyncGenerator<View> {
+  const shots = new Set<string>();
+  const measure = (view: string, shot?: string): View => {
+    const isNew = shot !== undefined && !shots.has(shot);
+    if (isNew) shots.add(shot);
+    return { view, problems: checkDialog(isTouch), shot: isNew ? shot : undefined };
+  };
+  const nameIn = (element: HTMLElement) => element.querySelector('.item-name')!.textContent!;
+  const keys = () => all('[data-item]').map((element) => element.dataset.item!);
+  const closeItem = () => tap('.is-item-dialog .dialog-close-btn');
+
+  yield measure('Shop', 'shop');
+  for (let index = 0; index < all('[data-good]').length; index++) {
+    const name = nameIn(all('[data-good]')[index]!);
+    await tap(all('[data-good]')[index]!);
+    yield measure(`Shop › buy ${name}`, `buy-${name}`);
+    await closeItem();
+  }
+  for (const key of keys()) {
+    await tap(`[data-item="${key}"]`);
+    yield measure(`Shop › ${key}`, `item-${key.split(':')[0]}`);
+    const sell = one('.is-item-dialog .shop-action') as HTMLButtonElement;
+    // Only guns and spades ask; a supply would be sold by this tap.
+    if (!sell.disabled && /^(gun|rare_spade)/.test(key)) {
+      await tap(sell);
+      yield measure(`Shop › ${key} › selling`, 'selling');
+    }
+    await closeItem();
+  }
+
+  await tap(all('.shop-tab')[1]!);
+  yield measure('Upgrade', 'upgrade-empty');
+  for (const key of keys()) {
+    await tap(`[data-item="${key}"]`);
+    yield measure(`Upgrade › ${key}`, `upgrade-dialog-${key.split(':')[0]}`);
+    const enter = one('.is-item-dialog .shop-action') as HTMLButtonElement;
+    if (enter.disabled) {
+      await closeItem();
+      continue;
+    }
+    await tap(enter);
+    yield measure(`Upgrade › slot ${key}`, `upgrade-slot-${key.split(':')[0]}`);
+    await tap('button.upgrade-slot');
+  }
+
+  // For the pictures: a drag under way, and the reason of a refused one.
+  if (!isTouch) {
+    await tap(all('.shop-tab')[0]!);
+    const drag = createDrag(settle);
+    await drag(all('[data-item]')[0]!, one('.smithy-left')!, 'mouse', false);
+    yield measure('dragging', 'dragging');
+    window.dispatchEvent(new Event('blur'));
+    await settle();
+    await drag(all('[data-item]')[0]!, one('.smithy-left')!);
+    await closeItem();
+  }
+  await tap(all('.shop-tab')[0]!);
+  const revolver = all('[data-item]').find((element) => nameIn(element) === 'Revolver')!;
+  await createDrag(settle)(revolver, one('.smithy-left')!);
+  yield measure('refused drag', 'refused');
 }
 
 /** Clicks through tabs, gear slots, items and choices; yields every resulting view. */
@@ -70,7 +143,7 @@ async function* walk(name: string, isTouch: boolean): AsyncGenerator<View> {
   bridge.updateHud({ ...baseHud(), inputMode: isTouch ? 'touch' : 'desktop' });
   bridge.setDialog(dialogs[name]!);
   await settle();
-  yield* walkDialog(isTouch);
+  yield* one('.smithy') ? walkBlacksmith(isTouch) : walkDialog(isTouch);
 }
 
 // Opening animations would otherwise be measured half way.
@@ -86,6 +159,10 @@ let views: AsyncGenerator<View> | null = null;
 (window as any).qa = {
   names: [...Object.keys(dialogs), ...Object.keys(huds)],
   isTouchDevice: () => matchMedia('(pointer: coarse)').matches,
+  async interact() {
+    bridge.updateHud(baseHud());
+    return runInteractions(bridge, blacksmithSample(), settle);
+  },
   open(name: string, isTouch: boolean) {
     views = walk(name, isTouch);
   },

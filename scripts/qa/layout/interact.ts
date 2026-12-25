@@ -1,0 +1,250 @@
+/** Drives the real Blacksmith: taps, Esc, the upgrade slot and mouse drag and drop. */
+import type { ActiveDialog, GameBridge, GameIntent } from '../../../src/bridge';
+import { applyShopAction } from '../../../src/game/core/shop';
+
+type Station = Extract<ActiveDialog, { kind: 'station' }>;
+
+const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector);
+const item = (key: string) => find<HTMLButtonElement>(`[data-item="${key}"]`);
+const good = (name: string) => find<HTMLButtonElement>(`[data-good="${name}"]`);
+
+function pointer(target: Element, type: string, pointerType: string, x: number, y: number) {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerType,
+      button: 0,
+      clientX: x,
+      clientY: y,
+    }),
+  );
+}
+
+function center(element: Element) {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { x: left + width / 2, y: top + height / 2 };
+}
+
+/** Presses on `from`, moves to `to` and lets go there. */
+export function createDrag(settle: () => Promise<void>) {
+  return async function drag(
+    from: Element,
+    to: Element | { x: number; y: number },
+    pointerType = 'mouse',
+    release = true,
+  ) {
+    from.scrollIntoView({ block: 'nearest' });
+    const start = center(from);
+    pointer(from, 'pointerdown', pointerType, start.x, start.y);
+    const end = to instanceof Element ? center(to) : to;
+    const target = document.elementFromPoint(end.x, end.y) ?? document.body;
+    pointer(target, 'pointermove', pointerType, end.x, end.y);
+    await settle();
+    if (!release) return;
+    pointer(target, 'pointerup', pointerType, end.x, end.y);
+    // A browser clicks after a mouse drag; that click must not open anything.
+    if (pointerType === 'mouse') {
+      from.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    }
+    await settle();
+  };
+}
+
+export async function runInteractions(
+  bridge: GameBridge,
+  sample: Station,
+  settle: () => Promise<void>,
+): Promise<{ checks: number; failures: string[] }> {
+  const failures: string[] = [];
+  let checks = 0;
+  const check = (what: string, ok: boolean) => {
+    checks++;
+    if (!ok) failures.push(what);
+  };
+  const run = () => (bridge.getState().activeDialog as Station).run;
+  const station = () => find('.smithy');
+  const itemDialog = () => find('.is-item-dialog');
+  const slot = () => find('button.upgrade-slot');
+  const notice = () => find('.smithy-notice')?.textContent ?? '';
+  const click = async (element: HTMLElement | null, what: string) => {
+    if (!element) {
+      check(`${what} is there`, false);
+      return;
+    }
+    element.click();
+    await settle();
+  };
+  const action = () => find<HTMLButtonElement>('.is-item-dialog .shop-action');
+  const closeItem = () => click(find('.is-item-dialog .dialog-close-btn'), 'the red X');
+  const tab = (index: number) =>
+    click(document.querySelectorAll<HTMLElement>('.smithy .shop-tab')[index] ?? null, 'the tab');
+  const escape = async (target: Element = document.body) => {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await settle();
+  };
+  const open = async (patch: Partial<Station['run']> = {}) => {
+    bridge.setDialog(null);
+    await settle();
+    bridge.setDialog({ ...sample, run: { ...sample.run, ...patch } });
+    await settle();
+  };
+  const dragFrom = createDrag(settle);
+  const drag = async (from: Element | null, ...rest: [Element | { x: number; y: number }, string?, boolean?]) => {
+    if (from) await dragFrom(from, ...rest);
+    else check('the thing to drag is there', false);
+  };
+  const left = () => find('.smithy-left')!;
+  const right = () => find('.smithy-right')!;
+
+  const stopIntents = bridge.onIntent((intent: GameIntent) => {
+    if (intent.type !== 'SHOP_ACTION') return;
+    const dialog = bridge.getState().activeDialog as Station;
+    const result = applyShopAction(dialog.run, intent.action, dialog.unlockedZone);
+    if (result.ok) bridge.setDialog({ ...dialog, run: result.state });
+  });
+  // Stands for the game's own `Esc` listener on the window.
+  let gameSawEscape = 0;
+  const gameListener = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') gameSawEscape++;
+  };
+  window.addEventListener('keydown', gameListener);
+
+  // Taps.
+  await open();
+  let { gold } = run().wallet;
+  await click(good('HP Potion'), 'the HP Potion good');
+  await click(action(), 'Buy');
+  check('buy by tap adds a potion', run().potions.hp === 3);
+  check('buy by tap takes 25 Gold', run().wallet.gold === gold - 25);
+  check('the dialog stays open after buying a supply', itemDialog() !== null);
+  await closeItem();
+  check('the red X closes only the item dialog', itemDialog() === null && station() !== null);
+
+  await click(item('potion:hp'), 'the potion');
+  await click(action(), 'Sell');
+  check('a supply sells at once', run().potions.hp === 2);
+  check('the dialog stays open while the stack lasts', itemDialog() !== null);
+  await click(action(), 'Sell');
+  await click(action(), 'Sell');
+  check('the dialog closes with the last piece', run().potions.hp === 0 && itemDialog() === null);
+
+  gold = run().wallet.gold;
+  await click(item('gun:2'), 'the bought gun');
+  await click(action(), 'Sell');
+  check('a gun is not sold by the first tap', run().guns.length === 2);
+  check('the button asks first', action()?.textContent === 'Sell for 80 Gold?');
+  await click(action(), 'the confirm');
+  check('the second tap sells the gun', run().guns.length === 1 && run().wallet.gold === gold + 80);
+  check('the dialog closes after a gun sale', itemDialog() === null);
+
+  await click(item('gun:1'), 'the Revolver');
+  check('a starting item cannot be sold', action()?.disabled === true);
+  gameSawEscape = 0;
+  await escape();
+  check('Esc closes the item dialog only', itemDialog() === null && station() !== null);
+  check('the game does not see that Esc', gameSawEscape === 0);
+  await escape();
+  check('the next Esc closes the screen', station() === null);
+
+  await open();
+  await click(good('Blunderbuss'), 'the Blunderbuss good');
+  await click(action(), 'Buy');
+  check('the dialog closes after buying a gun', run().guns.length === 3 && itemDialog() === null);
+
+  // The upgrade slot.
+  await open();
+  await tab(1);
+  await click(item('gun:1'), 'the Revolver');
+  await click(action(), 'Upgrade');
+  check('the item moves into the slot', slot()?.textContent?.includes('Revolver') === true);
+  check('the slotted item leaves the grid', item('gun:1') === null && itemDialog() === null);
+  await click(item('own_spade'), 'the own spade');
+  await click(action(), 'Upgrade');
+  check('a second item swaps with it', item('gun:1') !== null && item('own_spade') === null);
+  await click(find('.upgrade-bench .shop-action'), 'Upgrade');
+  check('the own spade upgrades while a rare spade is in use', run().funeralToolLevel === 1);
+  check('it stays in the slot', slot()?.textContent?.includes('Iron Spade') === true);
+  await click(slot(), 'the slot');
+  check('tapping the slot takes the item out', slot() === null && item('own_spade') !== null);
+
+  await click(item('potion:hp'), 'the potion');
+  check('a potion cannot enter the slot', action()?.disabled === true);
+  await closeItem();
+
+  await click(item('defense:iron_spikes:1'), 'the spikes');
+  await click(action(), 'Upgrade');
+  check('one piece leaves the stack', !item('defense:iron_spikes:1')?.textContent?.includes('×'));
+  await click(find('.upgrade-bench .shop-action'), 'Upgrade');
+  check('that piece gains a level', run().defenseInventory.iron_spikes.join() === '1,1,0,0,0');
+  check('the slot shows the new level', slot()?.textContent?.includes('Lv 2') === true);
+  await tab(0);
+  await tab(1);
+  check('changing the tab clears the slot', slot() === null);
+
+  // Mouse drag and drop.
+  await open();
+  gold = run().wallet.gold;
+  await drag(good('HP Potion'), right());
+  check('dragging a good to the inventory buys one', run().potions.hp === 3);
+  check('a drag opens no dialog', itemDialog() === null);
+  await drag(item('potion:hp'), left());
+  check('dragging a supply to the shop sells one', run().potions.hp === 2 && itemDialog() === null);
+  await drag(item('gun:2'), left());
+  check('a dragged gun is not sold at once', run().guns.length === 2);
+  check('a dragged gun asks first', action()?.textContent === 'Sell for 80 Gold?');
+  await closeItem();
+
+  const refused = async (what: string, from: Element | null, to: Element, reason: string) => {
+    const before = JSON.stringify([run().wallet, run().guns, run().potions, run().ownedRareTools]);
+    await drag(from, to);
+    const after = JSON.stringify([run().wallet, run().guns, run().potions, run().ownedRareTools]);
+    check(`${what}: nothing changes`, before === after && itemDialog() === null);
+    check(`${what}: says "${reason}" (got "${notice()}")`, notice() === reason);
+  };
+  await refused('selling the Revolver', item('gun:1'), left(), 'Cannot be sold');
+  await refused('selling a spade in use', item('rare_spade:blessed_spade'), left(), 'In use');
+  await refused('buying a locked gun', good('Crossbow'), right(), 'Opens in Zone 3');
+  await tab(1);
+  await refused('slotting a potion', item('potion:hp'), left(), 'Cannot be upgraded');
+  await drag(item('gun:2'), left());
+  check('dragging an item to the bench slots it', slot() !== null && item('gun:2') === null);
+  await drag(slot(), right());
+  check('dragging the slot item back takes it out', slot() === null && item('gun:2') !== null);
+  await open({ wallet: { ...sample.run.wallet, gold: 0 } });
+  await refused('buying without money', good('HP Potion'), right(), 'Not enough Gold');
+
+  await open();
+  await drag(good('HP Potion'), { x: 2, y: 2 });
+  check('a drop beside the screen closes nothing', station() !== null && run().potions.hp === 2);
+  await drag(good('HP Potion'), right(), 'mouse', false);
+  check('a ghost follows the pointer', find('.drag-ghost') !== null);
+  await escape();
+  check('Esc during a drag cancels only the drag', find('.drag-ghost') === null && station() !== null);
+  pointer(right(), 'pointerup', 'mouse', center(right()).x, center(right()).y);
+  await settle();
+  check('a cancelled drag buys nothing', run().potions.hp === 2);
+
+  // Touch has taps only.
+  await open();
+  const before = JSON.stringify([run().wallet, run().potions]);
+  await drag(good('HP Potion'), right(), 'touch');
+  await drag(item('potion:hp'), left(), 'touch');
+  await drag(item('gun:2'), left(), 'touch');
+  check(
+    'touch gestures do nothing',
+    JSON.stringify([run().wallet, run().potions]) === before &&
+      itemDialog() === null &&
+      find('.drag-ghost') === null &&
+      notice() === '',
+  );
+
+  window.removeEventListener('keydown', gameListener);
+  stopIntents();
+  bridge.setDialog(null);
+  await settle();
+  return { checks, failures };
+}

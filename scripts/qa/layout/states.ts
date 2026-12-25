@@ -112,6 +112,27 @@ const STATIONS = [
   ['sacrificial_altar', 'Sacrificial Altar'],
 ] as const;
 
+/** A small run for the Blacksmith actions: Zone 2, two guns, supplies and a rare spade in use. */
+export function blacksmithSample(): Extract<Dialog, { kind: 'station' }> {
+  const run = buy(
+    { ...collectRareItem(createInitialDayState(), 'blessed_spade') },
+    { kind: 'buy_weapon', weaponId: 'blunderbuss' },
+  );
+  return {
+    kind: 'station',
+    stationId: 'blacksmith',
+    title: 'Blacksmith',
+    unlockedZone: 2,
+    run: {
+      ...run,
+      equippedRareTool: 'blessed_spade',
+      potions: { hp: 2, mana: 0 },
+      defenseInventory: { iron_spikes: [2, 0, 0, 0, 0], lantern_post: [0, 0, 0, 0, 0] },
+      wallet: { gold: 1000, faith: 0, relics: 0 },
+    },
+  };
+}
+
 export function dialogStates(): Record<string, Dialog> {
   const rich = richRun();
   const stations = STATIONS.flatMap(([stationId, title]) =>
@@ -172,6 +193,17 @@ export function dialogStates(): Record<string, Dialog> {
       detailLines: ['100 unconsecrated graves will rise at night.'],
     },
     ...Object.fromEntries(stations),
+    // Longest spade name, last levels, closed next levels and no money.
+    'blacksmith-late': {
+      ...blacksmithSample(),
+      run: {
+        ...blacksmithSample().run,
+        funeralToolLevel: 4,
+        equippedRareTool: null,
+        guns: [...blacksmithSample().run.guns, { id: 3, weaponId: 'revolver', level: 5 }],
+        wallet: { gold: 0, faith: 0, relics: 0 },
+      },
+    },
     'keeper-day-new-run': player(createInitialDayState(), true),
     'keeper-day-rich': player(rich, true),
     'keeper-night-new-run': player(createInitialDayState(), false),

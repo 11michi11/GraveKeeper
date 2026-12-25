@@ -1,218 +1,20 @@
-import { useState } from 'preact/hooks';
-import type { ActiveDialog, GameBridge } from '../../bridge';
+import type { ActiveDialog } from '../../bridge';
 import {
-  DEFENSES,
-  FIREARMS,
-  FUNERAL_TOOLS,
   KEEPER_BASE_STATS,
-  POTIONS,
   SACRIFICIAL_ALTAR_CONFIG,
   SKILL_LIST,
-  TILE_SIZE,
-  type DefenseType,
-  type ItemRef,
-  type ShopAction,
   type SkillBranch,
 } from '../../data';
-import {
-  getDefenseCount,
-  getDefenseMaxDurability,
-  getDefensePower,
-  getHighestDefenseLevel,
-} from '../../game/core/defenses';
-import { getEquippedGun, getMaxMana } from '../../game/core/gear';
-import { getSellPrice } from '../../game/core/inventory';
-import { formatPrice, getShopQuote } from '../../game/core/shop';
+import { getMaxMana } from '../../game/core/gear';
+import { ActionButton, type ShopProps as BaseShopProps } from './ActionButton';
+import { BlacksmithDialog } from './BlacksmithDialog';
 import { DialogFrame } from './DialogFrame';
-import { describeGun, ItemPicker, Tabs, type PickerItem } from './ItemPicker';
+import { ItemPicker, Tabs, type PickerItem } from './ItemPicker';
 
 type StationDialogData = Extract<ActiveDialog, { kind: 'station' }>;
 
-interface ShopProps {
+interface ShopProps extends BaseShopProps {
   dialog: StationDialogData;
-  bridge: GameBridge;
-}
-
-const GUNS_FOR_SALE = ['blunderbuss', 'crossbow'] as const;
-
-/** Button that performs one station action in one tap and shows its price or why it is blocked. */
-function ActionButton({
-  dialog,
-  bridge,
-  action,
-  label,
-}: ShopProps & { action: ShopAction; label: string }) {
-  const quote = getShopQuote(dialog.run, action, dialog.unlockedZone);
-  const priceTone = quote.canAfford ? `is-${quote.currency}` : 'is-short';
-  return (
-    <button
-      type="button"
-      class="shop-action"
-      disabled={quote.blocked !== null || !quote.canAfford}
-      onClick={() => bridge.dispatchIntent({ type: 'SHOP_ACTION', action })}
-    >
-      <span>{quote.blocked ?? label}</span>
-      {quote.blocked === null && quote.cost > 0 && (
-        <span class={`shop-price ${priceTone}`}>{formatPrice(quote)}</span>
-      )}
-    </button>
-  );
-}
-
-/** Selling cannot be undone, so it takes a second tap. */
-function SellButton({ dialog, bridge, item }: ShopProps & { item: ItemRef }) {
-  const [isAsking, setIsAsking] = useState(false);
-  const action: ShopAction = { kind: 'sell_item', item };
-  const { blocked } = getShopQuote(dialog.run, action, dialog.unlockedZone);
-  const gold = getSellPrice(dialog.run, item);
-  return (
-    <button
-      type="button"
-      class={`shop-action${isAsking ? ' is-asking' : ''}`}
-      disabled={blocked !== null}
-      onClick={() =>
-        isAsking ? bridge.dispatchIntent({ type: 'SHOP_ACTION', action }) : setIsAsking(true)
-      }
-    >
-      {isAsking ? (
-        <span>Sell for {gold} Gold?</span>
-      ) : (
-        <>
-          <span>{blocked ?? 'Sell'}</span>
-          {blocked === null && <span class="shop-price is-gold">+{gold} Gold</span>}
-        </>
-      )}
-    </button>
-  );
-}
-
-function GunsTab(props: ShopProps) {
-  const { run, unlockedZone } = props.dialog;
-  const equippedId = getEquippedGun(run).id;
-  const forSale = GUNS_FOR_SALE.map((weaponId): PickerItem => {
-    const { unlockZone, buyCost } = FIREARMS[weaponId];
-    const isOpen = unlockZone <= unlockedZone;
-    return {
-      ...describeGun(weaponId, 1),
-      id: weaponId,
-      note: isOpen ? `Buy: ${buyCost} Gold` : `Zone ${unlockZone}`,
-      isAvailable: isOpen,
-      actions: (
-        <div class="shop-actions">
-          <ActionButton {...props} label="Buy" action={{ kind: 'buy_weapon', weaponId }} />
-        </div>
-      ),
-    };
-  });
-  const owned = run.guns.map(
-    (gun): PickerItem => ({
-      ...describeGun(gun.weaponId, gun.level),
-      id: String(gun.id),
-      note: `Lv ${gun.level}${gun.id === equippedId ? ' · In use' : ''}`,
-      isAvailable: true,
-      actions: (
-        <div class="shop-actions">
-          <ActionButton
-            {...props}
-            label={`Upgrade to Lv ${gun.level + 1}`}
-            action={{ kind: 'upgrade_item', item: { kind: 'gun', gunId: gun.id } }}
-          />
-          <SellButton
-            key={`${gun.id}:${gun.level}`}
-            {...props}
-            item={{ kind: 'gun', gunId: gun.id }}
-          />
-        </div>
-      ),
-    }),
-  );
-  return <ItemPicker items={[...forSale, ...owned]} initialId={String(equippedId)} isLongList />;
-}
-
-function SpadesTab(props: ShopProps) {
-  const { run } = props.dialog;
-  const spade = FUNERAL_TOOLS[run.funeralToolLevel]!;
-  const next = FUNERAL_TOOLS[run.funeralToolLevel + 1];
-  const items: PickerItem[] = [
-    {
-      id: 'spade',
-      name: spade.name,
-      note: `Lv ${spade.level}`,
-      isAvailable: true,
-      description: 'A better spade makes every funeral shorter, so more fit into one day.',
-      stats: `Funeral ${spade.hoursPerFuneral} h${
-        next ? ` · Next: ${next.name}, ${next.hoursPerFuneral} h` : ''
-      }`,
-      actions: (
-        <div class="shop-actions">
-          <ActionButton
-            {...props}
-            label={`Upgrade to Lv ${spade.level + 1}`}
-            action={{ kind: 'upgrade_item', item: { kind: 'own_spade' } }}
-          />
-        </div>
-      ),
-    },
-  ];
-  return <ItemPicker items={items} />;
-}
-
-const DEFENSE_COPY: Record<DefenseType, string> = {
-  iron_spikes: 'Hurt and slow (35%) zombies that walk over them. Each hit wears them down.',
-  lantern_post: 'Zombies in its light are 20% slower and take 20% more damage.',
-};
-
-function SuppliesTab(props: ShopProps) {
-  const { run, unlockedZone } = props.dialog;
-  const potions = (['hp', 'mana'] as const).map(
-    (potionType): PickerItem => ({
-      id: potionType,
-      name: POTIONS[potionType].name,
-      note: `You have ${run.potions[potionType]}`,
-      isAvailable: true,
-      description: `Drink it at night to restore ${POTIONS[potionType].restoreAmount} ${
-        potionType === 'hp' ? 'HP' : 'Mana'
-      } at once.`,
-      actions: (
-        <div class="shop-actions">
-          <ActionButton {...props} label="Buy" action={{ kind: 'buy_potion', potionType }} />
-        </div>
-      ),
-    }),
-  );
-  const defenses = (['iron_spikes', 'lantern_post'] as const).map((defenseType): PickerItem => {
-    // The numbers of the level on sale.
-    const durability = getDefenseMaxDurability(defenseType, unlockedZone);
-    const power = getDefensePower(defenseType, unlockedZone);
-    const best = getHighestDefenseLevel(run.defenseInventory, defenseType);
-    return {
-      id: defenseType,
-      name: DEFENSES[defenseType].name,
-      note: `You have ${getDefenseCount(run.defenseInventory, defenseType)}`,
-      isAvailable: true,
-      description: DEFENSE_COPY[defenseType],
-      stats:
-        defenseType === 'iron_spikes'
-          ? `Lv ${unlockedZone} · Damage ${power} · Lasts ${durability} hits`
-          : `Lv ${unlockedZone} · Light ${power / TILE_SIZE} squares · Lasts ${durability} nights`,
-      actions: (
-        <div class="shop-actions">
-          <ActionButton {...props} label="Buy" action={{ kind: 'buy_defense', defenseType }} />
-          {best !== null && (
-            <ActionButton
-              {...props}
-              label={best < 5 ? `Upgrade one to Lv ${best + 1}` : 'Upgrade'}
-              action={{
-                kind: 'upgrade_item',
-                item: { kind: 'defense', defenseType, level: best },
-              }}
-            />
-          )}
-        </div>
-      ),
-    };
-  });
-  return <ItemPicker items={[...potions, ...defenses]} />;
 }
 
 function SkillsTab({ branch, ...props }: ShopProps & { branch: SkillBranch }) {
@@ -310,18 +112,11 @@ function SacrificialAltar(props: ShopProps) {
   );
 }
 
-function StationBody(props: ShopProps) {
-  switch (props.dialog.stationId) {
-    case 'blacksmith':
-      return (
-        <Tabs
-          tabs={[
-            { label: 'Guns', content: <GunsTab {...props} /> },
-            { label: 'Spades', content: <SpadesTab {...props} /> },
-            { label: 'Supplies', content: <SuppliesTab {...props} /> },
-          ]}
-        />
-      );
+function StationBody({
+  stationId,
+  ...props
+}: ShopProps & { stationId: Exclude<StationDialogData['stationId'], 'blacksmith'> }) {
+  switch (stationId) {
     case 'weapons_master':
       return <SkillsTab {...props} branch="martial" />;
     case 'chapel_altar':
@@ -339,9 +134,11 @@ function StationBody(props: ShopProps) {
 }
 
 export function StationDialog({ dialog, bridge }: ShopProps) {
+  if (dialog.stationId === 'blacksmith') {
+    return <BlacksmithDialog dialog={dialog} bridge={bridge} />;
+  }
   const { gold, faith, relics } = dialog.run.wallet;
   const money = {
-    blacksmith: `${gold} Gold`,
     weapons_master: `${gold} Gold`,
     chapel_altar: `${faith} Faith`,
     sacrificial_altar: `${relics} ${relics === 1 ? 'Relic' : 'Relics'} · ${faith} Faith`,
@@ -353,7 +150,7 @@ export function StationDialog({ dialog, bridge }: ShopProps) {
       wide
       onClose={() => bridge.dispatchIntent({ type: 'CLOSE_DIALOG' })}
     >
-      <StationBody dialog={dialog} bridge={bridge} />
+      <StationBody stationId={dialog.stationId} dialog={dialog} bridge={bridge} />
     </DialogFrame>
   );
 }

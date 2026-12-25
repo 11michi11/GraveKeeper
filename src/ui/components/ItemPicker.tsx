@@ -1,7 +1,5 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { FIREARMS, RARE_ITEMS, TILE_SIZE, type WeaponId } from '../../data';
-import { resolveWeapon } from '../../game/core/gear';
 
 export interface PickerItem {
   readonly id: string;
@@ -12,23 +10,6 @@ export interface PickerItem {
   readonly description: string;
   readonly stats?: string;
   readonly actions?: ComponentChildren;
-}
-
-/** Name, description, and numbers of a gun at a level. */
-export function describeGun(
-  weaponId: WeaponId,
-  level: number,
-): Pick<PickerItem, 'name' | 'description' | 'stats'> {
-  const { firearmId, rareId, name } = resolveWeapon(weaponId);
-  const def = FIREARMS[firearmId];
-  const damage = Math.round(def.baseDamage * (1 + (level - 1) * def.upgradeDamagePctPerLevel));
-  const pellets = def.pellets > 1 ? ` × ${def.pellets}` : '';
-  const range = def.rangePx / TILE_SIZE;
-  return {
-    name,
-    description: rareId ? RARE_ITEMS[rareId].description : def.description,
-    stats: `Damage ${damage}${pellets} · ${def.fireRatePerSec} shots/s · Range ${range}`,
-  };
 }
 
 interface ItemPickerProps {

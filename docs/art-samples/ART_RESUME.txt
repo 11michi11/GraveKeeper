@@ -1,0 +1,21 @@
+Read AGENTS.md and activate the gk-art-fulfill skill.
+Read only the order table plus Order 5 and Order 6 in docs/art-samples/ORDERS.md.
+
+Goal of this session: fulfill Wave 2A — Order 5 (Blight Spitter walking sheet, 4x4, 3:4->4:5, magenta key) and Order 6 (Dread Brute walking sheet, 4x4, 3:4->4:5, magenta key).
+
+Lessons from Pilot Batch (apply in pre-flight & generation):
+- `generate_image` enforces `maxItems: 3` on `ImagePaths`, outputs JPEG, and has NO `4:5` aspect ratio enum — use `AspectRatio: "3:4"` with a `1920x2560` blueprint (integration pads ~7 px/cell horizontally to `4:5`).
+- Attach ONLY `public/assets/sprites/zombie_shambler_spritesheet.png` (style/palette/4-row direction order) + a tailored `1920x2560` `4x4` magenta blueprint (`docs/art-samples/work/order-<N>/blueprint*.png`). Do NOT attach the `1:1` Shambler JPG, so aspect and posture stay true.
+- Tailor each blueprint's dashed safe-zone box to the target enemy silhouette (keep feet baseline ~93% down, >= 6-8 px native margins):
+  - Order 5 (Blight Spitter): stooped, bloated silhouette (leave moderate headroom, generous width for hunched back/pustules).
+  - Order 6 (Dread Brute): much broader and taller silhouette filling cell height while staying safely inside every cell edge.
+- Explicitly enforce column-for-column left/right mirroring between Row 2 and Row 3 (`R3C1` mirrors `R2C1`, `R3C2` mirrors `R2C2`, `R3C3` mirrors `R2C3`, `R3C4` mirrors `R2C4`), consistent height across all 4 rows including Row 4, alternating arm swing, and hard `#14151a` pixel outlines with zero cast shadows or grid lines.
+
+Steps:
+1. Run `prepare_order.ps1` (and build tailored dashed safe-zone blueprints if helpful) for Order 5 and Order 6.
+2. Generate exactly 1 image per order with `image-generator` (NO auto-retries, NO extra variants).
+3. Copy raw outputs losslessly to `docs/art-samples/candidates/`, run `qa_candidate.ps1` (`-Mode sprite4x4 -PreviewSize 0 -KeyColor magenta -Reference public/assets/sprites/zombie_shambler_spritesheet.png -NeighborBg public/assets/tiles/tile_dirt_0.png`), measure exact cell heights/margins/mirror symmetry, and inspect both QA contact sheets.
+4. Report exact flaws and full paths to the QA sheets and raw candidates.
+5. Update `ORDERS.md` to `Sampled` (with `Attempts` and `Candidate` paths), rewrite `docs/art-samples/ART_RESUME.txt` for the review turn, and wait for my approval.
+
+Do not touch game code, `TECHNICAL_SPEC.md`, `RESUME.txt`, or `DEV_LOG.md`.

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Project rules for every agent and tool. Tool-specific notes live elsewhere (Claude Code: `CLAUDE.md`).
+Project rules for every agent and tool. Tool-specific notes live elsewhere (Claude Code: `CLAUDE.md`; Antigravity skills: `.agents/skills/`).
 
 ## Start of a Session
 - Read this file, then **Progress So Far**, **Current Snapshot** and **Open Items** in `DEV_LOG.md`. Open other documents only for the topic at hand, and search in them instead of reading them whole.
@@ -51,3 +51,4 @@ A step is done only when all of these are true:
 - **Mandatory Sample-and-Approve Gate for All New Graphics:** Every new graphic or tileset **must** be sampled and approved by the user before final production or integration. Never substitute programmatically synthesized or procedural flat textures for hand-crafted, purpose-made hi-bit pixel art (including wall tops, vertical wall runs, corners, `2×2+` solid wall roofs, gates, enemies, props, or UI art). Always present crisp visual concept samples first, incorporate user feedback, archive approved references in `docs/art-references/`, and only then produce and integrate final assets.
 - **Art Comes From Nano Banana (Gemini):** All final graphics are generated with Nano Banana to keep one consistent style. Other agents may write art briefs and integrate approved files, but anything they crop, stitch, or assemble is a placeholder and must be labelled as one. Never modify an approved image unless the user asks for that specific change, keep the number of assets to a minimum, and leave characters out of samples.
 - **Highest Visual Cohesion:** Adjacent world assets (walls, corners, T-junctions, gateway pillars, gates, and floors) must share one unified palette, value range, brick/stone scale, coping height, and crisp dark-outlined pixel craft. Every Sample-and-Approve preview of a new or upgraded asset that borders existing in-game tiles must be shown directly against its real neighbor tiles—and when a newly approved style clashes with older stitched assets, unify the adjoining set rather than leaving mismatched styles side by side.
+- **Shared Art Order Queue (`docs/art-samples/ORDERS.md`) & Quota Discipline:** Claude Code writes briefs into `docs/art-samples/ORDERS.md` (`gk-art-brief`); Antigravity fulfills them in small batches (`1–2` orders per fresh session via `gk-art-fulfill` and `docs/art-samples/ART_RESUME.txt`) with blueprint pre-flight, zero silent retries, automated QA previews, and a Patch Sheet for single-cell misses instead of regenerating whole sheets.

@@ -1365,13 +1365,9 @@ body {
   height: calc(84 * var(--u));
 }
 
-/* One frame of the 4x4 Keeper sheet; its empty sides may reach under the slots. */
 .keeper-portrait {
-  width: calc(104 * var(--u));
-  height: calc(130 * var(--u));
-  margin: 0 calc(-18 * var(--u));
-  background-size: 400% 400%;
-  image-rendering: pixelated;
+  width: calc(100 * var(--u));
+  height: calc(150 * var(--u));
   pointer-events: none;
 }
 
@@ -2170,9 +2166,8 @@ button.item-slot:hover {
   }
 
   .keeper-portrait {
-    width: 92px;
-    height: 115px;
-    margin: 0 -17px;
+    width: 78px;
+    height: 117px;
   }
 
   .equipment-stats {

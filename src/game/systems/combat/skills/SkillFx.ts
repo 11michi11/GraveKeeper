@@ -8,6 +8,7 @@ import { SKILLS, type SkillId } from '../../../../data';
 import type { SkillCast } from '../../../core/aimedSkills';
 import { getFallPattern } from '../../../core/fallPattern';
 import type { WorldLightSource } from '../../../core/lighting';
+import { MARK_CENTER, MARK_RADIUS, TEMPEST_HOLES } from '../../../core/skillMarks';
 import type { Effects } from '../Effects';
 import type { ActiveZombie } from '../types';
 import * as shape from './fxShapes';
@@ -34,6 +35,10 @@ const SHOT_SEC = 0.9;
 const SMOKE_STEP_PX = 30;
 const FLAMES = 56;
 const BULLETS = 210;
+const HOLE_SCALE = 0.75;
+/** Keeps the pale rays gold: their thin edges are a little pink in the picture. */
+const GOLD_TINT = 0xffe39a;
+const CRATER_SCALE = 0.8;
 
 type Rgb = readonly [number, number, number];
 type Light = { -readonly [K in keyof WorldLightSource]: WorldLightSource[K] };
@@ -79,7 +84,7 @@ export interface AreaFx {
   flames: Flame[];
   /** Hallowed Chains: the zombies held, as the rules have them. */
   held: readonly ActiveZombie[];
-  readonly marks: Phaser.GameObjects.Graphics;
+  readonly marks: Phaser.GameObjects.Container;
   groundDrawn: boolean;
   readonly lights: Light[];
 }
@@ -140,6 +145,8 @@ export class SkillFx {
     // The long pattern takes a while to compute: now, not in the middle of a fight.
     getFallPattern(BULLETS, 1);
     this.glow = scene.add.graphics().setDepth(DEPTH_GLOW).setBlendMode(Phaser.BlendModes.ADD);
+    const holes = scene.textures.get('fx_mark_tempest');
+    TEMPEST_HOLES.forEach(([x, y, width, height], i) => holes.add(i, 0, x, y, width, height));
   }
 
   /**
@@ -165,7 +172,7 @@ export class SkillFx {
       drops: [],
       flames: [],
       held: [],
-      marks: this.scene.add.graphics().setDepth(DEPTH_MARKS),
+      marks: this.scene.add.container(x, y).setDepth(DEPTH_MARKS),
       groundDrawn: false,
       lights: [],
     };
@@ -308,8 +315,18 @@ export class SkillFx {
     }
   }
 
+  /** Lays a ground mark over the middle of the circle. */
+  private mark(fx: AreaFx, key: string, scale: number): Phaser.GameObjects.Image {
+    const image = this.scene.make
+      .image({ key }, false)
+      .setDisplayOrigin(MARK_CENTER, MARK_CENTER)
+      .setScale(scale);
+    fx.marks.add(image);
+    return image;
+  }
+
   private drawArea(fx: AreaFx): void {
-    const { skillId, ageSec, x, y, radius } = fx;
+    const { skillId, ageSec, radius } = fx;
     const fade = clamp01((fx.endSec - ageSec) / FADE_SEC);
     const rise = clamp01(ageSec / Math.max(fx.landSec, 0.15));
     const isLanded = ageSec >= fx.landSec - 1e-6;
@@ -318,12 +335,15 @@ export class SkillFx {
     if (isLanded && !fx.groundDrawn) {
       fx.groundDrawn = true;
       if (skillId === 'hallowed_chains') {
-        shape.mark_chains(fx.marks, x, y, radius);
+        this.mark(fx, 'fx_mark_chains', radius / MARK_RADIUS.mark_chains);
       } else if (skillId === 'lantern_flare') {
-        shape.mark_flare(fx.marks, x, y, radius * 0.42, 60);
+        const scale = radius / MARK_RADIUS.mark_flare;
+        this.mark(fx, 'fx_mark_flare', scale);
+        // The picture is empty in the middle, where the lanterns broke.
+        this.mark(fx, 'fx_mark_flare', scale * 0.5).setAngle(130);
       } else if (skillId === 'divine_judgment') {
-        shape.mark_crater(fx.marks, x, y);
-        shape.mark_judgment(fx.marks, x, y, radius);
+        this.mark(fx, 'fx_crater', CRATER_SCALE);
+        this.mark(fx, 'fx_mark_judgment', radius / MARK_RADIUS.mark_judgment).setTint(GOLD_TINT);
       }
     }
 
@@ -379,12 +399,13 @@ export class SkillFx {
       }
       if (!drop.landed) {
         drop.landed = true;
-        if (skillId === 'hallowed_chains') {
-          shape.mark_chain_strike(fx.marks, drop.x, drop.y, drop.seed * 13);
-        } else if (skillId === 'lantern_flare') {
-          shape.mark_flare(fx.marks, drop.x, drop.y, 34, drop.seed * 17);
-        } else if (skillId === 'lead_tempest') {
-          shape.mark_tempest(fx.marks, drop.x, drop.y, drop.seed * 7);
+        if (skillId === 'lead_tempest') {
+          const hole = Math.floor(hash(drop.seed, 84) * TEMPEST_HOLES.length);
+          fx.marks.add(
+            this.scene.make
+              .image({ key: 'fx_mark_tempest', frame: hole, x: drop.x - fx.x, y: drop.y - fx.y }, false)
+              .setScale(HOLE_SCALE),
+          );
         }
       }
       if (skillId === 'hallowed_chains') {

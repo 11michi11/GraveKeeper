@@ -3,6 +3,59 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 45 — 2026-12-26 · Orders 2, 3, 5, 6 and Phone Layout (DONE, awaiting playtest)
+
+- **Phone layout** (user's screenshots): the camera cutout was counted twice, so the HUD started about 34 px too far right. Dialogs now keep the same distance on both sides: centred, and clear of rounded corners. Messages use the free space in the top row, or the row below if it is too narrow (usually by day, because of Begin Night).
+- **Blight Spitter and Dread Brute:** own sheets at scale 0.60 and 0.80, walking right is walking left mirrored (new recipe field `mirrorRows`). Bullet targets, shadows and HP bars follow the drawn size. Floor radius 16 to 20 px and 22 to 26 px, as approved.
+- **Bile:** the charging glow is at the mouth; the bile is drawn leaving the mouth and glides onto its unchanged path within 0.3 s.
+- **Icons:** skills (night slots, Weapons Master, Chapel Altar, Keeper Screen), Gold/Faith/Relics in the resource bar, loot on the ground, bile. The Keeper Screen shows skills as 2 rows of 5 with the icon beside the name.
+- **Checks:** `qa:layout` has a phone with a cutout, checks the message, the left gap and centred dialogs, runs in 15 s instead of 38 s, and can run single states (`-- hud keeper`).
+- Done by the main agent without workers: it had already read all files involved.
+
+### Verification
+- All checks pass (see Latest Verified Build). Orders 1 and 4 imported again: unchanged. New sim checks: both sheets in 4 directions, a Brute walks through 8 openings of one square, a level shot hits it right below a wall, bile starts at the mouth, loot pictures.
+- **Determinism recorded again.** Cause proven: with only the old body sizes put back, the old recording matched exactly.
+- Pictures of all changes looked at, on desktop and phone sizes.
+- **Limits:** nothing tested on a real phone. Rounded corners cannot be simulated.
+
+---
+
+## Entry 44 — 2026-12-25 · Skill Effects: Falling Objects, Light, Layers (DONE, awaiting playtest)
+
+Playtest of Entry 43: the skills work, but the code-drawn effects look raw and boxy. The user approved: Nano Banana art moved by code; circle skills fall from the sky and hit when they land; fixed but random-looking sequences; damage comes from standing in the circle, not from touching a projectile; light and layers; a thin preview; new looks for the four older skills too.
+
+- **Rules:** Chains and Flare work 0.25 s after the cast, when their objects land. The pillar of Divine Judgment strikes after 0.6 s of falling spears, then the ground burns for 4 s. Lead Tempest keeps its 10 hits over 3 s.
+- **Falling objects:** `core/fallPattern.ts` makes one fixed sequence per count: even over the circle, never two in a row next to each other. It is computed once, when the game loads.
+- **Looks:** `skills/SkillFx.ts` (time, movement, layers, light) and `skills/fxShapes.ts` (one drawing function per future sprite, PLACEHOLDER). Rules never depend on them.
+- **Light:** skills light up the night and fade out (`skill` lights in the lighting renderer).
+- **Preview:** a thin worn line with small ticks instead of blocks; a cross marks where a wall stops the shot.
+- **Art orders:** 13 (falling objects), 14 (ground marks), 15 (four older skills). Every order now has an import recipe; Orders 2 and 8 had cell sizes that did not match their padded picture, which is corrected.
+
+### Verification
+- All checks pass (see Latest Verified Build). New: scenario `aimed-looks` and unit tests for the sequence. The determinism digest did not change.
+- Diff read, pictures of all effects at several moments looked at. After that the rain became denser (128 to 210 bullets), the impacts and the foot of the pillar were redrawn, and falling objects moved above the mist of locked zones.
+- Processor time per frame on a desktop with 40 zombies, before the denser rain: 0.41 ms without skills, 0.77 ms with Tempest and Judgment.
+- **Limits:** nothing tested on a real phone. Stone splinters of Gravebreaker at a wall, and objects falling over mist, were not seen in a picture. The recipes were tested with stand-in pictures only.
+
+---
+
+## Entry 43 — 2026-12-25 · Milestone 5 Step 4: Pause-to-Aim and the 6 Aimed Skills (DONE, playtested on desktop)
+
+- The user approved: Lead Tempest bullets come from the casting spot and walls block them; its pushes are small; on phones a tap places the target and a drag moves it like a touchpad; skill effects are drawn by code as placeholders. Rules are in the specs (UI section 5, Data section 5).
+- **Shared rules:** `core/aimedSkills.ts` (range, circle and line hits, wall cut-off, damage per tick). Preview and combat both use it, so the preview shows the exact hit area. `radiusPx` of the two line skills is now half their width (Bolt 64 px wide, Gravebreaker 40 px).
+- **Combat:** `lineSkills.ts` and `areaSkills.ts`; hold, slow, stun, short stop and weakening are new fields on `ActiveZombie`.
+- **Targeting:** `TargetingController.ts`, a targeting mode in `InputManager`, Cast and Cancel buttons for touch, a hint line on desktop. Mana and cooldown are spent only on confirm. The temporary "next test version" message is gone.
+- **Freeze:** every pause, dialog and targeting stops sprite animations, tweens, mist, lantern flicker and lighting changes (`GameplayScene.setFrozen`, `visualTimeMs`).
+- Weakened zombie damage is rounded to whole numbers. Stunned zombies can still be pushed by new hits; only chained ones cannot.
+
+### Verification
+- All checks pass (see Latest Verified Build). New: a scenario per aimed skill, `targeting` and `targeting-touch`, and the HUD state `hud-targeting`. The determinism digest did not change.
+- Diffs read; pictures of all effects, the previews and the buttons on 5 screen sizes looked at.
+- After the review: a touch target now also starts inside the visible screen. This has no own scenario.
+- **Limits:** nothing was tested on a real phone. Effects look dim in dark places. Gravebreaker aimed at a wall right in front of the Keeper shows only a tiny box, which is correct but may look like a bug.
+
+---
+
 ## Entry 42 — 2026-12-25 · Playtest Feedback: Messages, Ward, Item Names, Drag to Equip (DONE, playtested)
 
 - **Messages:** one at a time for 1.5 s, the others wait in a queue (`GameBridge.pushToast`, `App`). Repeats are skipped, waiting Relic messages are added up (`pushRelicToast`), texts have at most 45 characters. No message for a placed defense or a consecrated grave. A new run clears the queue. The short reasons inside the Blacksmith and Keeper Screen also last 1.5 s.

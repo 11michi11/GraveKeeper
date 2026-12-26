@@ -1,5 +1,6 @@
 /** Aimed skills on touch: start point, tap, relative drag; then pictures of the previews. */
-import { TILE_SIZE, type SkillId } from '../../../../src/data';
+import { SKILLS, TILE_SIZE, type SkillId } from '../../../../src/data';
+import { RUNE_RING } from '../../../../src/game/core/skillMarks';
 import type { Scenario } from '../harness';
 
 const LOADOUT: SkillId[] = ['hallowed_chains', 'consecrated_bolt', 'gravebreaker_shot', 'lead_tempest'];
@@ -108,9 +109,18 @@ const scenario: Scenario = async (sim) => {
     camera.centerOn(keeper().x, keeper().y);
     camera.preRender();
     sim.frame();
+    const { ring, aim } = sim.scene.targeting;
+    const skill = SKILLS[aim.skillId as keyof typeof SKILLS];
+    if (skill.targeting === 'pause_line') {
+      sim.check(`${label}: a line has no ring`, !ring.visible);
+    } else {
+      sim.equal(`${label}: the rune ring is shown`, [ring.visible, ring.texture.key, ring.x, ring.y], [true, 'fx_rune_ring', aim.x, aim.y]);
+      sim.near(`${label}: its edge is the hit radius`, RUNE_RING.outerRadius * ring.scaleX, skill.radiusPx, 0.01);
+    }
     await sim.snapshot(label);
     sim.go({ type: 'CANCEL_SKILL_TARGET' });
     sim.frame();
+    sim.check(`${label}: no ring after Cancel`, !ring.visible);
   };
   // Night lighting settles first.
   fresh();

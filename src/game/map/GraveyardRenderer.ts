@@ -14,6 +14,7 @@ import {
   GATE_PILLAR_TEXTURE_KEY,
   getArchwayPillars,
   getGatePillars,
+  GATE_DOOR_INSET_PX,
   type GateSpan,
   type GateTextureKey,
   type GatewayPillar,
@@ -29,10 +30,17 @@ import {
   resolveWallSplitUnderlay,
   type WallUnderlayKind,
 } from '../core/groundTransitions';
-import { computeWallBlobIndex, resolveWallTextureKey } from '../core/wallAutoTile';
+import {
+  hash2D,
+  isTallWallVariant,
+  resolveWallFrame,
+  resolveWallTextureKey,
+} from '../core/wallAutoTile';
 
 const CHUNK_TILES = 32; // 32 * 64 = 2048px per chunk (WebGL-safe on all mobile GPUs)
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5 (2x hi-res texel density)
+/** Walls and pillars drawn as 128x160 frames rise this far above their square. */
+const TALL_FRAME_OVERHANG_PX = 16;
 const HALF_TILE_SIZE = TILE_SIZE / 2; // 32 world units per sub-quadrant
 const ALL_ZONE_IDS: readonly ZoneId[] = [1, 2, 3, 4, 5];
 
@@ -80,12 +88,6 @@ const DEFENSE_TEXTURE_BY_TYPE: Readonly<Record<DefenseType, string>> = {
   lantern_post: 'defense_lantern',
 };
 
-function hash2D(x: number, y: number): number {
-  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
-  n = (n ^ (n >> 13)) * 1274126177;
-  return (n ^ (n >> 16)) >>> 0;
-}
-
 function resolveUnderlayTextureKey(kind: WallUnderlayKind, variant: number): string {
   switch (kind) {
     case 'chapel':
@@ -99,29 +101,12 @@ function resolveUnderlayTextureKey(kind: WallUnderlayKind, variant: number): str
   }
 }
 
-/**
- * PLACEHOLDER: enlarges the approved 1x1 grave art to roughly fill a 1x2 (standard) or 2x2 (large)
- * grave until bespoke art for both sizes passes Sample-and-Approve.
- */
-function resolveGraveScale(widthTiles: number): readonly [number, number] {
-  return widthTiles === 1 ? [0.8, 1] : [1.45, 1.05];
-}
+/** `null` is an empty plot. */
+type GraveLook = PlotTier | 'consecrated' | null;
 
-function resolveGraveTextureKey(plotTier: PlotTier, consecrated: boolean): string {
-  if (consecrated) {
-    return 'tile_grave_consecrated';
-  }
-  switch (plotTier) {
-    case 1:
-      return 'tile_grave_t1';
-    case 2:
-      return 'tile_grave_t2';
-    case 3:
-    case 4:
-    case 5:
-      // Tiers 4-5 cleanly reuse approved tile_grave_t3 pending bespoke PNGs via Sample-and-Approve.
-      return 'tile_grave_t3';
-  }
+function resolveGraveTextureKey(widthTiles: number, look: GraveLook): string {
+  const name = typeof look === 'number' ? `t${look}` : (look ?? 'empty');
+  return `tile_grave_${widthTiles}x2_${name}`;
 }
 
 interface GateDoorPlacement {
@@ -197,7 +182,10 @@ export class GraveyardRenderer {
   private readonly scene: Phaser.Scene;
   private readonly map: GraveyardMapData;
   private readonly gates: readonly GateEntry[];
-  private readonly plotSprites = new Map<string, Phaser.GameObjects.Image>();
+  private readonly plotSprites = new Map<
+    string,
+    { readonly sprite: Phaser.GameObjects.Image; readonly widthTiles: number }
+  >();
   private readonly defenseSprites = new Map<string, Phaser.GameObjects.Image>();
   private readonly lanternGlows: Phaser.GameObjects.Arc[] = [];
   private readonly highlightGraphics: Phaser.GameObjects.Graphics;
@@ -215,6 +203,7 @@ export class GraveyardRenderer {
     this.terrainChunks = this.createTerrainChunks();
     this.paintTerrainChunks();
     this.repaintTerrainWhenGraphicsReturn();
+    this.buildTallWalls();
     this.buildCourtyardMedallion();
     this.buildLandmarksAndStations();
     this.gates = this.buildGates();
@@ -282,16 +271,18 @@ export class GraveyardRenderer {
   }
 
   updatePlotVisual(plotId: string, plotTier: PlotTier, consecrated: boolean): void {
-    const sprite = this.plotSprites.get(plotId);
-    if (!sprite) {
+    const plot = this.plotSprites.get(plotId);
+    if (!plot) {
       return;
     }
-    sprite.setTexture(resolveGraveTextureKey(plotTier, consecrated));
+    plot.sprite.setTexture(
+      resolveGraveTextureKey(plot.widthTiles, consecrated ? 'consecrated' : plotTier),
+    );
   }
 
   resetAllPlots(): void {
-    for (const sprite of this.plotSprites.values()) {
-      sprite.setTexture('tile_plot_empty');
+    for (const { sprite, widthTiles } of this.plotSprites.values()) {
+      sprite.setTexture(resolveGraveTextureKey(widthTiles, null));
     }
   }
 
@@ -550,10 +541,14 @@ export class GraveyardRenderer {
               rt.batchDraw(stamp, localX + HALF_TILE_SIZE, localY + HALF_TILE_SIZE);
             }
 
-            const wallKey = resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', x, y);
-            const wallFrame = computeWallBlobIndex(this.map, x, y);
-            stamp.setTexture(wallKey, wallFrame);
-            rt.batchDraw(stamp, localX, localY);
+            const wallVariant = tile.wallVariant ?? 'stone_wall';
+            if (!isTallWallVariant(wallVariant)) {
+              stamp.setTexture(
+                resolveWallTextureKey(wallVariant, x, y),
+                resolveWallFrame(this.map, wallVariant, x, y),
+              );
+              rt.batchDraw(stamp, localX, localY);
+            }
           } else {
             stamp.setTexture(`tile_dirt_${variant}`, '__BASE');
             rt.batchDraw(stamp, localX, localY);
@@ -586,6 +581,25 @@ export class GraveyardRenderer {
     }
 
     stamp.destroy();
+  }
+
+  /** Walls high enough to hide the feet of someone behind them, sorted by row like characters. */
+  private buildTallWalls(): void {
+    for (const tile of this.map.tiles) {
+      const variant = tile.wallVariant ?? 'stone_wall';
+      if (tile.type !== 'WALL' || tile.smallStructure || !isTallWallVariant(variant)) {
+        continue;
+      }
+      const wall = this.scene.add.image(
+        tile.x * TILE_SIZE,
+        tile.y * TILE_SIZE - TALL_FRAME_OVERHANG_PX,
+        resolveWallTextureKey(variant, tile.x, tile.y),
+        resolveWallFrame(this.map, variant, tile.x, tile.y),
+      );
+      wall.setOrigin(0, 0);
+      wall.setScale(TILE_TEX_SCALE);
+      wall.setDepth((tile.y + 1) * TILE_SIZE - 6);
+    }
   }
 
   private buildCourtyardMedallion(): void {
@@ -649,24 +663,28 @@ export class GraveyardRenderer {
       const doorDepth =
         (span.y + span.heightTiles) * TILE_SIZE - (span.orientation === 'horizontal' ? 6 : 4);
 
-      for (const pillar of getGatePillars(this.map, span)) {
-        this.addPillar(pillar);
-      }
+      const pillars = getGatePillars(this.map, span);
+      pillars.forEach((pillar) => this.addPillar(pillar));
 
       const doorSprites = GATE_DOOR_REGIONS[span.textureKey].map((region, i) => {
         const frame = `doors_${i}`;
         if (!texture.has(frame)) {
           texture.add(frame, 0, region.srcX, region.srcY, region.srcW, region.srcH);
         }
+        let { destX, destW } = region;
+        if (span.orientation === 'horizontal') {
+          destX = GATE_DOOR_INSET_PX;
+          destW = span.widthTiles * HI_RES_TILE_PX - 2 * GATE_DOOR_INSET_PX;
+        }
         const door = this.scene.add.image(
-          span.x * TILE_SIZE + region.destX * TILE_TEX_SCALE,
+          span.x * TILE_SIZE + destX * TILE_TEX_SCALE,
           span.y * TILE_SIZE + region.destY * TILE_TEX_SCALE,
           span.textureKey,
           frame,
         );
         door.setOrigin(0, 0);
         door.setScale(
-          TILE_TEX_SCALE * (region.destW / region.srcW),
+          TILE_TEX_SCALE * (destW / region.srcW),
           TILE_TEX_SCALE * (region.destH / region.srcH),
         );
         door.setDepth(doorDepth);
@@ -685,7 +703,7 @@ export class GraveyardRenderer {
   private addPillar(pillar: GatewayPillar): void {
     const sprite = this.scene.add.image(
       pillar.x * TILE_SIZE,
-      pillar.y * TILE_SIZE,
+      pillar.y * TILE_SIZE - TALL_FRAME_OVERHANG_PX,
       GATE_PILLAR_TEXTURE_KEY,
       pillar.frame,
     );
@@ -698,11 +716,10 @@ export class GraveyardRenderer {
     for (const plot of this.map.plots) {
       const px = (plot.x + plot.width / 2) * TILE_SIZE;
       const py = (plot.y + plot.height / 2) * TILE_SIZE;
-      const sprite = this.scene.add.image(px, py, 'tile_plot_empty');
-      const [scaleX, scaleY] = resolveGraveScale(plot.width);
-      sprite.setScale(scaleX, scaleY);
+      const sprite = this.scene.add.image(px, py, resolveGraveTextureKey(plot.width, null));
+      sprite.setScale(TILE_TEX_SCALE);
       sprite.setDepth(10);
-      this.plotSprites.set(plot.plotId, sprite);
+      this.plotSprites.set(plot.plotId, { sprite, widthTiles: plot.width });
     }
   }
 

@@ -3,12 +3,12 @@ import type { GameBridge } from '../../../bridge';
 import {
   getTileAt,
   getZoneById,
-  TILE_SIZE,
   type FacingDirection,
   type GraveyardMapData,
   type Vec2,
 } from '../../../data';
 import { STICK_MAX_RADIUS, type InputManager } from '../../../input';
+import { resolveStandTile } from '../../core/collision';
 import { KEEPER_MUZZLE_HEIGHT_PX } from '../../core/combat';
 
 // Keeper 128x160 hi-bit spritesheet registration:
@@ -92,9 +92,8 @@ export class KeeperView {
   }
 
   updateAreaName(x: number, y: number): void {
-    const tx = Math.floor(x / TILE_SIZE);
-    const ty = Math.floor(y / TILE_SIZE);
-    const tile = getTileAt(this.map, tx, ty);
+    const stand = resolveStandTile(this.map, x, y);
+    const tile = getTileAt(this.map, stand.x, stand.y);
     let areaName = 'Chapel Courtyard';
     if (tile?.zoneId) {
       areaName = `Zone ${tile.zoneId}: ${getZoneById(tile.zoneId).name}`;

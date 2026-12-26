@@ -10,6 +10,7 @@ import {
   type WallContext,
 } from '../../core/aimedSkills';
 import { KEEPER_MUZZLE_HEIGHT_PX } from '../../core/combat';
+import { RUNE_RING } from '../../core/skillMarks';
 import { FACING_ANGLES, type RunState } from './runState';
 
 /** Above the night lighting, below the floating numbers. */
@@ -25,6 +26,8 @@ const SCREEN_EDGE_PX = 12;
 const TOUCH_START_DISTANCE_PX = 240;
 const DIM_ALPHA = 0.35;
 const BLOCKED_ALPHA = 0.55;
+/** What lies under the stone ring stays visible. */
+const RING_ALPHA = 0.6;
 const FILL_ALPHA = 0.08;
 const BRANCH_COLORS = { spirit: 0xf3dc9a, martial: 0xc9d6e4 } as const;
 
@@ -48,6 +51,8 @@ export class TargetingController {
   private aim: { skillId: SkillId; level: number; x: number; y: number } | null = null;
   private finger: Finger | null = null;
   private readonly graphics: Phaser.GameObjects.Graphics;
+  /** The border of a circle; its outer edge is the exact hit area. */
+  private readonly ring: Phaser.GameObjects.Image;
   private drawnKey = '';
   /** Lead Tempest: which wall cells the bullets reach. The Keeper does not move meanwhile. */
   private readonly reachable = new Map<string, boolean>();
@@ -58,6 +63,12 @@ export class TargetingController {
     private readonly run: RunState,
   ) {
     this.graphics = scene.add.graphics().setDepth(DEPTH_PREVIEW);
+    this.ring = scene.add
+      .image(0, 0, 'fx_rune_ring')
+      .setDisplayOrigin(RUNE_RING.centerX, RUNE_RING.centerY)
+      .setDepth(DEPTH_PREVIEW)
+      .setAlpha(RING_ALPHA)
+      .setVisible(false);
   }
 
   get skillId(): SkillId | null {
@@ -194,6 +205,7 @@ export class TargetingController {
     this.reachable.clear();
     this.drawnKey = '';
     this.graphics.clear();
+    this.ring.setVisible(false);
   }
 
   /** Redraws the preview if the target, the camera or the screen size changed. */
@@ -251,10 +263,11 @@ export class TargetingController {
       fill(left, right, last, bottom - last, 0x000000, DIM_ALPHA);
     }
 
+    this.ring.setVisible(!isLine);
     if (isLine) {
       this.drawLineEdges(aim, color);
     } else {
-      this.drawCircleEdge(aim, skill.radiusPx, color);
+      this.ring.setPosition(aim.x, aim.y).setScale(skill.radiusPx / RUNE_RING.outerRadius);
       this.drawCentreMark(aim, color);
       this.drawRangeRing(skill.rangePx, color);
     }
@@ -321,30 +334,6 @@ export class TargetingController {
       });
       return max - min >= 1 ? [Math.round(min), Math.round(max)] : null;
     };
-  }
-
-  /** A thin worn line around the circle, with small ticks pointing in. */
-  private drawCircleEdge(centre: Vec2, radius: number, color: number): void {
-    const g = this.graphics;
-    const pieces = 48;
-    for (let i = 0; i < pieces; i++) {
-      g.lineStyle(2, color, 0.65 + 0.35 * wear(i, 1));
-      g.beginPath();
-      g.arc(centre.x, centre.y, radius - 1, (i / pieces) * Math.PI * 2, ((i + 1.04) / pieces) * Math.PI * 2);
-      g.strokePath();
-    }
-    const ticks = Math.round(radius / 7);
-    for (let i = 0; i < ticks; i++) {
-      const angle = ((i + 0.6 * wear(i, 2)) / ticks) * Math.PI * 2;
-      const inner = radius - 5 - 7 * wear(i, 3);
-      g.lineStyle(2, color, 0.5 + 0.4 * wear(i, 4));
-      g.lineBetween(
-        centre.x + Math.cos(angle) * (radius - 1),
-        centre.y + Math.sin(angle) * (radius - 1),
-        centre.x + Math.cos(angle) * inner,
-        centre.y + Math.sin(angle) * inner,
-      );
-    }
   }
 
   /** Two side lines that taper out; a shot that ends at a wall gets a small cross there. */

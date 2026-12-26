@@ -235,7 +235,7 @@ describe('wall-matched gateway pillars', () => {
   });
 
   it('gives every gate pillar the exact wallVariant and gate_pillars frame of the structural wall it touches', () => {
-    const tuck = 40 / 128;
+    const tuck = 51 / 128;
 
     for (const span of spans) {
       const [first, second] = getGatePillars(map, span);
@@ -318,7 +318,7 @@ describe('wall-matched gateway pillars', () => {
     expect(getTileAt(map, 50, 39)?.wallVariant).toBe('stone_wall');
 
     const [left, right] = getArchwayPillars(map);
-    const tuck = 40 / 128;
+    const tuck = 51 / 128;
 
     expect(left.wallVariant).toBe('stone_wall');
     expect(left.frame).toBe(GATE_PILLAR_FRAMES.stone_wall);

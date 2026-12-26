@@ -39,12 +39,15 @@ Keep in mind:
   in scripts/qa/layout/checks.ts. "-- hud --shots" runs and pictures only the HUD.
 - If the determinism scenario changes, explain why before recording it again.
 - Run the unit tests before the browser checks, not beside them (two tests have time limits).
-- A wall redesign with new wall collisions is in progress in another session (DEV_LOG.md, Entry 46, and Order 16).
-  Run git status first. Do not change, commit or revert its files, and tell me if this work needs the same ones
-  (likely: ZoneMistRenderer.ts, TECHNICAL_SPEC.md, DATA_AND_BALANCE_SPEC.md).
+- The new walls and their collision (DEV_LOG.md, Entry 46), the new graves, the Keeper portrait and the app icon
+  (Entry 47), and the ground marks and rune ring of the skills (Entry 48) are built and committed.
+- The rune ring is the border of an aimed circle (TargetingController.ts). Check it at every zoom level.
+- Every wall square is now one image (1,101), and about 28 are in view. Zooming out shows more of them: hiding
+  those outside the view saves most of their cost (measurement in Entry 46).
 - Milestone 6 (sound) comes after this session.
 
-My playtest notes for Entries 44 and 45 (phone layout, new zombies, icons, skill effects, aimed skills): none yet.
+My playtest notes for Entries 44 to 48 (phone layout, new zombies, icons, skill effects, aimed skills, walls,
+graves): none yet.
 Mist over the heads of tall zombies beside a locked zone (leave it or change it): not decided yet.
 
 First walk through a day and a night as a player on a phone and on desktop, tell me in a few lines what you

@@ -114,17 +114,7 @@ export function computeWallBlobMask(
   x: number,
   y: number,
 ): number {
-  const center = getTileAt(map, x, y);
-  const selfVariant: WallVariant = center?.wallVariant ?? 'stone_wall';
-
-  const n = isWallConnectableTile(getTileAt(map, x, y - 1));
-  const e =
-    isWallConnectableTile(getTileAt(map, x + 1, y)) ||
-    isArchwayAbutment(map, x, y, x + 1, y, selfVariant);
-  const s = isWallConnectableTile(getTileAt(map, x, y + 1));
-  const w =
-    isWallConnectableTile(getTileAt(map, x - 1, y)) ||
-    isArchwayAbutment(map, x, y, x - 1, y, selfVariant);
+  const { n, e, s, w } = getWallSides(map, x, y);
 
   let mask = 0;
   if (n) mask |= WALL_BIT_N;
@@ -157,6 +147,73 @@ export function computeWallBlobIndex(
   y: number,
 ): number {
   return WALL_BLOB_MASK_TO_INDEX.get(computeWallBlobMask(map, x, y)) ?? 0;
+}
+
+/** Which of the 4 sides of a structural wall continue into another wall, a gate or the archway. */
+export interface WallSides {
+  readonly n: boolean;
+  readonly e: boolean;
+  readonly s: boolean;
+  readonly w: boolean;
+}
+
+export function getWallSides(map: GraveyardMapData, x: number, y: number): WallSides {
+  const variant = getTileAt(map, x, y)?.wallVariant ?? 'stone_wall';
+  return {
+    n: isWallConnectableTile(getTileAt(map, x, y - 1)),
+    e:
+      isWallConnectableTile(getTileAt(map, x + 1, y)) ||
+      isArchwayAbutment(map, x, y, x + 1, y, variant),
+    s: isWallConnectableTile(getTileAt(map, x, y + 1)),
+    w:
+      isWallConnectableTile(getTileAt(map, x - 1, y)) ||
+      isArchwayAbutment(map, x, y, x - 1, y, variant),
+  };
+}
+
+/** Wall families drawn as 128x160 frames; the archived iron barriers have 128x128 blob sheets. */
+const TALL_WALL_VARIANTS: ReadonlySet<WallVariant> = new Set<WallVariant>([
+  'stone_wall',
+  'hedge',
+  'garden_wall',
+  'crypt_wall',
+  'ossuary_wall',
+  'catacomb_wall',
+]);
+
+export function isTallWallVariant(variant: WallVariant): boolean {
+  return TALL_WALL_VARIANTS.has(variant);
+}
+
+/** Fixed pseudo-random number of a square, for picking between drawings of the same thing. */
+export function hash2D(x: number, y: number): number {
+  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  n = (n ^ (n >> 13)) * 1274126177;
+  return (n ^ (n >> 16)) >>> 0;
+}
+
+/** Second drawing of a straight wall. Frames 0..15 are the sides: N = 1, E = 2, S = 4, W = 8. */
+export const TALL_WALL_FRAME_H_B = 16;
+export const TALL_WALL_FRAME_V_B = 17;
+const SIDES_HORIZONTAL = 2 + 8;
+const SIDES_VERTICAL = 1 + 4;
+
+/** Spritesheet frame of a structural wall, in the layout its family uses. */
+export function resolveWallFrame(
+  map: GraveyardMapData,
+  variant: WallVariant,
+  x: number,
+  y: number,
+): number {
+  if (!isTallWallVariant(variant)) {
+    return computeWallBlobIndex(map, x, y);
+  }
+  const { n, e, s, w } = getWallSides(map, x, y);
+  const sides = (n ? 1 : 0) + (e ? 2 : 0) + (s ? 4 : 0) + (w ? 8 : 0);
+  const isSecond = (hash2D(x, y) & 1) === 1;
+  if (isSecond && sides === SIDES_HORIZONTAL) return TALL_WALL_FRAME_H_B;
+  if (isSecond && sides === SIDES_VERTICAL) return TALL_WALL_FRAME_V_B;
+  return sides;
 }
 
 /**

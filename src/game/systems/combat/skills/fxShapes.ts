@@ -1,7 +1,6 @@
 /**
- * PLACEHOLDER: code-drawn shapes of the aimed skills, until the Nano Banana sprites of Orders 13 and
- * 14 are approved. One function per sprite, so a sprite can replace a body; `beam` and the marks
- * are named after their sprites too. Everything is drawn from its arguments only (no random state).
+ * PLACEHOLDER: code-drawn shapes of the aimed skills, until the Nano Banana sprites of Order 13
+ * are approved. One function per sprite, so a sprite can replace a body. Everything is drawn from its arguments only (no random state).
  */
 import type Phaser from 'phaser';
 
@@ -42,52 +41,6 @@ function oval(g: G, color: number, alpha: number, x: number, y: number, rx: numb
   px(g, color, alpha, x - rx, y - ry * 0.5, rx * 2, Math.max(2, ry));
   px(g, color, alpha, x - rx * 0.6, y - ry, rx * 1.2, Math.max(2, ry * 0.5));
   px(g, color, alpha, x - rx * 0.6, y + ry * 0.5, rx * 1.2, Math.max(2, ry * 0.5));
-}
-
-/** A jagged crack that gets thinner to its end. */
-function crack(
-  g: G,
-  color: number,
-  alpha: number,
-  x: number,
-  y: number,
-  angle: number,
-  length: number,
-  width: number,
-  seed: number,
-): void {
-  const steps = 4;
-  let fromX = x;
-  let fromY = y;
-  for (let i = 0; i < steps; i++) {
-    const a = angle + (hash(seed, i) - 0.5) * 1.3;
-    const toX = fromX + (Math.cos(a) * length) / steps;
-    const toY = fromY + (Math.sin(a) * length) / steps;
-    const w = width * (1 - i / steps);
-    shard(g, color, alpha, fromX, fromY, toX + Math.cos(a) * 2, toY + Math.sin(a) * 2, w + 1);
-    fromX = toX;
-    fromY = toY;
-  }
-}
-
-/** Small loose pieces between two distances, so a mark breaks up instead of ending at a border. */
-function crumbs(
-  g: G,
-  color: number,
-  alpha: number,
-  x: number,
-  y: number,
-  from: number,
-  to: number,
-  count: number,
-  seed: number,
-): void {
-  for (let i = 0; i < count; i++) {
-    const angle = hash(i, seed) * Math.PI * 2;
-    const distance = from + (to - from) * hash(i, seed + 1);
-    const size = hash(i, seed + 2) > 0.7 ? 4 : 2;
-    px(g, color, alpha * (1.1 - distance / to / 2), x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, size, 2);
-  }
 }
 
 export function ground_shadow(g: G, x: number, y: number, size: number, alpha: number): void {
@@ -349,113 +302,4 @@ export function beam(
       last = edge;
     }
   });
-}
-
-/** Cracks running from the middle of the circle, with gaps towards the rim. */
-export function mark_chains(g: G, x: number, y: number, radius: number): void {
-  for (let i = 0; i < 11; i++) {
-    const angle = (i / 11) * Math.PI * 2 + hash(i, 1) * 0.5;
-    let from = 8 + 14 * hash(i, 2);
-    for (let part = 0; part < 3 && from < radius * 0.9; part++) {
-      const length = Math.min(radius * (0.22 + 0.16 * hash(i, 3 + part)), radius - from);
-      const a = angle + (hash(i, 6 + part) - 0.5) * 0.35;
-      const cx = x + Math.cos(a) * from;
-      const cy = y + Math.sin(a) * from;
-      crack(g, 0x141b2c, 0.75, cx, cy, a, length, 9 - part * 2, i * 11 + part);
-      crack(g, part === 0 ? 0xbfdcff : 0x6f93c4, 0.95, cx, cy, a, length - 4, 4 - part, i * 11 + part);
-      from += length + 8 + 14 * hash(i, 9 + part);
-    }
-  }
-  crumbs(g, 0x86aad8, 0.9, x, y, radius * 0.62, radius, 90, 20);
-}
-
-/** Where one chain struck: a small star of cracks and two loose links. */
-export function mark_chain_strike(g: G, x: number, y: number, seed: number): void {
-  for (let i = 0; i < 5; i++) {
-    const angle = (i / 5) * Math.PI * 2 + hash(i, seed);
-    const length = 16 + 22 * hash(i, seed + 1);
-    crack(g, 0x141b2c, 0.8, x, y, angle, length, 7, seed + i);
-    crack(g, 0x9fc4f0, 0.9, x, y, angle, length * 0.7, 3, seed + i);
-  }
-  for (let i = 0; i < 2; i++) {
-    const angle = hash(i, seed + 3) * Math.PI * 2;
-    link(g, x + Math.cos(angle) * 20, y + Math.sin(angle) * 12, i === 0, true, 0.7);
-  }
-}
-
-/** A patch of scorched, ragged earth with a few glowing embers. */
-export function mark_flare(g: G, x: number, y: number, radius: number, seed: number): void {
-  for (const [scale, color, alpha] of [[1, 0x1c0f0a, 0.45], [0.6, 0x0d0807, 0.5]] as const) {
-    const points = 11;
-    let lastX = 0;
-    let lastY = 0;
-    for (let i = 0; i <= points; i++) {
-      const angle = ((i % points) / points) * Math.PI * 2;
-      const r = radius * scale * (0.45 + 0.75 * hash(i % points, seed));
-      const px1 = x + Math.cos(angle) * r;
-      const py1 = y + Math.sin(angle) * r * 0.85;
-      if (i > 0) {
-        g.fillStyle(color, alpha);
-        g.fillTriangle(x, y, lastX, lastY, px1, py1);
-      }
-      lastX = px1;
-      lastY = py1;
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    crack(g, 0x93380f, 0.8, x, y, hash(i, seed + 4) * Math.PI * 2, radius * 0.75, 3, seed + i);
-  }
-  crumbs(g, 0xff9a30, 0.9, x, y, radius * 0.2, radius * 1.2, 12, seed + 6);
-}
-
-/** One bullet hole with its lip and short cracks. */
-export function mark_tempest(g: G, x: number, y: number, seed: number): void {
-  oval(g, 0xa9adb6, 0.4, x, y + 1, 6, 3);
-  oval(g, 0x08090c, 0.85, x, y, 4, 2);
-  crack(g, 0x0c0d11, 0.6, x, y, hash(0, seed) * Math.PI * 2, 8 + 6 * hash(1, seed), 2, seed);
-  // Chips of stone thrown beside the hole.
-  for (let i = 0; i < 3; i++) {
-    const angle = hash(i, seed + 2) * Math.PI * 2;
-    px(g, 0xb6bac4, 0.6, x + Math.cos(angle) * 9, y + Math.sin(angle) * 6, 2, 2);
-  }
-}
-
-/** A sun burnt into the ground: a small cross, broken rays and fading embers of light. */
-export function mark_judgment(g: G, x: number, y: number, radius: number): void {
-  const ray = (angle: number, from: number, to: number, width: number, color: number, alpha: number) => {
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    shard(g, color, alpha, x + cos * from, y + sin * from, x + cos * to, y + sin * to, width);
-  };
-  for (let i = 0; i < 20; i++) {
-    const angle = (i / 20) * Math.PI * 2 + (hash(i, 30) - 0.5) * 0.12;
-    const long = i % 2 === 0;
-    const from = radius * (0.27 + 0.05 * hash(i, 31));
-    const to = radius * (long ? 0.6 + 0.14 * hash(i, 32) : 0.42 + 0.08 * hash(i, 32));
-    ray(angle, from, to, long ? 13 : 8, 0x7a5a22, 0.55);
-    ray(angle, from + 2, to - 6, long ? 7 : 4, 0xf3cf6a, 0.8);
-    if (long) {
-      ray(angle + 0.05, to + 10, to + 10 + radius * 0.14 * hash(i, 33), 6, 0xd9a84e, 0.65);
-    }
-  }
-  for (let i = 0; i < 26; i++) {
-    const angle = (i / 26) * Math.PI * 2;
-    if (hash(i, 34) > 0.3) {
-      const r = radius * (0.2 + 0.02 * hash(i, 35));
-      px(g, 0xf3cf6a, 0.85, x + Math.cos(angle) * r - 3, y + Math.sin(angle) * r - 2, 6, 4);
-    }
-  }
-  for (const [angle, length] of [[-Math.PI / 2, 40], [Math.PI / 2, 46], [0, 32], [Math.PI, 32]] as const) {
-    ray(angle, 0, length, 14, 0xfff0b8, 0.9);
-  }
-  crumbs(g, 0xffe29a, 0.9, x, y, radius * 0.7, radius, 90, 36);
-}
-
-/** Cracked stones where the pillar struck. */
-export function mark_crater(g: G, x: number, y: number): void {
-  oval(g, 0x17120c, 0.45, x, y, 46, 30);
-  for (let i = 0; i < 9; i++) {
-    crack(g, 0x0d0b09, 0.85, x, y, (i / 9) * Math.PI * 2 + hash(i, 40), 40 + 36 * hash(i, 41), 8, 40 + i);
-  }
-  crumbs(g, 0x8b8478, 0.9, x, y, 30, 80, 30, 42);
 }

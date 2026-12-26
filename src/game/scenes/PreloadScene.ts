@@ -5,7 +5,7 @@ import { resolveAssetUrl } from '../assetUrl';
 
 /**
  * Single-frame tile, courtyard ornament/cosmetic, 1x1 monument, walkable decal,
- * multi-tile locked gate, and plot/grave PNGs under public/assets/tiles/ (34 total).
+ * multi-tile locked gate, and plot/grave PNGs under public/assets/tiles/ (43 total).
  * Every key resolves via resolveAssetUrl('assets/tiles/<key>.png') (ART_DIRECTION_SPEC.md Section 6.2).
  */
 const SINGLE_TILE_KEYS: readonly string[] = [
@@ -48,33 +48,36 @@ const SINGLE_TILE_KEYS: readonly string[] = [
   'gate_locked_h3',
   'gate_locked_v3',
 
-  // Plots & Grave Tiers (5)
-  'tile_plot_empty',
-  'tile_grave_t1',
-  'tile_grave_t2',
-  'tile_grave_t3',
-  'tile_grave_consecrated',
+  // Standard Graves, 1x2 squares, 128x256 px (7)
+  'tile_grave_1x2_empty',
+  'tile_grave_1x2_t1',
+  'tile_grave_1x2_t2',
+  'tile_grave_1x2_t3',
+  'tile_grave_1x2_t4',
+  'tile_grave_1x2_t5',
+  'tile_grave_1x2_consecrated',
+
+  // Large Graves, 2x2 squares, 256x256 px (7)
+  'tile_grave_2x2_empty',
+  'tile_grave_2x2_t1',
+  'tile_grave_2x2_t2',
+  'tile_grave_2x2_t3',
+  'tile_grave_2x2_t4',
+  'tile_grave_2x2_t5',
+  'tile_grave_2x2_consecrated',
 ];
 
 /**
- * 128x128 px per-frame tile spritesheets under public/assets/tiles/ (14 total):
- * - 9x 47-tile 8-neighbor Blob Auto-Tile structural wall sheets (1024x768 px, 8x6 grid)
+ * 128x128 px per-frame tile spritesheets under public/assets/tiles/ (6 total):
+ * - 2x 47-tile 8-neighbor Blob Auto-Tile sheets of the archived iron barriers (1024x768 px, 8x6 grid)
  * - 1x 16-frame cardinal Chapel Courtyard sandstone walkway sheet (512x512 px, 4x4 grid)
  * - 1x 47-tile 8-neighbor organic cobblestone path-to-dirt transition sheet (1024x768 px, 8x6 grid)
  * - 2x 4-frame cardinal Courtyard <-> Zone gateway threshold & edge curb sheets (512x128 px, 4x1 strip)
- * - 1x 7-frame wall-matched gateway pillars sheet (896x128 px, 7x1 strip)
  */
 const TILE_SPRITESHEET_KEYS: readonly string[] = [
-  // 47-Tile Wall Auto-Tile Sheets (9)
-  'wall_hedge',
-  'wall_stone_wall',
+  // 47-Tile Wall Auto-Tile Sheets, archived iron barriers (2)
   'wall_iron_fence',
-  'wall_garden_wall',
-  'wall_crypt_wall',
-  'wall_ossuary_wall',
-  'wall_ossuary_wall_plain',
   'wall_iron_grate',
-  'wall_catacomb_wall',
 
   // 16-Frame Courtyard Walkway Sheet (1)
   'tile_chapel_walkway',
@@ -85,13 +88,27 @@ const TILE_SPRITESHEET_KEYS: readonly string[] = [
   // 4-Frame Courtyard <-> Zone Gateway Threshold & Edge Curb Sheets (2)
   'tile_courtyard_threshold',
   'tile_courtyard_edge',
-
-  // 7-Frame Wall-Matched Gateway Pillars Sheet (1)
-  'gate_pillars',
 ];
 
 /**
- * Static landmarks, daytime stations, environmental props, defenses, loot and bile (15 total), resolved against Vite's configured base path via resolveAssetUrl.
+ * Walls and pillars that rise above their square, 128x160 px per frame:
+ * - walls (1024x480 px, 8x3 grid): frames 0..15 by connected sides, 16 and 17 second straight pieces
+ * - 7-frame wall-matched gateway pillars sheet (896x160 px, 7x1 strip)
+ */
+const TALL_TILE_SPRITESHEET_KEYS: readonly string[] = [
+  'wall_stone_wall',
+  'wall_hedge',
+  'wall_garden_wall',
+  'wall_crypt_wall',
+  'wall_ossuary_wall',
+  'wall_ossuary_wall_plain',
+  'wall_catacomb_wall',
+  'gate_pillars',
+];
+const TALL_TILE_FRAME_HEIGHT = 160;
+
+/**
+ * Static landmarks, daytime stations, environmental props, defenses, loot, bile and skill marks (21 total), resolved against Vite's configured base path via resolveAssetUrl.
  */
 const SPRITE_MANIFEST: ReadonlyArray<readonly [key: string, url: string]> = [
   ['chapel_building', 'assets/sprites/chapel_building.png'],
@@ -109,6 +126,13 @@ const SPRITE_MANIFEST: ReadonlyArray<readonly [key: string, url: string]> = [
   ['icon_healing_soul', 'assets/ui/icon_healing_soul.png'],
   ['icon_rare_item', 'assets/ui/icon_rare_item.png'],
   ['icon_bile', 'assets/ui/icon_bile.png'],
+  // Ground marks of the aimed skills, and the ring of their preview.
+  ['fx_mark_chains', 'assets/fx/fx_mark_chains.png'],
+  ['fx_mark_flare', 'assets/fx/fx_mark_flare.png'],
+  ['fx_mark_tempest', 'assets/fx/fx_mark_tempest.png'],
+  ['fx_mark_judgment', 'assets/fx/fx_mark_judgment.png'],
+  ['fx_crater', 'assets/fx/fx_crater.png'],
+  ['fx_rune_ring', 'assets/fx/fx_rune_ring.png'],
 ];
 
 interface CharacterSheetSpec {
@@ -195,6 +219,13 @@ export class PreloadScene extends Phaser.Scene {
       this.load.spritesheet(key, resolveAssetUrl(`assets/tiles/${key}.png`), {
         frameWidth: HI_RES_TILE_PX,
         frameHeight: HI_RES_TILE_PX,
+      });
+    }
+
+    for (const key of TALL_TILE_SPRITESHEET_KEYS) {
+      this.load.spritesheet(key, resolveAssetUrl(`assets/tiles/${key}.png`), {
+        frameWidth: HI_RES_TILE_PX,
+        frameHeight: TALL_TILE_FRAME_HEIGHT,
       });
     }
 

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createGraveyardMap, TILE_SIZE } from '../src/data';
+import { createGraveyardMap, getTileAt, TILE_SIZE, type MapTile } from '../src/data';
 import {
+  getWallMovementRects,
+  getWallProjectileRects,
   isBoxWalkable,
   isPointBlockedForProjectile,
   moveWithTileCollision,
+  resolveStandTile,
 } from '../src/game/core/collision';
 
 function tileCenter(tx: number, ty: number): { x: number; y: number } {
@@ -111,5 +114,89 @@ describe('tile-grid movement and projectile collision', () => {
     expect(isPointBlockedForProjectile(map, spawnPt.x, spawnPt.y, 1)).toBe(false);
     expect(isPointBlockedForProjectile(map, plotPt.x, plotPt.y, 1)).toBe(false);
     expect(isPointBlockedForProjectile(map, gateZ2Pt.x, gateZ2Pt.y, 2)).toBe(false);
+  });
+});
+
+describe('walls are solid where they are drawn', () => {
+  const map = createGraveyardMap();
+  const local = (tile: MapTile, rects: ReturnType<typeof getWallMovementRects>) =>
+    rects.map((r) => [
+      r.left - tile.x * TILE_SIZE,
+      r.top - tile.y * TILE_SIZE,
+      r.right - tile.x * TILE_SIZE,
+      r.bottom - tile.y * TILE_SIZE,
+    ]);
+  const at = (x: number, y: number) => getTileAt(map, x, y)!;
+
+  it('uses the slim spine, the low base, both at a corner, and the pillar', () => {
+    const move = (x: number, y: number) => local(at(x, y), getWallMovementRects(map, at(x, y)));
+    expect(move(37, 44)).toEqual([[23, 0, 41, 64]]); // north-south
+    expect(move(42, 39)).toEqual([[0, 16, 64, 62]]); // east-west
+    expect(move(37, 56)).toEqual([[23, 0, 41, 64], [23, 16, 64, 62]]); // north, east and south
+    expect(move(37, 47)).toEqual([[20, 0, 44, 62]]); // upper pillar of the west gate
+    expect(move(37, 49)).toEqual([[20, 16, 44, 64]]); // lower pillar
+    expect(local(at(42, 39), getWallProjectileRects(map, at(42, 39)))).toEqual([[0, -14, 64, 62]]);
+  });
+
+  it('is never solid outside the square of a wall', () => {
+    for (const tile of map.tiles) {
+      if (tile.type !== 'WALL' || tile.smallStructure) continue;
+      for (const [left, top, right, bottom] of local(tile, getWallMovementRects(map, tile))) {
+        expect(Math.min(left!, top!)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(right!, bottom!)).toBeLessThanOrEqual(TILE_SIZE);
+      }
+    }
+  });
+
+  it('cannot be jumped by one very long step, also diagonally', () => {
+    const y = 44.5 * TILE_SIZE;
+    const wallX = 37 * TILE_SIZE;
+    for (const dy of [-150, 0, 150]) {
+      expect(moveWithTileCollision(map, wallX + 90, y, -300, dy, 16, 16, 1).x).toBeGreaterThan(wallX + 41 + 15);
+      expect(moveWithTileCollision(map, wallX - 40, y, 300, dy, 16, 16, 1).x).toBeLessThan(wallX + 23 - 15);
+    }
+  });
+
+  it('lets a body that starts inside a wall out by the nearest side only', () => {
+    const x = 42.5 * TILE_SIZE;
+    const wallY = 39 * TILE_SIZE;
+    expect(moveWithTileCollision(map, x, wallY + 14, 0, -1, 16, 16, 1).y).toBeCloseTo(wallY, 1);
+    expect(moveWithTileCollision(map, x, wallY + 14, 0, 1, 16, 16, 1).y).toBeCloseTo(wallY, 1);
+    expect(moveWithTileCollision(map, x, wallY + 60, 0, -1, 16, 16, 1).y).toBeCloseTo(wallY + 78, 1);
+  });
+
+  it('counts a body beside a thin wall as standing on its own side', () => {
+    const y = 44.5 * TILE_SIZE;
+    expect(resolveStandTile(map, 37 * TILE_SIZE + 6, y)).toEqual({ x: 36, y: 44 });
+    expect(resolveStandTile(map, 37 * TILE_SIZE + 59, y)).toEqual({ x: 38, y: 44 });
+    expect(resolveStandTile(map, 38 * TILE_SIZE + 5, y)).toEqual({ x: 38, y: 44 });
+  });
+
+  it('has no gap into a locked Zone, even for a body smaller than any real one', () => {
+    const STEP = 8;
+    const HALF = 12;
+    const size = (map.width * TILE_SIZE) / STEP;
+    const seen = new Uint8Array(size * size);
+    const start = (Math.floor((map.spawnTile.y + 0.5) * TILE_SIZE / STEP)) * size +
+      Math.floor(((map.spawnTile.x + 0.5) * TILE_SIZE) / STEP);
+    const queue = [start];
+    seen[start] = 1;
+    const wrong = new Set<string>();
+    for (let head = 0; head < queue.length; head++) {
+      const gx = queue[head]! % size;
+      const gy = Math.floor(queue[head]! / size);
+      const stand = resolveStandTile(map, gx * STEP, gy * STEP);
+      const tile = getTileAt(map, stand.x, stand.y);
+      const isOpen = tile?.type === 'ALLEY' || tile?.type === 'GATE' || tile?.type === 'VOID';
+      if (tile === null || (isOpen && tile.zoneId !== 1)) wrong.add(`${stand.x},${stand.y}`);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const next = (gy + dy) * size + gx + dx;
+        if (seen[next] || !isBoxWalkable(map, (gx + dx) * STEP, (gy + dy) * STEP, HALF, HALF, 1)) continue;
+        seen[next] = 1;
+        queue.push(next);
+      }
+    }
+    expect(queue.length).toBeGreaterThan(10_000);
+    expect([...wrong]).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@ import {
   type ZombieArchetypeId,
   type ZoneId,
 } from '../../data';
-import { isPointBlockedForProjectile } from './collision';
+import { isPointBlockedForProjectile, isPointOnFacade } from './collision';
 
 export const KEEPER_HIT_IFRAMES_SEC = 0.6;
 export const FLOATING_DAMAGE_DURATION_SEC = 1.0;
@@ -127,7 +127,7 @@ export function isBulletHittingZombie(
 /**
  * Solid cover stops a bullet only when both the drawn bullet and the ground below it are inside
  * solid tiles. A wall merely standing behind the target's upper body, or below its feet, does not;
- * crossing a wall always does, as a wall tile is deeper than the bullet's height.
+ * crossing a wall always does, as its front face is taller than the bullet's height.
  */
 export function isBulletBlockedByCover(
   map: GraveyardMapData,
@@ -136,8 +136,10 @@ export function isBulletBlockedByCover(
   unlockedZone: ZoneId,
   unlockedZones?: ReadonlySet<ZoneId>,
 ): boolean {
-  return [bulletY, bulletY + KEEPER_MUZZLE_HEIGHT_PX].every((y) =>
-    isPointBlockedForProjectile(map, bulletX, y, unlockedZone, unlockedZones),
+  const groundY = bulletY + KEEPER_MUZZLE_HEIGHT_PX;
+  return (
+    isPointOnFacade(map, bulletX, bulletY, unlockedZone, unlockedZones) &&
+    isPointBlockedForProjectile(map, bulletX, groundY, unlockedZone, unlockedZones)
   );
 }
 

@@ -13,6 +13,14 @@ const SHOTS: [SkillId, number, number[]][] = [
   ['gravebreaker_shot', 0.9, [0.04, 0.2, 0.5]],
 ];
 
+/** The ground marks each circle skill has while it works. */
+const MARKS: Partial<Record<SkillId, string[]>> = {
+  hallowed_chains: ['fx_mark_chains'],
+  lantern_flare: ['fx_mark_flare'],
+  lead_tempest: ['fx_mark_tempest'],
+  divine_judgment: ['fx_crater', 'fx_mark_judgment'],
+};
+
 const scenario: Scenario = async (sim) => {
   const lights = () => sim.night.skillLights as any[];
   const cast = (skillId: SkillId) => {
@@ -57,6 +65,16 @@ const scenario: Scenario = async (sim) => {
       sim.step((target - frames) / 60);
       frames = target;
       sim.check(`${skillId}: lights at ${time} s`, skillId === 'gravebreaker_shot' || lights().length > 0, lights().length);
+      const area = sim.night.skillFx.areas[0];
+      if (area && time > area.landSec) {
+        const marks = area.marks.list as any[];
+        // A missing file would show as '__MISSING'.
+        sim.equal(`${skillId}: ground marks at ${time} s`, [...new Set(marks.map((m) => m.texture.key))], MARKS[skillId]);
+        if (skillId === 'lead_tempest') {
+          const landed = area.drops.filter((d: any) => d.landed).length;
+          sim.equal(`${skillId}: one hole per bullet at ${time} s`, marks.length, landed);
+        }
+      }
       await sim.snapshot(`${skillId}-${time}`);
       // A snapshot steps one more frame.
       frames += 1;

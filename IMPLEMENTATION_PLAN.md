@@ -39,7 +39,7 @@ flowchart LR
 
 #### Leftovers
 - [ ] **Grave Art for `1×2` and `2×2`:** Bespoke Nano Banana art via Sample-and-Approve; enlarged `1×1` PNGs are placeholders until then.
-- [ ] **Remaining Nano Banana Assets (Pending Sample-and-Approve, Dec 25 Reset):** *(Done: all 4 zombie sheets, the item and skill icons, pickups and money.)* Deliver the bespoke 4-way **Gravekeeper shooting animation spritesheet** `keeper_shoot_spritesheet.png` (`4×4` hi-bit matching `keeper_spritesheet.png`), bespoke grave tier sprites `tile_grave_t4.png` (Reinforced Crypt) and `tile_grave_t5.png` (Hallowed Vault) *(temporarily reusing `tile_grave_t3.png`)*, and the bespoke PWA app icon.
+- [ ] **Remaining Nano Banana Assets (Pending Sample-and-Approve, Dec 25 Reset):** *(Done: all 4 zombie sheets, the item and skill icons, pickups and money, all graves, the Keeper portrait, the app icon, and the skill ground marks with the rune ring.)* Deliver the bespoke 4-way **Gravekeeper shooting animation spritesheet** `keeper_shoot_spritesheet.png` (`4×4` hi-bit matching `keeper_spritesheet.png`) and the remaining skill effects (Orders 13 and 15).
 
 ---
 
@@ -124,7 +124,7 @@ flowchart LR
   - **Continue Run** on Title Screen; active run save automatically cleared on Game Over while preserving High Score & Settings.
   - Safe schema validation & graceful fallback if `localStorage` is corrupted or unavailable.
 - **PWA & Production Packaging:**
-  - [x] **Mobile PWA Installability & Fullscreen Toggle:** Complete Web App Manifest in `vite.config.ts` (`id`, `start_url`, and `scope` aligned to `base`, `display: "fullscreen"`, `orientation: "landscape"`), `192×192` / `512×512` / `512×512` `maskable` placeholder PNG icons in `public/` (derived from approved `chapel_medallion.png`), iOS standalone meta tags in `index.html` (`apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-touch-icon`), `vite-plugin-pwa` service worker for offline play, and top-right Fullscreen toggle button (`src/ui/fullscreen.ts`).
+  - [x] **Mobile PWA Installability & Fullscreen Toggle:** Complete Web App Manifest in `vite.config.ts` (`id`, `start_url`, and `scope` aligned to `base`, `display: "fullscreen"`, `orientation: "landscape"`), `192×192` / `512×512` / `512×512` `maskable` PNG icons in `public/` (approved app icon, Order 11), iOS standalone meta tags in `index.html` (`apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-touch-icon`), `vite-plugin-pwa` service worker for offline play, and top-right Fullscreen toggle button (`src/ui/fullscreen.ts`).
   - [ ] **Bespoke Nano Banana App Icon:** Replace placeholder PWA icons once a bespoke icon is sampled and approved (queued with the Dec 25 asset batch).
 - **QA, Performance & Balance Pass:**
   - Verify stable 60 FPS under heavy Zone 3–5 zombie counts (pool sizing, zero per-frame allocations).

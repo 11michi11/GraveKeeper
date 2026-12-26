@@ -31,7 +31,7 @@ export interface GateSpan {
 
 /**
  * One stone gateway pillar drawn from the dedicated `gate_pillars` spritesheet.
- * `(x, y)` is the top-left of its 1x1 frame in fractional tile units.
+ * `(x, y)` is the top-left of its square in fractional tile units; the frame starts 1/4 above it.
  */
 export interface GatewayPillar {
   readonly x: number;
@@ -40,12 +40,10 @@ export interface GatewayPillar {
   readonly frame: GatePillarFrame;
 }
 
-/**
- * Horizontal pillars in `gate_pillars.png` (frames 0..4) occupy x = 35..92 (35 px side margin).
- * Tucking by 40/128 tiles overlaps 5 px onto the adjoining horizontal wall end so the recessed
- * stone waist seals flush against the wall with zero exterior cobble slit.
- */
-const PILLAR_MARGIN_TILES = 40 / 128;
+/** How far a horizontal pillar (shaft at x = 47..80) moves out of the opening, so it overlaps the wall end by 4 px. */
+const PILLAR_TUCK_TILES = 51 / 128;
+/** Where the iron door starts inside the opening (art px), so its bars reach the shaft. */
+export const GATE_DOOR_INSET_PX = 26;
 
 /** The always-open Zone 1 North Archway (no `GATE` tiles, so it has no `GateSpan`). */
 export const ZONE_1_ARCHWAY = { x: 46, y: 39, widthTiles: 4 } as const;
@@ -83,19 +81,21 @@ function getHorizontalPillars(
 ): readonly [GatewayPillar, GatewayPillar] {
   const leftVariant = wallVariantAt(map, x - 1, y);
   const rightVariant = wallVariantAt(map, x + widthTiles, y);
+  const leftFrame = resolveHorizontalPillarFrame(leftVariant);
+  const rightFrame = resolveHorizontalPillarFrame(rightVariant);
 
   return [
     {
-      x: x - PILLAR_MARGIN_TILES,
+      x: x - PILLAR_TUCK_TILES,
       y,
       wallVariant: leftVariant,
-      frame: resolveHorizontalPillarFrame(leftVariant),
+      frame: leftFrame,
     },
     {
-      x: x + widthTiles - 1 + PILLAR_MARGIN_TILES,
+      x: x + widthTiles - 1 + PILLAR_TUCK_TILES,
       y,
       wallVariant: rightVariant,
-      frame: resolveHorizontalPillarFrame(rightVariant),
+      frame: rightFrame,
     },
   ];
 }

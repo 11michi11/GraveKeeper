@@ -42,7 +42,10 @@ const DEPTH_UPPER_VEIL = 20020;
 const DEPTH_SPECTRAL_MOTES = 20025;
 
 const TILE_TEX_SCALE = TILE_SIZE / HI_RES_TILE_PX; // 0.5
-const PROTRUDE_CHUNK_TILES = 16; // 16 * 128 = 2048px max WebGL-safe canvas chunk
+/** Frames of 160 px rise this far above their square; every chunk keeps that much free at the top. */
+const CREST_OVERHANG_PX = 32;
+const CREST_FRAME_HEIGHT_PX = HI_RES_TILE_PX + CREST_OVERHANG_PX;
+const PROTRUDE_CHUNK_TILES = 15; // 15 * 128 + 32 px stays under the 2048px WebGL-safe canvas chunk
 const ZONE_BOUNDS_PAD_WORLD = 84;
 const MIST_VISIBLE_EPSILON = 0.004;
 // The mist is redrawn at 24 Hz, independent of the frame rate.
@@ -804,7 +807,9 @@ export class ZoneMistRenderer {
     }
 
     scratchCtx.globalCompositeOperation = 'source-over';
-    scratchCtx.clearRect(0, 0, HI_RES_TILE_PX, HI_RES_TILE_PX);
+    scratchCtx.clearRect(0, 0, HI_RES_TILE_PX, CREST_FRAME_HEIGHT_PX);
+    // Both frame heights stand on the lower edge of their square.
+    const top = CREST_FRAME_HEIGHT_PX - frame.cutHeight;
     scratchCtx.drawImage(
       srcImg,
       frame.cutX,
@@ -812,20 +817,20 @@ export class ZoneMistRenderer {
       frame.cutWidth,
       frame.cutHeight,
       0,
-      0,
-      HI_RES_TILE_PX,
-      HI_RES_TILE_PX,
+      top,
+      frame.cutWidth,
+      frame.cutHeight,
     );
 
-    // Single destination-in coping crest fade: y = 0..34 opacity 0.82, y = 34..54 fade 0.82 -> 0.0
+    // Single destination-in coping crest fade, from the top of the frame: y = 0..34 opacity 0.82, y = 34..54 fade 0.82 -> 0.0
     scratchCtx.globalCompositeOperation = 'destination-in';
-    const fadeGrad = scratchCtx.createLinearGradient(0, 0, 0, HI_RES_TILE_PX);
+    const fadeGrad = scratchCtx.createLinearGradient(0, top, 0, top + HI_RES_TILE_PX);
     fadeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.82)');
     fadeGrad.addColorStop(34 / HI_RES_TILE_PX, 'rgba(255, 255, 255, 0.82)');
     fadeGrad.addColorStop(54 / HI_RES_TILE_PX, 'rgba(255, 255, 255, 0)');
     fadeGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     scratchCtx.fillStyle = fadeGrad;
-    scratchCtx.fillRect(0, 0, HI_RES_TILE_PX, HI_RES_TILE_PX);
+    scratchCtx.fillRect(0, 0, HI_RES_TILE_PX, CREST_FRAME_HEIGHT_PX);
     scratchCtx.globalCompositeOperation = 'source-over';
     return true;
   }
@@ -836,7 +841,7 @@ export class ZoneMistRenderer {
   ): readonly ZoneRuntime[] {
     const scratchCanvas = document.createElement('canvas');
     scratchCanvas.width = HI_RES_TILE_PX;
-    scratchCanvas.height = HI_RES_TILE_PX;
+    scratchCanvas.height = CREST_FRAME_HEIGHT_PX;
     const scratchCtx = scratchCanvas.getContext('2d');
 
     const runtimes: ZoneRuntime[] = [];
@@ -925,7 +930,7 @@ export class ZoneMistRenderer {
       const tilesW = bucket.maxX - bucket.minX + 1;
       const tilesH = bucket.maxY - bucket.minY + 1;
       const canvasW = tilesW * HI_RES_TILE_PX;
-      const canvasH = tilesH * HI_RES_TILE_PX;
+      const canvasH = tilesH * HI_RES_TILE_PX + CREST_OVERHANG_PX;
       const texKey = `${PROTRUDE_CHUNK_PREFIX}${region.zoneId}_${chunkIndex++}`;
 
       if (this.scene.textures.exists(texKey)) {
@@ -959,7 +964,7 @@ export class ZoneMistRenderer {
         ctx.drawImage(
           structCanvas,
           (monument.x - bucket.minX) * HI_RES_TILE_PX,
-          (monument.y - bucket.minY) * HI_RES_TILE_PX,
+          (monument.y - bucket.minY) * HI_RES_TILE_PX + CREST_OVERHANG_PX,
         );
       }
 
@@ -969,7 +974,7 @@ export class ZoneMistRenderer {
 
       const img = this.scene.add.image(
         bucket.minX * TILE_SIZE,
-        bucket.minY * TILE_SIZE,
+        bucket.minY * TILE_SIZE - CREST_OVERHANG_PX * TILE_TEX_SCALE,
         texKey,
       );
       img.setOrigin(0, 0);

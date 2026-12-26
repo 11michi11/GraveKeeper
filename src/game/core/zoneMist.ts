@@ -5,7 +5,7 @@ import {
   type SmallStructureKind,
   type ZoneId,
 } from '../../data';
-import { computeWallBlobIndex, resolveWallTextureKey } from './wallAutoTile';
+import { resolveWallFrame, resolveWallTextureKey } from './wallAutoTile';
 
 export const LOCKABLE_ZONE_IDS = [2, 3, 4, 5] as const;
 export type LockableZoneId = (typeof LOCKABLE_ZONE_IDS)[number];
@@ -431,7 +431,7 @@ export function extractZoneMistRegions(
           x: tile.x,
           y: tile.y,
           textureKey: resolveWallTextureKey(tile.wallVariant ?? 'stone_wall', tile.x, tile.y),
-          frame: computeWallBlobIndex(map, tile.x, tile.y),
+          frame: resolveWallFrame(map, tile.wallVariant ?? 'stone_wall', tile.x, tile.y),
         });
       }
     }

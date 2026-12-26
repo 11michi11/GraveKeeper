@@ -188,8 +188,10 @@ const scenario: Scenario = async (sim) => {
   sim.equal('the casting click never fires, though held', sim.bullets.length, 0);
   sim.mouse('mouseup', at(200, 60));
   sim.mouse('mousedown', at(200, 60));
-  sim.step(0.3);
-  sim.check('a new press fires again', sim.bullets.length > 0, sim.bullets.length);
+  let fired = 0;
+  // Counted while flying: the wall below the alley stops the bullet soon.
+  sim.step(0.3, () => (fired = Math.max(fired, sim.bullets.length)));
+  sim.check('a new press fires again', fired > 0, fired);
   sim.mouse('mouseup', at(200, 60));
 
   // Range: a target too far stays at the maximum.

@@ -9,6 +9,7 @@ import {
   type SkillId,
   type SkillSlotIndex,
 } from '../../data';
+import { resolveAssetUrl } from '../../game/assetUrl';
 import { getEquippedGun, getMaxMana } from '../../game/core/gear';
 import { findItem, getInventory, type InventoryItem } from '../../game/core/inventory';
 import { getSkillStats } from '../../game/core/skills';
@@ -34,8 +35,7 @@ interface DragSource {
 }
 
 const SLOT_INDICES: readonly SkillSlotIndex[] = [0, 1, 2, 3];
-/** PLACEHOLDER until a portrait is approved: first frame of the in-game Keeper. */
-const KEEPER_SHEET_URL = 'assets/sprites/keeper_spritesheet.png';
+const KEEPER_PORTRAIT = 'assets/ui/keeper_portrait.png';
 
 /** Where supplies are used, for those whose description does not say it. */
 const PLACE_HINT = 'Placed by day from the building bar.';
@@ -127,7 +127,7 @@ function EquipmentTab({
       >
         <div class="equipment-figure">
           {slot('Gun', gun)}
-          <div class="keeper-portrait" style={{ backgroundImage: `url(${KEEPER_SHEET_URL})` }} />
+          <img class="keeper-portrait" src={resolveAssetUrl(KEEPER_PORTRAIT)} alt="" draggable={false} />
           {slot('Spade', spade)}
         </div>
         <p class="equipment-stats">

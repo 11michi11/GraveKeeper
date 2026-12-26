@@ -9,7 +9,7 @@ import {
   type ZoneId,
 } from '../../../data';
 import { KEEPER_BODY_RADIUS_PX, isTouching, type KeeperBody } from '../../core/bodyCollision';
-import { moveWithTileCollision } from '../../core/collision';
+import { moveWithTileCollision, resolveStandTile } from '../../core/collision';
 import {
   applySpeedModifiers,
   computeDamageAgainstZombie,
@@ -113,8 +113,7 @@ export class ZombieHorde {
     unlockedZones: ReadonlySet<ZoneId>,
   ): void {
     this.flowFieldTimerSec -= dt;
-    const playerTileX = Math.floor(playerX / TILE_SIZE);
-    const playerTileY = Math.floor(playerY / TILE_SIZE);
+    const { x: playerTileX, y: playerTileY } = resolveStandTile(this.map, playerX, playerY);
     const zonesKey = buildUnlockedZonesKey(unlockedZone, unlockedZones);
 
     if (

@@ -8,8 +8,12 @@ import {
   type Vec2,
   type ZoneId,
 } from '../../data';
+import { resolveStandTile } from './collision';
 
 export const FLOW_FIELD_UNREACHABLE = -1;
+
+/** Squares apart on foot within which a near target is on the same side of every wall. */
+const MAX_DIRECT_STEPS = 3;
 
 export interface FlowField {
   readonly width: number;
@@ -214,20 +218,17 @@ export function sampleFlowDirection(
   const toTargetY = targetWorldY - worldY;
   const directDist = Math.hypot(toTargetX, toTargetY);
 
-  if (directDist <= 1.25 * TILE_SIZE) {
-    return normalizeVec(toTargetX, toTargetY);
-  }
-
-  const tx = Math.floor(worldX / TILE_SIZE);
-  const ty = Math.floor(worldY / TILE_SIZE);
+  const { x: tx, y: ty } = resolveStandTile(map, worldX, worldY);
+  const isNear = directDist <= 1.25 * TILE_SIZE;
 
   if (tx < 0 || ty < 0 || tx >= field.width || ty >= field.height) {
-    return { x: 0, y: 0 };
+    return isNear ? normalizeVec(toTargetX, toTargetY) : { x: 0, y: 0 };
   }
 
   const curIdx = ty * field.width + tx;
   const curDist = field.distances[curIdx]!;
-  if (curDist === 0) {
+  // A target that is near but many squares away on foot is behind a thin wall: walk around it.
+  if (curDist === 0 || (isNear && curDist <= MAX_DIRECT_STEPS)) {
     return normalizeVec(toTargetX, toTargetY);
   }
 

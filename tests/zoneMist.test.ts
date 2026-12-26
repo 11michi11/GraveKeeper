@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGraveyardMap, getTileAt, TILE_SIZE, type ZoneId } from '../src/data';
-import { computeWallBlobIndex, resolveWallTextureKey } from '../src/game/core/wallAutoTile';
+import { resolveWallFrame, resolveWallTextureKey } from '../src/game/core/wallAutoTile';
 import {
   BAYER_4X4,
   buildMistNoiseFields,
@@ -147,7 +147,9 @@ describe('Per-Zone Mist Regions, Exact Signed Distance Fields & Protruding Eleme
         expect(crest.textureKey).toBe(
           resolveWallTextureKey(tile!.wallVariant ?? 'stone_wall', crest.x, crest.y),
         );
-        expect(crest.frame).toBe(computeWallBlobIndex(map, crest.x, crest.y));
+        expect(crest.frame).toBe(
+          resolveWallFrame(map, tile!.wallVariant ?? 'stone_wall', crest.x, crest.y),
+        );
         expect(crest.frame).toBeGreaterThanOrEqual(0);
         expect(crest.frame).toBeLessThanOrEqual(46);
       }

@@ -79,9 +79,7 @@ Summary of Entries 1–48 (2026-12-18 to 2026-12-26). Details are in the [archiv
 - Entry 46, all six new wall families: playtest the look of Zones 1–5, walking around open wall ends, and the frame rate on a phone.
 - Playtest Entry 48: the marks of the four circle skills, and the stone ring while aiming. Is the ring too thick?
 - Playtest Entry 47: the new graves and the Keeper Screen. Does the strip above an open grave feel wrong? (The whole area of a grave is solid, but the pit is drawn only from about 40 px below its top; before it was about 20 px.)
-- Decide: delete the 5 older `1×1` grave pictures (`tile_plot_empty.png`, `tile_grave_t1`–`t3.png`, `tile_grave_consecrated.png`)? The game no longer loads them.
 - Playtest Entry 45 (large zombies, icons, phone layout), the new skill effects (Entry 44) with a mouse, and the aimed skills on a real phone.
-- Decide: the mist of a locked zone covers the heads of figures right below its wall. The tall Brute loses its whole head there. Leave it, or keep the mist off that strip?
 - Where exactly do collisions at wall ends feel wrong? (Idea 6 in `IDEAS_TO_EXPLORE.md` — walls are now solid only where they are drawn, see Entry 46: does it feel right now?)
 - Generate the remaining Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md).
 
@@ -95,6 +93,7 @@ Summary of Entries 1–48 (2026-12-18 to 2026-12-26). Details are in the [archiv
 - The graphics load of the skill effects on a phone was not measured (Lead Tempest is the heaviest).
 - A crowded night and long sessions (heat) were not measured with the performance recorder.
 - Never decided: moving the lighting to the GPU (Entry 25).
+- Accepted by the user: the mist of a locked zone covers the heads of figures right below its wall.
 - Accepted: about the top 35 px of a Dread Brute (calculated) cannot be hit when it stands right below a wall; chest shots hit. Courtyard lantern posts can be walked through.
 
 **Before release**
@@ -117,6 +116,7 @@ Summary of Entries 1–48 (2026-12-18 to 2026-12-26). Details are in the [archiv
 - **Lead Tempest:** every bullet leaves one of the 18 holes of its picture where it lands.
 - **Divine Judgment:** the crater lies under the cross. A light gold tint keeps the rays gold; their thin edges turn pink when the magenta is cut out.
 - **Rune ring:** the border of a circle while aiming, at 60% opacity. Its outer edge is exactly the hit radius. Lines are still drawn by code.
+- **Clean-up:** the 5 old `1×1` grave pictures (`tile_plot_empty.png`, `tile_grave_t1`–`t3.png`, `tile_grave_consecrated.png`), no longer loaded since Entry 47, are deleted.
 - **Measurements** of the pictures are in `core/skillMarks.ts`; `tests/skillMarks.test.ts` compares them with the files. The scenarios `aimed-looks` and `targeting-touch` check the pictures, one hole per bullet, and the size of the ring.
 - **Verified:** `npm test` 274/274, build, `qa:layout` (1774 views, 200 action checks), `qa:sim` (25 scenarios, 479 checks). All four marks and the ring looked at by night.
 - **Limits:** not seen on a real phone. Lead Tempest now shows up to 210 small hole images at once; its cost was not measured. Falling objects, impacts and flames are still drawn by code (Order 13).

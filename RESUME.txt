@@ -48,7 +48,7 @@ Keep in mind:
 
 My playtest notes for Entries 44 to 48 (phone layout, new zombies, icons, skill effects, aimed skills, walls,
 graves): none yet.
-Mist over the heads of tall zombies beside a locked zone (leave it or change it): not decided yet.
+Mist over the heads of tall zombies beside a locked zone: leave it as it is.
 
 First walk through a day and a night as a player on a phone and on desktop, tell me in a few lines what you
 understand, and ask your open questions in one round. Then wait for me before you change anything.

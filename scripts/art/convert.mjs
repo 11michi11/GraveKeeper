@@ -127,15 +127,16 @@ export function tint({ pixels, width, height }, [x0, y0, x1, y1], colour) {
 }
 
 /** Exact area scaling onto a new canvas; every pixel ends up solid or empty. */
-export function place(cell, width, height, scale, offsetX, offsetY, isSolid = true) {
+export function place(cell, width, height, scale, offsetX, offsetY, isSolid = true, scaleY = scale) {
   const { pixels } = cell;
   const out = Buffer.alloc(width * height * 4);
   const step = 1 / scale;
+  const stepY = 1 / scaleY;
   const sum = [0, 0, 0, 0];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const [x0, y0] = [(x - offsetX) * step, (y - offsetY) * step];
-      const [x1, y1] = [x0 + step, y0 + step];
+      const [x0, y0] = [(x - offsetX) * step, (y - offsetY) * stepY];
+      const [x1, y1] = [x0 + step, y0 + stepY];
       sum.fill(0);
       for (let sy = Math.max(0, Math.floor(y0)); sy < Math.min(cell.height, y1); sy++) {
         for (let sx = Math.max(0, Math.floor(x0)); sx < Math.min(cell.width, x1); sx++) {
@@ -148,7 +149,7 @@ export function place(cell, width, height, scale, offsetX, offsetY, isSolid = tr
           sum[3] += share * alpha;
         }
       }
-      if (sum[3] * scale * scale < (isSolid ? 0.4999999 : 0.001)) continue;
+      if (sum[3] * scale * scaleY < (isSolid ? 0.4999999 : 0.001)) continue;
       const at = (y * width + x) * 4;
       for (let c = 0; c < 3; c++) {
         out[at + c] = Math.max(0, Math.min(255, Math.round(sum[c] / sum[3])));

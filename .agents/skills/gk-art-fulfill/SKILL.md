@@ -15,6 +15,7 @@ Pairs with Claude Code's `gk-art-brief` skill via the shared queue at `docs/art-
 ## Quota Guard Rules (Hard Stops)
 - **Check `Depends on` first:** never generate an order whose dependency is not `Approved` (e.g., Order 8 waits for Order 7).
 - **Single-shot generation only:** call `image-generator` **once** per order. Instruct it explicitly: *"Generate exactly 1 image and return its file path immediately — NEVER auto-retry or generate a second variant."*
+- **HTTP 503 capacity retry rule:** if `image-generator` fails with an HTTP 503 (`UNAVAILABLE` / no server capacity) error before producing an image, wait **1 minute** using the `schedule` tool (`DurationSeconds: 60`; never shell sleep) and retry the solo call (up to 3 consecutive 503 retries before stopping to ask the user). Do not increment `Attempts` for 503 errors that produce no image; never auto-retry a finished generated image.
 - **Record every attempt immediately:** increment `Attempts` in `docs/art-samples/ORDERS.md` right after each call, even if rejected or unusable.
 - **Partial-approve / Patch Sheet rule:** if `>= 80%` of cells in a multi-cell sheet (e.g., `14/16` icons) pass and only `1–2` cells miss, do **not** regenerate the whole sheet. Mark status `Partial`, record the good cells, and add only the missed cell(s) to `## Patch Sheet` at the bottom of `ORDERS.md` to batch into one cleanup call at the end.
 

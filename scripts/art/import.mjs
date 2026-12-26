@@ -6,6 +6,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import * as wallKit from './wallKit.mjs';
+import { findJoints, findPieces, LAYOUT } from './wallKitLayout.mjs';
 import { cleanUp, countResidue, cutOut, getMargins, mirror, place, tint } from './convert.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -128,6 +130,115 @@ function joinSheet(cells, columns) {
   return { data, width: width * columns, height: height * rows };
 }
 
+/** A wall kit becomes one sheet of wall frames, and its pillars replace their frames in a shared sheet. */
+async function convertWallKit(part, source) {
+  const { FRAME_WIDTH: width, FRAME_HEIGHT: height, WALL_COLUMNS } = wallKit;
+  const image = await readPixels(source, 3);
+  const all = { x: 0, y: 0, width: image.width, height: image.height };
+  const picture = cutOut(image, all, part.key, { band: 4 });
+  const { sheet, frames } = part.pillars ?? { frames: {} };
+  const unused = new Set([
+    ...('horizontal' in frames ? [] : ['pillar']),
+    ...('upper' in frames ? [] : ['upperPillar']),
+  ]);
+  const found = findPieces(picture, Object.keys(LAYOUT).filter((name) => !unused.has(name)));
+  if (found.problems.length > 0) return { outputs: [], problems: found.problems, notes: [] };
+  const pieces = { ...found.pieces, ...part.wallKit.pieces };
+  const measured = findJoints(picture, pieces);
+  const { cornerFronts } = part.wallKit;
+  const kit = { pieces, joints: part.wallKit.joints ?? measured.joints, cornerFronts };
+  if (!part.wallKit.joints && measured.problems.length > 0) {
+    return { outputs: [], problems: measured.problems, notes: [] };
+  }
+  const notes = [`vertical run: joints at ${measured.rows}, used ${JSON.stringify(kit.joints)}`];
+  if (!part.wallKit.joints && !measured.hasSecond) notes.push('vertical run: only one drawing fits');
+
+  const wall = wallKit.buildWallFrames(picture, part.key, kit);
+  const join = (list) => joinSheet(list.map((pixels) => ({ pixels, width, height })), WALL_COLUMNS);
+  /** The same frames, with one drawing for every straight horizontal wall. */
+  const withStraight = (frame) => wall.map((pixels, i) => (i === 10 || i === 16 ? frame : pixels));
+  const outputs = part.secondSheet
+    ? [[part.sheet, join(withStraight(wall[10]))], [part.secondSheet, join(withStraight(wall[16]))]]
+    : [[part.sheet, join(wall)]];
+  if (!sheet) return { outputs, problems: checkKit(wall.slice(0, 18), part.key), notes, wall };
+
+  const old = await readPixels(inRoot(sheet), 4);
+  const count = old.width / width;
+  const pillars = Array.from({ length: count }, (_, i) => {
+    // Older sheets are 128 px high; they stand on the same lower edge.
+    const pixels = Buffer.alloc(width * height * 4);
+    const top = height - old.height;
+    for (let y = 0; y < old.height; y++) {
+      const from = (y * old.width + i * width) * 4;
+      old.data.copy(pixels, (y + top) * width * 4, from, from + width * 4);
+    }
+    return { pixels, width, height };
+  });
+  const own = wallKit.buildPillarFrames(picture, part.key, kit);
+  for (const [name, index] of Object.entries(frames)) pillars[index].pixels = own[name];
+  outputs.push([sheet, joinSheet(pillars, count)]);
+
+  const problems = checkKit([...wall.slice(0, 18), ...Object.values(own)], part.key);
+  return { outputs, problems, notes, wall, pillar: own.horizontal };
+}
+
+function checkKit(frames, key) {
+  return frames.flatMap((pixels, i) => [
+    ...(getMargins(pixels, wallKit.FRAME_WIDTH, wallKit.FRAME_HEIGHT) ? [] : [`frame ${i}: empty`]),
+    ...(countResidue(pixels, key) ? [`frame ${i}: still shows the ${key} background`] : []),
+  ]);
+}
+
+const PILLAR_TUCK_PX = 51;
+
+/** A small walled yard as the game would draw it: every join between squares is visible. */
+const YARD = [
+  '#########.###',
+  '#...#.......#',
+  '#...#...#...#',
+  '#####.#######',
+  '#...#...#...#',
+  '....#.......#',
+  '#...######..#',
+  '#...........#',
+  '#######p.p###',
+];
+
+async function drawYard({ wall, pillar }, part, file) {
+  const { FRAME_WIDTH: width, FRAME_HEIGHT: height } = wallKit;
+  const at = (x, y) => YARD[y]?.[x] === '#' || YARD[y]?.[x] === 'p';
+  const layers = [];
+  YARD.forEach((row, y) => {
+    [...row].forEach((square, x) => {
+      if (!at(x, y)) return;
+      const place = { left: x * width, top: y * width };
+      if (square === 'p') {
+        // In the game a pillar stands in the opening, its shaft tucked onto the end of the wall.
+        const tuck = at(x - 1, y) ? -PILLAR_TUCK_PX : PILLAR_TUCK_PX;
+        if (pillar) layers.push({ pixels: pillar, ...place, left: place.left + tuck });
+        return;
+      }
+      const sides = at(x, y - 1) + at(x + 1, y) * 2 + at(x, y + 1) * 4 + at(x - 1, y) * 8;
+      const second = (x * 7 + y * 3) % 3 === 0;
+      const frame = second && sides === 10 ? 16 : second && sides === 5 ? 17 : sides;
+      layers.push({ pixels: wall[frame], ...place });
+    });
+  });
+  const size = [YARD[0].length * width, YARD.length * width + height - width];
+  await sharp(await ground(part, ...size))
+    .composite(
+      await Promise.all(
+        layers.map(async ({ pixels, left, top }) => ({
+          input: await toImage(pixels, width, height).png().toBuffer(),
+          left,
+          top,
+        })),
+      ),
+    )
+    .png()
+    .toFile(file);
+}
+
 async function save({ data, width, height }, file) {
   const before = existsSync(file) ? await readPixels(file, 4) : null;
   if (before && before.width === width && before.data.equals(data)) return false;
@@ -227,6 +338,23 @@ const results = [];
 for (const [index, part] of parts.entries()) {
   const source = candidate ? path.resolve(candidate) : inRoot(part.source);
   if (!existsSync(source)) fail(`no picture at ${source}`);
+  if (part.wallKit) {
+    const kit = await convertWallKit(part, source);
+    problems.push(...kit.problems);
+    notes.push(...kit.notes);
+    results.push({ part, outputs: kit.outputs });
+    if (kit.outputs.length === 0) continue;
+    const { data, width, height } = kit.outputs[0][1];
+    const file = path.join(outDir, 'compare.png');
+    await sharp(await ground(part, width, height))
+      .composite([{ input: await toImage(data, width, height).png().toBuffer() }])
+      .png()
+      .toFile(file);
+    console.log(`Compare: ${file}`);
+    await drawYard(kit, part, path.join(outDir, 'yard.png'));
+    console.log(`In use:  ${path.join(outDir, 'yard.png')}`);
+    continue;
+  }
   const cells = await convertPart(part, source);
   for (const cell of cells) {
     const found = inspect(cell);
@@ -253,8 +381,8 @@ if (problems.length > 0) {
 } else {
   let changed = 0;
   let files = 0;
-  for (const { part, cells } of results) {
-    const outputs = part.sheet
+  for (const { part, cells, outputs: ready } of results) {
+    const outputs = ready ? ready : part.sheet
       ? [[part.sheet, joinSheet(cells, part.grid[0])]]
       : cells.map((cell) => [
           part.out.replace('{name}', cell.name),

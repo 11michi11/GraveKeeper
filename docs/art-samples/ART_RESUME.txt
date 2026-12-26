@@ -1,39 +1,30 @@
-Read AGENTS.md and activate the gk-art-fulfill skill.
-Read only the order table and Order 7 in docs/art-samples/ORDERS.md.
+Read AGENTS.md and activate the gk-art-fulfill skill (Mode A — Patch Sheet).
+Read only the order table, Order 13, and `## Patch Sheet` (Patch #3) in docs/art-samples/ORDERS.md.
 
-Completed / parked (do NOT regenerate):
-- Orders 1 & 4: Integrated.
-- Order 2 (Skill icons): Integrated (docs/art-references/ref_skill_icons_base.jpg + docs/art-references/ref_wave2b_patch.jpg, scale 1.25 for consecrated_bolt).
-- Order 3 (Pickups and money): Integrated (docs/art-references/ref_pickups_base.jpg + docs/art-references/ref_wave2b_patch.jpg, scale 1.45 for healing_soul).
-- Order 5 (Blight Spitter): Integrated (docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg, R3=flipX(R2) + scale 0.60).
-- Order 6 (Dread Brute): Integrated (docs/art-references/ref_zombie_dread_brute_spritesheet.jpg, R3=flipX(R2) + scale 0.80).
+Completed / archived status:
+- Integrated: Orders 1–8, 10–11, 14, 16–21 (all items, skills, pickups, zombies, standard 1x2 & large 2x2 graves, Keeper portrait, App icon, and all 6 Option A walls + pillars).
+- Partial (base archived, Patch #3 open):
+  - Order 13 (Skill effects: falling objects and impacts): docs/art-references/ref_fx_falling_base.jpg (`13/16` approved; `R3C2..R3C4` `flame_1..flame_3` queued as Patch #3 — campfires with wooden logs rejected).
 
-Goal of this session: fulfill **Wave 3 — Order 7 (Standard graves `1x2`, gate for Order 8)** in **1 single-shot `image-generator` call** (`1:1` `2048x2048`, `4x2` grid of `512x1024` cells, flat magenta `#FF00FF`, NO auto-retries, NO extra variants).
+Wait for quota reset before running:
+- Last session (2026-12-26 ~19:12 local) hit HTTP 503 (`UNAVAILABLE`) on `gemini-nano-banana-3`, waited 60s, and then hit HTTP 429 (`RESOURCE_EXHAUSTED` — quota reset in `2h34m25s`, ~21:47 local on 2026-12-26). Zero images were produced; `ORDERS.md` was left unchanged (`Patch #3` still `Open`, Order 13 `Attempts` still `1`).
 
-Pre-flight (0 quota):
-- Run:
-  `pwsh -NoProfile -Command "& '.agents/skills/gk-art-fulfill/scripts/prepare_order.ps1' -OutDir 'docs/art-samples/work/order-7' -Cols 4 -Rows 2 -CanvasWidth 2048 -CanvasHeight 2048 -KeyColor 'magenta' -CellPaddingPct 0.05 -Refs @('docs/art-references/ref_graves_spikes_decals.jpg','docs/art-references/ref_option_b_unified_walls.jpg')"`
-- Reference hygiene — attach these EXACT 3 positive references max (zero cyan):
-  1. `docs/art-samples/work/order-7/refs/ref_1.jpg` (`ref_graves_spikes_decals.jpg` — approved graves: style, stone block scale, tier steps)
-  2. `docs/art-samples/work/order-7/refs/ref_2.jpg` (`ref_option_b_unified_walls.jpg` — surrounding walls/ground stone family; graves must read as free-standing graves, never wall pieces)
-  3. `docs/art-samples/work/order-7/blueprint.png` (`2048x2048` `1:1` `4x2` magenta blueprint)
-  *(Do NOT add `tile_path_0.png` as a 4th attachment; reserve it for `qa_candidate.ps1 -NeighborBg` and `art:import -- 7 --try`.)*
+Next session goal:
+Fulfill **`## Patch Sheet` Patch #3** (Order 13's 3 bare low ground flames: `flame_1`, `flame_2`, `flame_3`, `3x1`, `128x128` native cells, magenta `#FF00FF`, solo `image-generator` call):
+- Pre-flight is **ALREADY COMPLETE on disk** (no need to rerun `prepare_order.ps1`). `generate_image` confirmed `3:1` is NOT natively supported, so use **`16:9`** directly (`blueprint_16x9.png`).
+- Attach 3 images in exact order (`ref_1`, `ref_2`, `blueprint_16x9.png`):
+  1. `docs/art-samples/work/patch-order-13-flames/refs/ref_1.jpg` (`ref_fx_falling_base.jpg`, `1024x1024`)
+  2. `docs/art-samples/work/patch-order-13-flames/refs/ref_2_4x.png` (`defense_lantern.png`, `264x896` `4x`)
+  3. `docs/art-samples/work/patch-order-13-flames/blueprint_16x9.png` (`1536x864`, `16:9`, `3x1` grid, magenta `#FF00FF`)
+- Aspect ratio: `16:9` (keep each bare low ground flame centered in the middle `512x512` square of its `512x864` column — compact low ground flame, NOT a tall stretched torch; above and below that middle square is only flat `#FF00FF` magenta).
+- Strict prompt requirements: 3 animation frames of ONE bare low ground flame (orange with pale yellow core, same horizontal center, same flat bottom baseline Y, same base width, clearly different flickering tongues), **strictly NO wooden campfire logs, NO sticks, NO ash/charcoal/fuel pile underneath** — pure flames licking upward from a flat bottom edge on flat `#FF00FF` magenta.
+- Save losslessly as `docs/art-samples/candidates/patch-order-13-flames-attempt-1.<ext>`, run `qa_candidate.ps1` (`-Cols 3 -Rows 1 -NativeCellW 128 -NativeCellH 128 -PreviewSize 48 -KeyColor magenta -Mode grid -Reference docs/art-references/ref_fx_falling_base.jpg -NeighborBg public/assets/tiles/tile_path_0.png`), run a read-only `convert.mjs` dry-run comparison (`import/compare.png` + animated `import/flames_loop.gif` on dark cobblestones), inspect high-res, verify shared base/width/zero-logs/residue across all 3 frames, log in `## Patch Sheet` as `Sampled`, and once approved update Order 13's recipe to a 2-part recipe (`ref_fx_falling_base.jpg` with `"touchesEdge": ["chain_fall", "lantern_fall", "spear_fall", "beam"]` and `null` at `R3C2..R3C4`, plus the archived flame patch) to unlock **Order 15**.
 
-Prompt:
-- Use Order 7's exact prompt from `docs/art-samples/ORDERS.md`, explicitly referencing image 3 (`blueprint.png`) for the `4x2` grid placement only — DO NOT render any grid lines, outer borders, or dashed safe-zone boxes.
-- One flat bright magenta `#FF00FF` background everywhere outside the 7 graves and in the empty cell `R2C4`.
-- Identical outer footprint and cell position across all 7 graves; clear visual tier upgrades for T4 (Reinforced Crypt) and T5 (Hallowed Vault) over T3 (Stone Tomb); free-standing graves only (never wall pieces); zero pink/magenta/violet inside the art.
-- Call `image-generator` **once** (`1:1`, 1 image ONLY, NO auto-retries, NO extra variants).
-
-Archive & QA (0 quota):
-- Copy raw output losslessly to `docs/art-samples/candidates/order-7-attempt-1.<ext>`.
-- Run `qa_candidate.ps1`:
-  `pwsh -NoProfile -File .agents/skills/gk-art-fulfill/scripts/qa_candidate.ps1 -Candidate docs/art-samples/candidates/order-7-attempt-1.<ext> -OutPath docs/art-samples/work/order-7/qa_sheet.png -Cols 4 -Rows 2 -NativeCellW 128 -NativeCellH 256 -PreviewSize 0 -KeyColor magenta -Mode grid -Reference docs/art-references/ref_graves_spikes_decals.jpg -NeighborBg public/assets/tiles/tile_path_0.png`
-- Run `npm run art:import -- 7 --try docs/art-samples/candidates/order-7-attempt-1.<ext>` (writes `docs/art-samples/work/order-7/import/compare.png`, changes no game file).
-- Inspect `qa_sheet.png` and `import/compare.png` at high resolution. Report flaws honestly (identical footprint & alignment across all 7 graves, T4 & T5 clearly richer than T3, stone block scale match vs `ref_graves_spikes_decals.jpg`, zero wall-like silhouette, `R2C4` empty magenta, zero residue / zero edge-touching).
-- Update Order 7 in `ORDERS.md` (`Status: Sampled`, `Attempts: 1`, `Candidate` path), rewrite `ART_RESUME.txt` for Mode B approval, and wait for user approval before unlocking Wave 4 (Order 8).
+Remaining open after Patch #3: Order 15 (depends on Order 13 Approved).
+Parked: Order 9 (Keeper shooting — user reconsidering weapon representation).
 
 Hard rules:
-- Generate EXACTLY 1 image with `image-generator` (NO auto-retries, NO extra variants).
-- Do not touch game code, `scripts/`, `TECHNICAL_SPEC.md`, `RESUME.txt`, or `DEV_LOG.md`.
-- Never open anything on the user's screen.
+- Never change existing approved pictures in docs/art-references/.
+- Do not commit anything. Do not revert or change the work of Claude Code in this folder (`scripts/art/*`, `DEV_LOG.md`, `public/assets/*`, specs, code).
+- Never open anything on my screen.
+- HTTP 503 rule: wait 60 seconds via `schedule` (`DurationSeconds: 60`) and retry solo (max 3 consecutive retries, without incrementing `Attempts`). Never auto-retry a finished generated image. On HTTP 429 quota exhaustion, stop without retrying and report the reset timer.

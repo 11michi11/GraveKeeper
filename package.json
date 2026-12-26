@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "qa:layout": "node scripts/qa/layout.mjs",
     "qa:sim": "node scripts/qa/sim.mjs",
+    "art:blueprint": "node scripts/art/blueprint.mjs",
     "art:import": "node scripts/art/import.mjs"
   },
   "dependencies": {

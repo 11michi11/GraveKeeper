@@ -29,6 +29,9 @@ A `json` block in the order's section of `docs/art-samples/ORDERS.md`: a list wi
 | `touchesEdge` | Cells whose art must reach the edge, such as a beam or a wall piece. They are not checked for cut-off art, so look closely. |
 | `keepColours` | Cells with real art close to the background colour, such as glass. Leftover background is not checked there, so look closely. |
 | `tints` | Turns bluish pixels in an area (left, top, right, bottom as fractions) into shades of one colour. Only if the user asked for it. |
+| `wallKit`, `pillars` | For a wall kit picture (Option A walls) instead of `grid`. `{}` finds all pieces and the joints of the vertical run by itself; `pieces` (boxes `[left, top, right, bottom]`) and `joints` replace a wrong measurement. `"cornerFronts": "tee"` gives the two corners with a wall below the front of the T-piece, for a picture whose corner arches are wider than the square. `sheet` gets the 18 wall frames, `pillars` replaces its frames in the shared pillar sheet. `yard.png` shows a small yard as the game draws it. The rules are in `wallKit.mjs` and `wallKitLayout.mjs`. |
+| `secondSheet` | Wall kits: the left half of the run goes to `sheet`, the right half to this one (skull and plain ossuary squares). |
+| `blueprint` | Wall kits: colours, arches, skulls and style crop for `npm run art:blueprint -- <N>`, which prepares the attachments of the order. |
 | `ground`, `beside`, `frameMs` | Preview only: floor tile, sheet to compare with, time per frame. |
 
 The pixel rules are in `convert.mjs` (tested in `tests/artConvert.test.ts`). After changing them, import Orders 1 and 4 again and compare: they were approved as they are.

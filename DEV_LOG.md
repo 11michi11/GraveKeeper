@@ -73,7 +73,7 @@ Summary of Entries 1–45 (2026-12-18 to 2026-12-26). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Fix what the playtest of Entries 44 and 45 finds, then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
+1. Mobile screen and zoom: only HP and Mana at the bottom centre, structures and skills in the bottom corners, a wider view on phones, mouse wheel zoom on desktop (details in `RESUME.txt`). Also fix what the playtest of Entries 44 and 45 finds. Then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
 - Playtest Entry 45 (large zombies, icons, phone layout), the new skill effects (Entry 44) with a mouse, and the aimed skills on a real phone.

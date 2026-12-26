@@ -1,23 +1,51 @@
 Read AGENTS.md, then Progress So Far, Current Snapshot and Open Items in DEV_LOG.md.
 Read other documents only where the task needs them. Use the gk-step skill.
 
-Goal of this session: fix what my playtest of Entries 44 and 45 found. If my notes below contain no bugs,
-start Milestone 6 (sound) instead.
+Goal of this session: a better mobile screen, and camera zoom.
+
+What I want:
+1. Mobile, bottom centre: only the HP and Mana bars. Today the building bar (day) and the skill bar (night)
+   sit below them and cover the bottom part of the screen.
+2. Mobile, bottom corners: structures and skills, split evenly.
+   Day: 1 structure per side (Iron Spikes, Lantern Post). Night: 2 skills per side.
+3. Mobile: the game is a little more zoomed out, for a larger field of view.
+4. Desktop: the mouse wheel changes the zoom level.
+The desktop bottom bar was not part of my request.
+
+Not decided yet; ask me, each with a recommendation:
+- Where do the HP and Mana potion buttons go on mobile at night? They are in the skill bar now.
+- Thumb sticks appear where the thumb lands, anywhere in the left or right half of the screen. How do the
+  corner buttons stay easy to reach without being pressed by accident or taking the thumb's place?
+- Cast and Cancel use the bottom right corner while a skill is aimed. What happens to the skills there?
+- Where does Cancel for placing a structure go?
+- How far out on mobile? Show me pictures of 2 or 3 zoom levels on a phone size to choose from.
+- Desktop zoom: the closest and farthest level, whether it is remembered, and whether seeing farther makes
+  the night too easy.
+
+Places to look at:
+- Bars and slots: src/ui/components/HudOverlay.tsx, TargetingButtons.tsx, src/ui/styles.css (.hud-bottom,
+  .build-bar, .action-bar, .target-buttons, and the phone block "@media (max-height: 440px)").
+- Zoom: updateCameraZoom in src/game/scenes/GameplayScene.ts (now 1.0, 0.85 or 0.72 by screen size).
+  No mouse wheel handling exists yet; it must not zoom while a dialog is open or a list is scrolled.
+- Must follow every zoom level: DayNightLightingRenderer.ts, ZoneMistRenderer.ts, combat/overlays.ts,
+  TargetingController.ts, tapping squares, and the frame rate on a phone when zoomed out.
+- Sticks: src/input/InputManager.ts. Specs: UI_AND_CONTROLS_SPEC.md (HUD, 3.2 sticks, targeting),
+  TECHNICAL_SPEC.md (Camera & World Scaling), DATA_AND_BALANCE_SPEC.md (Viewport-to-Zone Scale).
 
 Keep in mind:
-- Skill effects are placeholders drawn by code until Orders 13 to 15 are approved. One drawing function per
-  future sprite is in src/game/systems/combat/skills/fxShapes.ts.
+- Touch buttons are at least 44x44 px, react to pointerdown, and work with a third finger while both sticks
+  are held. The HUD stays clear of the camera cutout and of rounded screen corners.
+- npm run qa:layout checks the HUD on phone sizes, one with a cutout. Add the new corner groups to HUD_GROUPS
+  in scripts/qa/layout/checks.ts. "-- hud --shots" runs and pictures only the HUD.
 - If the determinism scenario changes, explain why before recording it again.
-- Messages: one at a time, 1.5 s, at most 45 characters (UI_AND_CONTROLS_SPEC.md, Messages).
 - Run the unit tests before the browser checks, not beside them (two tests have time limits).
+- A wall redesign with new wall collisions is in progress in another session (DEV_LOG.md, Entry 46, and Order 16).
+  Run git status first. Do not change, commit or revert its files, and tell me if this work needs the same ones
+  (likely: ZoneMistRenderer.ts, TECHNICAL_SPEC.md, DATA_AND_BALANCE_SPEC.md).
+- Milestone 6 (sound) comes after this session.
 
-My playtest notes for the phone layout (left corner, centred dialogs, messages): none yet.
-My playtest notes for the new zombies and icons: none yet.
-My playtest notes for the new skill effects (mouse): none yet.
-My playtest notes for the aimed skills on a real phone (tap, drag, Cast, Cancel, stutter): none yet.
+My playtest notes for Entries 44 and 45 (phone layout, new zombies, icons, skill effects, aimed skills): none yet.
 Mist over the heads of tall zombies beside a locked zone (leave it or change it): not decided yet.
-Where collisions at wall ends feel wrong: not described yet.
-Nano Banana images approved and not yet integrated: none.
 
-First walk through the step as a player, tell me in a few lines what you understand, and ask your open
-questions in one round. Then wait for me before you change anything.
+First walk through a day and a night as a player on a phone and on desktop, tell me in a few lines what you
+understand, and ask your open questions in one round. Then wait for me before you change anything.

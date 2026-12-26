@@ -1,19 +1,14 @@
 import type Phaser from 'phaser';
-import type { ZombieArchetypeId } from '../../../data';
+import type { FacingDirection, Vec2, ZombieArchetypeId } from '../../../data';
 import type { ActiveZombie, ArchetypeVisualSpec } from './types';
 
 const ZOMBIE_ORIGIN_Y = 152 / 160;
 const ZOMBIE_FOOT_OFFSET_Y = 6;
 
-/**
- * PLACEHOLDER: Blight Spitter and Dread Brute are tinted, scaled Shamblers until their own
- * Nano Banana sheets are approved.
- */
 const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
   shambler: {
     sheet: 'zombie_shambler',
     scale: 0.48,
-    tint: 0xffffff,
     timeScale: 1.0,
     barWidth: 30,
     headOffsetY: 70,
@@ -23,7 +18,6 @@ const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
   ghoul: {
     sheet: 'zombie_ghoul',
     scale: 0.48,
-    tint: 0xffffff,
     timeScale: 1.45,
     barWidth: 28,
     headOffsetY: 58,
@@ -31,26 +25,37 @@ const ARCHETYPE_VISUALS: Record<ZombieArchetypeId, ArchetypeVisualSpec> = {
     shadowHeight: 10,
   },
   blight_spitter: {
-    sheet: 'zombie_shambler',
-    scale: 0.46,
-    tint: 0xb8f26b,
+    sheet: 'zombie_blight_spitter',
+    scale: 0.6,
     timeScale: 0.95,
-    barWidth: 30,
-    headOffsetY: 68,
-    shadowWidth: 28,
-    shadowHeight: 11,
-  },
-  dread_brute: {
-    sheet: 'zombie_shambler',
-    scale: 0.62,
-    tint: 0xd98a8a,
-    timeScale: 0.78,
-    barWidth: 38,
+    barWidth: 44,
     headOffsetY: 88,
-    shadowWidth: 38,
+    shadowWidth: 44,
     shadowHeight: 15,
   },
+  dread_brute: {
+    sheet: 'zombie_dread_brute',
+    scale: 0.8,
+    timeScale: 0.78,
+    barWidth: 56,
+    headOffsetY: 120,
+    shadowWidth: 60,
+    shadowHeight: 20,
+  },
 };
+
+/** Where the Blight Spitter's mouth is drawn, seen from its position. */
+const SPITTER_MOUTH: Record<FacingDirection, Vec2> = {
+  down: { x: 0, y: -56 },
+  left: { x: -16, y: -59 },
+  right: { x: 16, y: -59 },
+  up: { x: 0, y: -62 },
+};
+
+export function getSpitterMouth({ x, y, facing }: Pick<ActiveZombie, 'x' | 'y' | 'facing'>): Vec2 {
+  const offset = SPITTER_MOUTH[facing];
+  return { x: x + offset.x, y: y + offset.y };
+}
 
 export type ZombieView = Pick<
   ActiveZombie,
@@ -83,7 +88,6 @@ export function createZombieView(
   );
   sprite.setOrigin(0.5, ZOMBIE_ORIGIN_Y);
   sprite.setScale(visual.scale);
-  sprite.setTint(visual.tint);
   sprite.anims.timeScale = visual.timeScale;
   sprite.setDepth(Math.round(y));
   sprite.play(`${visual.sheet}_walk_down`);

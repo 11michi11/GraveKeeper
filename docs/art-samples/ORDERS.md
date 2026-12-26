@@ -4,16 +4,16 @@ All graphics the game still needs. Each order is one image: fulfill via Antigrav
 
 **Single-session mode & status lifecycle:** Work `1–2` independent orders per fresh session using [ART_RESUME.txt](ART_RESUME.txt). Statuses move `Open` → `Sampled` → `Partial` (good cells kept, misses queued in `## Patch Sheet`) or `Approved` (archived to `docs/art-references/`) → `Integrated` (sliced into `public/assets/` with `npm run art:import -- <N>` and wired by Claude via `gk-art-brief` Part 2). The **Import recipe** in an order controls the slicing ([fields](../../scripts/art/README.md)).
 
-**Suggested quota-safe rollout:** Pilot: **1 + 4** → Wave 2: **5 + 6** (Wave 2A, Approved) + **2 + 3** (Wave 2B) → Wave 3: **7** (gate) → Wave 4: **8 + 9 + 10** → Wave 5: **11 + 12**, plus 1 final **Patch Sheet** if any single cells missed.
+**Suggested quota-safe rollout:** Pilot: **1 + 4** → Wave 2: **5 + 6** + **2 + 3** (all Integrated) → Wave 3: **7** (gate) → Wave 4: **8 + 9 + 10** → Wave 5: **11 + 12**, plus 1 final **Patch Sheet** if any single cells missed.
 
 | # | Image | Aspect | Key | Depends on | Status | Attempts | Candidate |
 | :---: | :--- | :---: | :---: | :--- | :--- | :---: | :--- |
 | 1 | Item icons | `1:1` | `#00FFFF` | none | Integrated | 2 | docs/art-references/ref_item_icons_base.jpg + docs/art-references/ref_item_icons_row3_patch.jpg |
-| 2 | Skill icons | `16:9` *(pad)* | `#FF00FF` | none | Open | 0 | — |
-| 3 | Pickups and money | `3:2` | `#00FFFF` | none | Open | 0 | — |
+| 2 | Skill icons | `16:9` *(pad)* | `#FF00FF` | none | Integrated | 1 | docs/art-references/ref_skill_icons_base.jpg + docs/art-references/ref_wave2b_patch.jpg |
+| 3 | Pickups and money | `3:2` | `#00FFFF` | none | Integrated | 1 | docs/art-references/ref_pickups_base.jpg + docs/art-references/ref_wave2b_patch.jpg |
 | 4 | Ghoul | `4:5` | `#FF00FF` | none | Integrated | 2 | docs/art-references/ref_zombie_ghoul_spritesheet.jpg |
-| 5 | Blight Spitter | `4:5` | `#FF00FF` | none | Approved | 2 | docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg |
-| 6 | Dread Brute | `4:5` | `#FF00FF` | none | Approved | 2 | docs/art-references/ref_zombie_dread_brute_spritesheet.jpg |
+| 5 | Blight Spitter | `4:5` | `#FF00FF` | none | Integrated | 2 | docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg |
+| 6 | Dread Brute | `4:5` | `#FF00FF` | none | Integrated | 2 | docs/art-references/ref_zombie_dread_brute_spritesheet.jpg |
 | 7 | Standard graves `1x2` | `1:1` | `#FF00FF` | none | Open | 0 | — |
 | 8 | Large graves `2x2` | `16:9` *(pad)* | `#FF00FF` | Order 7 Approved | Open | 0 | — |
 | 9 | Keeper shooting | `4:5` | `#00FFFF` | none | Open | 0 | — |
@@ -126,18 +126,48 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
 
 **Check in the result:** do Lead Tempest and Fan Volley look different? Is Consecrated Bolt clearly a beam, and Divine Judgment a pillar?
 
+**Attempt 1 (Sampled, 2026-12-26):** `docs/art-samples/candidates/order-2-attempt-1.jpg` (`1344x756`, `16:9`, `604898 bytes`, SHA-256 `E5FEB4EF32BFDCBD6B036081B67B8D07AE2F855F1BFFA5C35078B9593BAA45FB`). Pre-flight: `docs/art-samples/work/order-2/blueprint_square.png` (custom `2560x1440` `5x2` magenta grid with centered `420x420` dashed square safe-zones inside each `512x720` cell, attached with `keeper_spritesheet.png` + `station_chapel_altar.png`). Previews: `docs/art-samples/work/order-2/qa_sheet.png`, `docs/art-samples/work/order-2/import/compare.png`.
+- **Automated checks:**
+  - `qa_candidate.ps1`: `Input: 1344x756 (aspect 1.778), grid 5x2, key=magenta, mode=grid` | `Edge-touching warnings: none` *(note: `qa_sheet.png` squashes `512x720` cells to `128x128` vertically; judge aspect ratio & final crop from `import/compare.png`)*.
+  - `npm run art:import -- 2 --try docs/art-samples/candidates/order-2-attempt-1.jpg`: `art:import PASS: candidate only, no game file was changed` (`0 FAIL`, `0 NOTE`, exit `0`). All 10 cells: `residue=0`. Output margins (`128x128`): Row 1 sits slightly low (`top 18..22, bottom 5..8, left 12..18, right 12..18`); Row 2 sits slightly high (`top 7..12, bottom 15..17, left 11..23, right 11..23`).
+- **Honest cell-by-cell audit (`import/compare.png` + `44x44` thumbnails):**
+  - `R1C1` `shovel_sweep`: **Pass.** Crisp spade + solid curved reddish-grey swing arc; clear at `44x44`. Tightest bottom margin (`5 px`).
+  - `R1C2` `evade_roll`: **Pass (minor contrast note).** Hat + coat tail + swirl trail, no face or full character; dark coat/hat reads slightly dim on `#14151a` slot at `44x44`.
+  - `R1C3` `fan_volley`: **Pass.** Exact 7 bullets fanning symmetrically from bottom-center; sharp V-fan silhouette at `44x44`.
+  - `R1C4` `gravebreaker_shot`: **Pass.** Heavy bullet smashing cracked gothic headstone with solid smoke puff; clear at `44x44`.
+  - `R1C5` `lead_tempest`: **Pass (minor prompt deviation).** Clearly distinct from `fan_volley` at `44x44`, though drawn as 8 parallel diagonal silver/brass bullets raining down rather than a literal circular ring.
+  - `R2C1` `sanctuary_ward`: **Pass (minor prompt deviation).** Crisp gothic heater/pointed shield with cross (rather than round) matching Chapel Altar gold; strong at `44x44`.
+  - `R2C2` `hallowed_chains`: **Pass (minor clip note).** Crossed chains over pale blue-gold ring, strong X-over-ring silhouette at `44x44`, zero magenta trapped in links; outermost corner links hit the dashed box (`left=23, right=24, top=70, bottom=86` in `269x378` raw cell) with tiny flat nibs.
+  - `R2C3` `consecrated_bolt`: **Miss (box-cropped corners).** Reads clearly as a diagonal beam (distinct from `divine_judgment`'s vertical pillar at `44x44`), **but** both top-left (`left=23, top=70`) and bottom-right (`right=23, bottom=86`) ends are chopped into blunt flat right-angle box cuts where the model stopped at the blueprint's dashed safe-zone box.
+  - `R2C4` `lantern_flare`: **Pass.** Breaking lantern + glass shards + solid jagged flame ring; clear at `44x44`. Magenta despill shifts raw neon yellow rays slightly warmer peach-orange (fits flame nicely).
+  - `R2C5` `divine_judgment`: **Pass (minor flat-top note).** Vertical dawn pillar striking a gothic stone altar/pedestal with ground flare — unmistakably a vertical pillar vs `consecrated_bolt`'s diagonal beam at `44x44`. Flat horizontal cut at `top=70` reads cleanly as sky light.
+- **Recommendation:** `9/10` (`90%`) clean/usable — recommend **Partial** (keep 9 cells, queue `consecrated_bolt` on `## Patch Sheet` without regenerating the sheet), or **Approve** if `consecrated_bolt`'s flat-cut beam ends are acceptable.
+
+**Partial-approved & base archived (2026-12-26):** `docs/art-references/ref_skill_icons_base.jpg` (`1344x756`, `16:9`, magenta `#FF00FF`, SHA-256 `E5FEB4EF32BFDCBD6B036081B67B8D07AE2F855F1BFFA5C35078B9593BAA45FB`).
+- **Good cells kept (9/10):** `R1C1` `shovel_sweep`, `R1C2` `evade_roll`, `R1C3` `fan_volley`, `R1C4` `gravebreaker_shot`, `R1C5` `lead_tempest`, `R2C1` `sanctuary_ward`, `R2C2` `hallowed_chains`, `R2C4` `lantern_flare`, `R2C5` `divine_judgment`.
+- **Missed cell queued (1/10):** `R2C3` `consecrated_bolt` → queued as **Patch #1** in `## Patch Sheet` (redo on magenta `#FF00FF` with complete, tapered ends well inside the cell safe-zone, no flat box-cropped corners). Once Patch #1 is approved, turn the recipe below into a 2-part recipe (`ref_skill_icons_base.jpg` with `null` at `R2C3` + the approved patch sheet for `consecrated_bolt`).
+
+**Approved & archived (2026-12-26):** `docs/art-references/ref_skill_icons_base.jpg` (9/10 cells, SHA-256 `E5FEB4EF32BFDCBD6B036081B67B8D07AE2F855F1BFFA5C35078B9593BAA45FB`) + `docs/art-references/ref_wave2b_patch.jpg` (Cell `C1` for `consecrated_bolt`, user-approved `"scale": 1.25`, SHA-256 `4FBB7B484FE8D238F30FC90E3C5201EABD9F931BC0298014F5E467C72ADC6037`).
+**Integration notes for Claude (`gk-art-brief` Part 2):** Run `npm run art:import -- 2` to slice all 10 icons into `public/assets/ui/icon_<name>.png`, then wire skill icons across the skill bar, Weapons Master, Chapel Altar, and Keeper Screen per specs.
+
 **Import recipe** (not part of the prompt; used by `npm run art:import -- 2`)
 
 ```json
 [
   {
-    "source": "docs/art-references/ref_skill_icons.jpg",
+    "source": "docs/art-references/ref_skill_icons_base.jpg",
     "key": "magenta", "grid": [5, 2], "size": [128, 128], "scale": 1.40625,
     "out": "public/assets/ui/icon_{name}.png",
     "cells": [
       "shovel_sweep", "evade_roll", "fan_volley", "gravebreaker_shot", "lead_tempest",
-      "sanctuary_ward", "hallowed_chains", "consecrated_bolt", "lantern_flare", "divine_judgment"
+      "sanctuary_ward", "hallowed_chains", null, "lantern_flare", "divine_judgment"
     ]
+  },
+  {
+    "source": "docs/art-references/ref_wave2b_patch.jpg",
+    "key": "magenta", "grid": [2, 1], "size": [128, 128], "scale": 1.25,
+    "out": "public/assets/ui/icon_{name}.png",
+    "cells": ["consecrated_bolt", null]
   }
 ]
 ```
@@ -175,15 +205,42 @@ Background: one flat bright cyan (#00FFFF) everywhere outside the art, also in e
 
 **Check in the result:** does each one still read at 24 px on the ground picture?
 
+**Attempt 1 (Sampled, 2026-12-26):** `docs/art-samples/candidates/order-3-attempt-1.jpg` (`1248x832`, `3:2`, `497844 bytes`, SHA-256 `B64DAFD6E7CE8341793537AA1AEA4B54F13298775EA12CEB8CB7A078655E6ED3`). Pre-flight: `docs/art-samples/work/order-3/blueprint.png` (`1536x1024` `3x2` cyan grid, attached with `station_sacrificial_altar.png` as image 1 and `tile_path_0.png` as image 3). Previews: `docs/art-samples/work/order-3/qa_sheet.png`, `docs/art-samples/work/order-3/import/compare.png`.
+- **Automated checks:**
+  - `qa_candidate.ps1`: `Input: 1248x832 (aspect 1.5), grid 3x2, key=cyan, mode=grid` | `Edge-touching warnings: none`.
+  - `npm run art:import -- 3 --try docs/art-samples/candidates/order-3-attempt-1.jpg`: `art:import PASS: candidate only, no game file was changed` (`0 FAIL`, `0 NOTE`, exit `0`). All 6 cells: `residue=0`. Output margins (`64x64`): `10..22 px` on all sides.
+- **Honest cell-by-cell audit (`qa_sheet.png` cobblestones + `import/compare.png`):**
+  - `R1C1` `relic`: **Pass (minor `24 px` contrast note).** Strong bone-and-silver skull pendant raw and at `64x64`; at `24x24` on dark cobblestones the silver frame and thin chain links blend slightly into the grey stone.
+  - `R1C2` `healing_soul`: **FAIL in `art:import` conversion (raw art is good).** In `qa_sheet.png`'s simple keyer the pale-green spirit flame looks sharp and legible at `24x24`, **but** `art:import`'s `cutOut()` cyan flood-fill + `band` despill + `cleanUp()` (`MIN_SPECK_PX=6`) ate away the upper aqua-mint flame tongue and rim (`srcM top=66` px raw vs `outM top=20` px in `64x64` — ~10 native px of flame height destroyed), leaving a chewed-up stub with detached dark outline specks.
+  - `R1C3` `rare_item`: **Pass (minor `24 px` contrast note).** Crisp iron-bound violet cloth bundle with gold cross seal; reads well at `64x64`, slightly dark on cobblestones at `24x24` though the violet body and gold seal still stand out.
+  - `R2C1` `gold`: **Pass.** Five old gold coins with cross emblems; crisp and clearly legible at `64x64` and `24x24` on cobblestones.
+  - `R2C2` `faith`: **Pass.** Pale-gold prayer candle with gothic cross base and crisp flame; strongest `24x24` cobblestone silhouette.
+  - `R2C3` `bile`: **Pass (minor outline softening).** Sickly green slime blob pops strongly at `64x64` and `24x24` on cobblestones; thin raw dark outline softened into mid-green after `0.1538x` area-downscale (`416→64`) + cyan despill.
+- **Recommendation:** `5/6` (`83.3%`) clean/usable — recommend either **Partial** (keep 5 cells, queue `healing_soul` alone on `## Patch Sheet` using magenta `#FF00FF` so pale mint-green cannot collide with cyan) **or Approve** with a 0-quota keying fix for `healing_soul` during integration (protect pale green-cyan flame / `keepColours` in `scripts/art/convert.mjs`).
+
+**Partial-approved & base archived (2026-12-26):** `docs/art-references/ref_pickups_base.jpg` (`1248x832`, `3:2`, cyan `#00FFFF`, SHA-256 `B64DAFD6E7CE8341793537AA1AEA4B54F13298775EA12CEB8CB7A078655E6ED3`).
+- **Good cells kept (5/6):** `R1C1` `relic`, `R1C3` `rare_item`, `R2C1` `gold`, `R2C2` `faith`, `R2C3` `bile`.
+- **Missed cell queued (1/6):** `R1C2` `healing_soul` → queued as **Patch #2** in `## Patch Sheet` (redo on **magenta `#FF00FF`**, not cyan, so `art:import`'s keying/despill preserves the full pale-green spirit flame). Once Patch #2 is approved, turn the recipe below into a 2-part recipe (`ref_pickups_base.jpg` with `null` at `R1C2` + the approved magenta patch sheet for `healing_soul`).
+
+**Approved & archived (2026-12-26):** `docs/art-references/ref_pickups_base.jpg` (5/6 cells, SHA-256 `B64DAFD6E7CE8341793537AA1AEA4B54F13298775EA12CEB8CB7A078655E6ED3`) + `docs/art-references/ref_wave2b_patch.jpg` (Cell `C2` for `healing_soul`, user-approved `"scale": 1.45`, SHA-256 `4FBB7B484FE8D238F30FC90E3C5201EABD9F931BC0298014F5E467C72ADC6037`).
+**Integration notes for Claude (`gk-art-brief` Part 2):** Run `npm run art:import -- 3` to slice all 6 sprites into `public/assets/ui/icon_<name>.png`, then wire ground loot pickups, bile projectile, and HUD resource bar money icons per specs.
+
 **Import recipe** (not part of the prompt; used by `npm run art:import -- 3`)
 
 ```json
 [
   {
-    "source": "docs/art-references/ref_pickups.jpg",
+    "source": "docs/art-references/ref_pickups_base.jpg",
     "key": "cyan", "grid": [3, 2], "size": [64, 64],
     "out": "public/assets/ui/icon_{name}.png",
-    "cells": ["relic", "healing_soul", "rare_item", "gold", "faith", "bile"],
+    "cells": ["relic", null, "rare_item", "gold", "faith", "bile"],
+    "ground": "public/assets/tiles/tile_path_0.png"
+  },
+  {
+    "source": "docs/art-references/ref_wave2b_patch.jpg",
+    "key": "magenta", "grid": [2, 1], "size": [64, 64], "scale": 1.45,
+    "out": "public/assets/ui/icon_{name}.png",
+    "cells": [null, "healing_soul"],
     "ground": "public/assets/tiles/tile_path_0.png"
   }
 ]
@@ -303,7 +360,7 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
   {
     "source": "docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg",
     "key": "magenta", "grid": [4, 4], "size": [128, 160], "feetRow": 152,
-    "sheet": "public/assets/sprites/zombie_blight_spitter_spritesheet.png",
+    "sheet": "public/assets/sprites/zombie_blight_spitter_spritesheet.png", "mirrorRows": [[2, 3]],
     "ground": "public/assets/tiles/tile_dirt_0.png",
     "beside": "public/assets/sprites/zombie_shambler_spritesheet.png", "frameMs": 150
   }
@@ -370,7 +427,7 @@ Background: one flat magenta (#FF00FF) everywhere outside the art, also in empty
   {
     "source": "docs/art-references/ref_zombie_dread_brute_spritesheet.jpg",
     "key": "magenta", "grid": [4, 4], "size": [128, 160], "feetRow": 152,
-    "sheet": "public/assets/sprites/zombie_dread_brute_spritesheet.png",
+    "sheet": "public/assets/sprites/zombie_dread_brute_spritesheet.png", "mirrorRows": [[2, 3]],
     "ground": "public/assets/tiles/tile_dirt_0.png",
     "beside": "public/assets/sprites/zombie_shambler_spritesheet.png", "frameMs": 183
   }
@@ -810,4 +867,26 @@ Single-cell misses from `Partial` multi-cell sheets are queued here and generate
 
 | Patch # | Source Order | Cell | What to fix | Status |
 | :---: | :---: | :---: | :--- | :--- |
-| — | — | — | *(none yet)* | — |
+| 1 | Order 2 (`128x128`, magenta `#FF00FF`) | `R2C3` (`consecrated_bolt`) | Straight beam of pale gold light with complete, tapered ends well inside the cell safe-zone (no flat box-cropped corners). Must clearly read as a beam (distinct from `divine_judgment`'s vertical pillar) at `44x44`. | Approved |
+| 2 | Order 3 (`64x64`, **magenta `#FF00FF`**) | `R1C2` (`healing_soul`) | Small pale-green spirit flame with crisp `#14151a` dark outline and strong `24x24` silhouette on dark cobblestones. Generate on **magenta `#FF00FF`** (not cyan) so `art:import`'s keying/despill preserves the full pale-green flame cleanly. | Approved |
+
+**Attempt 1 (Sampled, 2026-12-26):** `docs/art-samples/candidates/patch-wave2b-attempt-1.jpg` (`1344x756`, `16:9` aspect `1.7778`, `358473 bytes`, SHA-256 `4FBB7B484FE8D238F30FC90E3C5201EABD9F931BC0298014F5E467C72ADC6037`). Pre-flight: `docs/art-samples/work/patch-wave2b/blueprint.png` (`2048x1152`, `2x1`, magenta `#FF00FF`, `-CellPaddingPct 0.14`) with `docs/art-samples/work/patch-wave2b/refs/ref_1.jpg` (`ref_skill_icons_base.jpg`, `1344x756`) and `docs/art-samples/work/patch-wave2b/refs/ref_2_4x.png` (`station_chapel_altar.png`, `1024x772` `4x`; zero cyan references). Previews: `docs/art-samples/work/patch-wave2b/qa_sheet_order2.png`, `docs/art-samples/work/patch-wave2b/qa_sheet_order3.png`, `docs/art-samples/work/patch-wave2b/import/compare.png`.
+- **Automated checks:**
+  - `qa_candidate.ps1` (Order 2 `128x128` + `44x44` dark slot): `Input: 1344x756 (aspect 1.778), grid 2x1, key=magenta, mode=grid` | `Edge-touching warnings: none`.
+  - `qa_candidate.ps1` (Order 3 `64x64` + `24x24` cobblestones): `Input: 1344x756 (aspect 1.778), grid 2x1, key=magenta, mode=grid` | `Edge-touching warnings: none`.
+  - Note: `qa_sheet_*.png` stretches each `672x756` cell into a square; judge final proportions from `import/compare.png` (`convert.mjs` exact aspect-preserving `place()`).
+  - Read-only `convert.mjs` dry-run (`key='magenta'`, `grid=[2,1]`, `kind='images'`, `keepColours=false`):
+    - `C1 consecrated_bolt` (`128x128`, `area=672x756`, `srcM={"left":100,"top":142,"right":101,"bottom":134}`):
+      - `scale=1`: `effScale=0.16931`, `band=8`, `outM=25/25/25/24`, `bbox=78x79 (60.9%x61.7%)`, `residue=0` => `PASS`
+      - `scale=1.125`: `effScale=0.19048`, `band=7`, `outM=20/20/20/18`, `bbox=88x90 (68.8%x70.3%)`, `residue=0` => `PASS`
+      - `scale=1.25`: `effScale=0.21164`, `band=7`, `outM=14/14/15/13`, `bbox=99x101 (77.3%x78.9%)`, `residue=0` => `PASS` *(neighbors: `lantern_flare` `105x99 / 82.0%x77.3%`, `divine_judgment` `82x106 / 64.1%x82.8%`)*
+    - `C2 healing_soul` (`64x64`, `area=672x756`, `srcM={"left":257,"top":230,"right":257,"bottom":230}`):
+      - `scale=1`: `effScale=0.08466`, `band=14`, `outM=25/20/25/19`, `bbox=14x25 (21.9%x39.1%)`, `residue=0` => `PASS`
+      - `scale=1.125`: `effScale=0.09524`, `band=13`, `outM=24/18/24/18`, `bbox=16x28 (25.0%x43.8%)`, `residue=0` => `PASS`
+      - `scale=1.45`: `effScale=0.12275`, `band=10`, `outM=22/14/22/14`, `bbox=20x36 (31.3%x56.3%)`, `residue=0` => `PASS` *(neighbors: `faith` `20x37 / 31.3%x57.8%`, `bile` `38x35 / 59.4%x54.7%`)*
+- **Honest cell-by-cell audit:**
+  - `C1 consecrated_bolt`: **Pass (minor style & despill notes).** Completely fixes Order 2's flat box-cropped corners — both the upper-left tail and every starburst ray tip terminate cleanly well inside the cell with generous margins and zero leaked blueprint lines. Unmistakably reads as a ~45° diagonal beam (distinct from `divine_judgment`'s vertical pillar) at `44x44` on `#14151a`. Minor notes: (1) two small swept-back barbs near the upper-left tapered point give the tail a slightly spear/arrow-like hint rather than a plain beam tail; (2) magenta despill shifts the raw pale-gold rim and starburst ray tips warmer peach-amber (harmonizes with `lantern_flare`'s warm despill in Order 2); (3) at `scale=1` it fills `61%` vs `77–83%` neighbors — recommend `"scale": 1.25` (or `1.125`) in the Mode B recipe.
+  - `C2 healing_soul`: **Pass (minor size & wispy-tip notes).** Completely fixes Order 3's cyan keying erosion — full pale mint-green spirit flame body and tail survive `convert.mjs` with `residue=0`, crisp dark bottom/side outline, and clear bright contrast against dark cobblestones. Minor notes: (1) drawn small in its cell (`14x25 px` at `scale=1`, smaller than `faith` `20x37 px` and `bile` `38x35 px`) — recommend `"scale": 1.45` in the Mode B recipe to match `faith`'s height (`20x36 px`); (2) two tiny detached side wisps present in the raw JPG are dropped during `0.085x` downscale / `MIN_SPECK_PX=6` cleanup (cleaner `24x24` silhouette); (3) the very top thin dark outline softens to jade-green after area downscale.
+- **Recommendation:** **Approve both** (0-quota scaling option: `"scale": 1.25` for Order 2 Part 2 `consecrated_bolt`, `"scale": 1.45` for Order 3 Part 2 `healing_soul`), ready for Mode B archival.
+
+**Wave 2B Patch batch (Approved & archived, 2026-12-26):** Losslessly archived to `docs/art-references/ref_wave2b_patch.jpg` (SHA-256 `4FBB7B484FE8D238F30FC90E3C5201EABD9F931BC0298014F5E467C72ADC6037`). Order 2 (`"scale": 1.25` for `consecrated_bolt`) and Order 3 (`"scale": 1.45` for `healing_soul`) are now `Approved` with 2-part JSON import recipes (`ref_*_base.jpg` + `ref_wave2b_patch.jpg`). Hand off to Claude Code with `Integrate approved order 2.` and `Integrate approved order 3.`. Next art wave: **Wave 3 — Order 7 (Standard graves `1x2`, gate for Order 8)**.

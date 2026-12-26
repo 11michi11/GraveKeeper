@@ -3,6 +3,23 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 42 — 2026-12-25 · Playtest Feedback: Messages, Ward, Item Names, Drag to Equip (DONE, playtested)
+
+- **Messages:** one at a time for 1.5 s, the others wait in a queue (`GameBridge.pushToast`, `App`). Repeats are skipped, waiting Relic messages are added up (`pushRelicToast`), texts have at most 45 characters. No message for a placed defense or a consecrated grave. A new run clears the queue. The short reasons inside the Blacksmith and Keeper Screen also last 1.5 s.
+- **Sanctuary Ward:** 10 / 12.5 / 15 s, shield still 35 / 44 / 53. The 10 s cooldown starts when the shield is gone; until then the skill bar shows the full 10 s. The speed bonus stays for the full time, also after the shield broke.
+- **Item boxes:** short name at the top (`shortName` in `weapons.ts`), taller boxes, same icons. Item dialogs keep the full name and description.
+- **Blacksmith:** the upgrade slot stands in the exact middle of the tab, text above, button below. The Sell button sells at once; only a gun or spade dragged to the shop asks.
+- **Keeper Screen:** mouse drag and drop equips and swaps guns and spades (`DragGhost`, `useNotice` are now shared with the Blacksmith). No skill is selected when the Skills tab opens.
+- 5 new ideas in `IDEAS_TO_EXPLORE.md` (4–8). The collision idea is written from the code (every wall square blocks its full 64 px); the exact spot the user saw is not known.
+
+### Verification
+- All checks pass (see Latest Verified Build). New: the queue is timed on the real screen, the slot's position is measured, Keeper drags are played, and `qa:sim` fails on any message over 45 characters it meets.
+- The determinism digest was recorded again: the first 5 samples are identical, the first difference is at second 12, after the old ward would have ended (cast at second 5).
+- `qa:layout` has fewer views than before because the question after a tap on Sell no longer exists.
+- **Limits:** nothing was tested on a real phone or with a real mouse.
+
+---
+
 ## Entry 41 — 2026-12-25 · Item Icons and Ghoul Sheet (DONE, awaiting playtest)
 
 - Orders 1 and 4 cut from the approved pictures, following their integration notes. Only cutting, scaling, background removal and the requested clean-up; nothing redrawn.

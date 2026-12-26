@@ -30,6 +30,12 @@ const scenario: Scenario = async (sim) => {
   sim.equal('lucky kill', drops(), ['blessed_spade', 'healing_soul', 'relic']);
   sim.step(1);
   sim.equal('loot stays on the ground', sim.loot.length, 3);
+  sim.equal(
+    'each with its own picture',
+    sim.loot.map((drop) => drop.container.list[1].texture.key).sort(),
+    ['icon_healing_soul', 'icon_rare_item', 'icon_relic'],
+  );
+  await sim.snapshot('ground');
   sim.setKeeper({ hp: 50 });
   walkOver();
   sim.equal('all picked up', sim.loot.length, 0);

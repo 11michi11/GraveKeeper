@@ -33,7 +33,23 @@ const scenario: Scenario = async (sim) => {
   const damage = spitter.stats.damage;
   const startX = spitter.x;
   let orbs = 0;
-  sim.step(2, () => (orbs = Math.max(orbs, sim.bile.length)));
+  let glowed = false;
+  const shot = async (name: string) => sim.snapshot(name);
+  while (!glowed) {
+    sim.frame();
+    glowed = spitter.spitWindupSec > 0 && spitter.spitWindupSec < 0.1;
+  }
+  await shot('glow');
+  while (sim.bile.length === 0) sim.frame();
+  const first = sim.bile[0];
+  const picture = first.image;
+  sim.near('bile leaves the mouth', spitter.y - picture.y, 59, 8);
+  await shot('mouth');
+  sim.step(0.35);
+  sim.check('and glides onto its real path', Math.hypot(picture.x - first.x, picture.y - first.y) < 1);
+  orbs = sim.bile.length;
+  sim.step(1.2, () => (orbs = Math.max(orbs, sim.bile.length)));
+  sim.check('its picture is gone after the hit', !picture.active);
   sim.equal('two orbs in the air', orbs, 2);
   sim.equal('two orbs together hurt once', sim.hud().hp, 100 - damage);
   sim.check('a spitter with sight stands and spits', Math.abs(spitter.x - startX) < 1 && also.spitWindupSec <= 0, spitter.x - startX);

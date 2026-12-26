@@ -12,6 +12,7 @@ import {
   type PotionType,
   type RareItemId,
   type ShopAction,
+  type SkillId,
   type WeaponId,
   type ZoneId,
 } from '../data';
@@ -33,6 +34,10 @@ export type ItemIconId =
   | WeaponId
   | RareItemId
   | DefenseType
+  | SkillId
+  | 'gold'
+  | 'faith'
+  | 'relic'
   | 'own_spade'
   | 'hp_potion'
   | 'mana_potion';

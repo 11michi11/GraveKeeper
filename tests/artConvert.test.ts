@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error A plain script without types.
-import { cleanUp, countResidue, cutOut, getMargins, OUTLINE, place } from '../scripts/art/convert.mjs';
+import { cleanUp, countResidue, cutOut, getMargins, mirror, OUTLINE, place } from '../scripts/art/convert.mjs';
 
 const KEYS = { cyan: [0, 255, 255], magenta: [255, 0, 255] } as const;
 const SIZE = 40;
@@ -51,5 +51,11 @@ describe('art conversion', () => {
   it('measures free space, and reports an empty cell', () => {
     expect(getMargins(convert('cyan'), 20, 20)).toEqual({ left: 2, top: 2, right: 2, bottom: 2 });
     expect(getMargins(new Uint8Array(16), 2, 2)).toBeNull();
+  });
+
+  it('mirrors a picture left to right', () => {
+    const [a, b, c, d] = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]] as const;
+    const out = mirror(new Uint8Array([...a, ...b, ...c, ...d]), 2, 2);
+    expect([...out]).toEqual([...b, ...a, ...d, ...c]);
   });
 });

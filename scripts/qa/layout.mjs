@@ -19,6 +19,8 @@ const JOBS = VIEWPORTS.flatMap((viewport) =>
 );
 
 const started = Date.now();
+/** Only states whose name contains one of these words; without any, everything. */
+const wanted = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const shootAll = process.argv.includes('--shots');
 // `--css` adds styles to the page: a way to see that the checks can fail.
 const extraCss = process.argv.find((arg) => arg.startsWith('--css='))?.slice(6) ?? '';
@@ -41,7 +43,9 @@ const results = await runInBrowsers(
       throw new Error('touch emulation is not in effect');
     }
     const states = await browser.evaluate('window.qa.names');
-    for (const state of states.filter((_, i) => i % PARTS === viewport.part)) {
+    for (const state of states
+      .filter((name) => wanted.length === 0 || wanted.some((word) => name.includes(word)))
+      .filter((_, i) => i % PARTS === viewport.part)) {
       await browser.evaluate(`window.qa.open('${state}', ${viewport.touch})`);
       let shot = false;
       for (;;) {
@@ -61,7 +65,7 @@ const results = await runInBrowsers(
       }
     }
     let actions = 0;
-    if (viewport.interact && viewport.part === 0) {
+    if (viewport.interact && viewport.part === 0 && wanted.length === 0) {
       const result = await browser.evaluate('window.qa.interact()');
       actions = result.checks;
       for (const text of result.failures) {

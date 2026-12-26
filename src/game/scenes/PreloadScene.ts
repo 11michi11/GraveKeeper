@@ -91,8 +91,7 @@ const TILE_SPRITESHEET_KEYS: readonly string[] = [
 ];
 
 /**
- * Static landmarks, daytime stations, environmental props, and defenses under
- * public/assets/sprites/ (11 total), resolved against Vite's configured base path via resolveAssetUrl.
+ * Static landmarks, daytime stations, environmental props, defenses, loot and bile (15 total), resolved against Vite's configured base path via resolveAssetUrl.
  */
 const SPRITE_MANIFEST: ReadonlyArray<readonly [key: string, url: string]> = [
   ['chapel_building', 'assets/sprites/chapel_building.png'],
@@ -106,6 +105,10 @@ const SPRITE_MANIFEST: ReadonlyArray<readonly [key: string, url: string]> = [
   ['prop_boulder', 'assets/sprites/prop_boulder.png'],
   ['defense_lantern', 'assets/sprites/defense_lantern.png'],
   ['defense_spikes', 'assets/sprites/defense_spikes.png'],
+  ['icon_relic', 'assets/ui/icon_relic.png'],
+  ['icon_healing_soul', 'assets/ui/icon_healing_soul.png'],
+  ['icon_rare_item', 'assets/ui/icon_rare_item.png'],
+  ['icon_bile', 'assets/ui/icon_bile.png'],
 ];
 
 interface CharacterSheetSpec {
@@ -143,6 +146,22 @@ const CHARACTER_SHEET_MANIFEST: readonly CharacterSheetSpec[] = [
     textureKey: 'zombie_ghoul_sheet',
     url: 'assets/sprites/zombie_ghoul_spritesheet.png',
     animPrefix: 'zombie_ghoul',
+    frameWidth: 128,
+    frameHeight: 160,
+    walkFrameRate: 7,
+  },
+  {
+    textureKey: 'zombie_blight_spitter_sheet',
+    url: 'assets/sprites/zombie_blight_spitter_spritesheet.png',
+    animPrefix: 'zombie_blight_spitter',
+    frameWidth: 128,
+    frameHeight: 160,
+    walkFrameRate: 7,
+  },
+  {
+    textureKey: 'zombie_dread_brute_sheet',
+    url: 'assets/sprites/zombie_dread_brute_spritesheet.png',
+    animPrefix: 'zombie_dread_brute',
     frameWidth: 128,
     frameHeight: 160,
     walkFrameRate: 7,

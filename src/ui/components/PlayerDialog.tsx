@@ -185,8 +185,11 @@ function SkillSlots({ dialog, bridge, skillId }: PlayerDialogProps & { skillId: 
               })
             }
           >
-            <span class="shop-item-note">Slot {slotIndex + 1}</span>
-            <span>{SKILL_LIST.find(({ id }) => id === occupantId)?.name ?? 'Empty'}</span>
+            {occupantId && <ItemIcon icon={occupantId} />}
+            <span class="shop-item-text">
+              <span class="shop-item-note">Slot {slotIndex + 1}</span>
+              <span>{SKILL_LIST.find(({ id }) => id === occupantId)?.name ?? 'Empty'}</span>
+            </span>
           </button>
         );
       })}
@@ -202,6 +205,7 @@ function SkillsTab(props: PlayerDialogProps) {
     return {
       id: skill.id,
       name: skill.name,
+      icon: skill.id,
       note: level > 0 ? `Lv ${level}` : lockedNote,
       isAvailable: level > 0,
       description: skill.description,

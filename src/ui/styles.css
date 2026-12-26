@@ -390,6 +390,12 @@ body {
   gap: calc(8 * var(--u));
 }
 
+.hud-corner {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
 .hud-action-btn {
   padding: calc(6 * var(--u)) calc(12 * var(--u));
   font-size: calc(13 * var(--u));
@@ -798,11 +804,22 @@ body {
   transform: translateY(1px);
 }
 
-/* Wide enough for skill names; can shrink again once the icons exist. */
 .skill-slot {
-  width: calc(78 * var(--u));
+  width: calc(60 * var(--u));
   height: calc(52 * var(--u));
-  padding: calc(4 * var(--u)) calc(2 * var(--u));
+  padding: calc(2 * var(--u));
+}
+
+.skill-slot .mana-badge {
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000;
+}
+
+/* The art fills about half of its picture; the empty border may reach under its neighbours. */
+.resource-pill .item-icon {
+  flex: none;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  margin: calc(-10 * var(--u)) calc(-8 * var(--u));
 }
 
 .skill-slot.is-empty {
@@ -832,6 +849,11 @@ body {
 .skill-slot:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Dark iron icons must stay recognisable while they cannot be used. */
+.skill-slot:disabled:not(.is-empty) {
+  opacity: 0.65;
 }
 
 .slot-label {
@@ -1298,10 +1320,10 @@ body {
   flex-direction: column;
 }
 
-/* Skills keep the width of a normal dialog. */
+/* Two rows of five skills, with the icon beside the text to save height. */
 .keeper-skills {
   flex: none;
-  width: min(calc(428 * var(--u)), 100%);
+  width: min(calc(760 * var(--u)), 100%);
   margin-left: auto;
   margin-right: auto;
 }
@@ -1375,6 +1397,35 @@ body {
   border: 2px solid #12141c;
   border-radius: 50%;
   background: var(--accent-gold);
+}
+
+.shop-item .item-icon {
+  flex: none;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+}
+
+.shop-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.keeper-skills .shop-items {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.keeper-skills .shop-item,
+.keeper-skills .shop-slot {
+  flex-direction: row;
+  gap: calc(4 * var(--u));
+}
+
+.shop-slot .item-icon {
+  flex: none;
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
 }
 
 .shop-item.is-unavailable {
@@ -1889,6 +1940,7 @@ button.item-slot:hover {
     transform: none;
     min-width: 0;
     margin-left: calc(-10 * var(--u));
+    padding: 0 8px;
     container-type: inline-size;
   }
 
@@ -1900,7 +1952,7 @@ button.item-slot:hover {
     text-wrap: balance;
   }
 
-  @container (max-width: 169px) {
+  @container (max-width: 149px) {
     .hud-top .toast {
       position: absolute;
       top: calc(100% + 4px);
@@ -1956,9 +2008,9 @@ button.item-slot:hover {
   }
 
   .skill-slot {
-    width: 64px;
+    width: 56px;
     height: 46px;
-    padding: 2px 0;
+    padding: 1px;
   }
 
   .skill-slot .slot-label {
@@ -2093,6 +2145,23 @@ button.item-slot:hover {
     flex-basis: 72px;
     padding: 1px;
     font-size: 11px;
+  }
+
+  .shop-item .item-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .shop-slot .item-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .keeper-skills .shop-item,
+  .keeper-skills .shop-slot {
+    gap: 2px;
+    font-size: 10px;
+    letter-spacing: -0.01em;
   }
 
   .equipped-slot {

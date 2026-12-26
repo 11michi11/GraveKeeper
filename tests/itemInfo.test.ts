@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FIREARMS, RARE_ITEMS, type DefenseType, type FirearmId, type PotionType } from '../src/data';
+import { FIREARMS, RARE_ITEMS,
+  SKILLS, type DefenseType, type FirearmId, type PotionType } from '../src/data';
 import { createInitialDayState } from '../src/game/core/graves';
 import { describeGood, describeItem, type StatLine } from '../src/ui/itemInfo';
 
@@ -50,7 +51,7 @@ describe('item info', () => {
     expect(describeGood({ kind: 'buy_potion', potionType: 'hp' }, 1).level).toBeNull();
   });
 
-  it('has a picture for every item', () => {
+  it('has a picture for every item, skill, resource and pickup', () => {
     const defenses: DefenseType[] = ['iron_spikes', 'lantern_post'];
     const potions: PotionType[] = ['hp', 'mana'];
     const pictures = Object.keys(import.meta.glob('../public/assets/ui/icon_*.png'));
@@ -64,8 +65,10 @@ describe('item info', () => {
       ...potions.map((potionType) => describeGood({ kind: 'buy_potion', potionType }, 1).icon),
       describeItem(run(), { kind: 'own_spade' }).icon,
       ...Object.keys(RARE_ITEMS),
+      ...Object.keys(SKILLS),
+      ...['gold', 'faith', 'relic', 'healing_soul', 'rare_item', 'bile'],
     ]);
-    expect(icons.size).toBe(16);
+    expect(icons.size).toBe(32);
     expect(pictures.sort()).toEqual(
       [...icons].map((icon) => `../public/assets/ui/icon_${icon}.png`).sort(),
     );

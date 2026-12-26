@@ -281,6 +281,18 @@ All zombie base movement speeds are tuned to stay at **`<= 50%`** of the Graveke
 | **Blight Spitter** | `32` | `100 px/s` *(~35% of Keeper)* | `12` (ranged bile, `320 px/s` proj) | Stops at `~384 px` (`6 squares`) line-of-sight to fire telegraphed bile (`2.2 s` cooldown). |
 | **Dread Brute** | `115` | `82 px/s` *(~28% of Keeper)* | `22` (heavy melee) | High-HP juggernaut; resists knockback by `50%`. |
 
+**Body sizes** (at zoom 1; all types are drawn with their feet on the ground shadow):
+
+| Archetype | Drawn, front view | Floor radius (walls, contact, queues) | Bullet target (width x height) |
+| :--- | :---: | :---: | :---: |
+| **Shambler** | `34x64 px` | `16 px` | `44x72 px` |
+| **Ghoul** | `46x52 px` | `16 px` | `40x62 px` |
+| **Blight Spitter** | `63x82 px` | `20 px` | `60x92 px` |
+| **Dread Brute** | `78x115 px` | `26 px` | `76x122 px` |
+
+- **Floor radius** is smaller than the drawn width on purpose: every type must fit through an opening `1` square (`64 px`) wide, and arms may overlap a neighbour or wall a little.
+- **Right below a wall**, the upper part of a Brute (about `35 px`) cannot be hit, because the wall stops the bullet first. Shots at chest height always hit.
+
 #### Effective Zombie Stat Formula
 $$\text{FinalHP} = \text{BaseHP} \times \text{ZoneMult}_{\text{HP}} \times (1 - \text{PlotWeakening}_{\text{HP}}) \times (1 - \text{ToolWeakening}_{\text{HP}})$$
 $$\text{FinalSpeed} = \max\Big(0.35 \times \text{BaseSpeed},\; \text{BaseSpeed} \times (1 - \text{speedWeakeningPct}) \times \prod(1 - \text{ActiveSlow}_{\text{i}})\Big)$$

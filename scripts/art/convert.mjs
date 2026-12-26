@@ -234,3 +234,15 @@ export function getMargins(pixels, width, height) {
     ? null
     : { left, top, right: width - 1 - right, bottom: height - 1 - bottom };
 }
+
+/** The same picture facing the other way. */
+export function mirror(pixels, width, height) {
+  const flipped = new Uint8Array(pixels.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = (y * width + x) * 4;
+      flipped.set(pixels.subarray(from, from + 4), (y * width + width - 1 - x) * 4);
+    }
+  }
+  return flipped;
+}

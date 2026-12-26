@@ -28,6 +28,7 @@ function SkillsTab({ branch, ...props }: ShopProps & { branch: SkillBranch }) {
     return {
       id: skill.id,
       name: skill.name,
+      icon: skill.id,
       note: level > 0 ? `Lv ${level}` : unlearnedNote,
       isAvailable: isOpen,
       description: skill.description,

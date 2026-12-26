@@ -7,6 +7,7 @@ Chrome, Chromium or Edge is found in the usual places; otherwise set `CHROME_PAT
 | --- | --- |
 | `npm run qa:layout` | The real Preact UI with sample states: every dialog, tab, gear slot, item and the HUD, at 568x320, 667x331, 832x354 (touch), 832x355 (touch, with a camera cutout on the left), 1280x720 and 3440x1277. |
 | `npm run qa:layout -- --shots` | The same, and saves a picture of every state, not only failing ones. |
+| `npm run qa:layout -- hud keeper --shots` | Only the states with these words in their name, without the action checks. |
 | `npm run qa:sim` | All scenarios: the real game, stepped frame by frame with fixed random numbers. |
 | `npm run qa:sim -- guns bodies` | Only those scenarios. |
 

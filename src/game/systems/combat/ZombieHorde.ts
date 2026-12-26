@@ -31,7 +31,7 @@ import { defenseTileKey, type GraveRecord, type PlacedDefenseState } from '../..
 import type { Effects } from './Effects';
 import type { LootSystem } from './LootSystem';
 import type { ActiveZombie, KeeperHurt, NightCombatUpdateContext } from './types';
-import { createZombieView, destroyZombieView, syncZombieView } from './zombieView';
+import { createZombieView, destroyZombieView, getSpitterMouth, syncZombieView } from './zombieView';
 
 const FLOW_FIELD_REFRESH_SEC = 0.2;
 const HIT_FLASH_DURATION_SEC = 0.09;
@@ -329,7 +329,7 @@ export class ZombieHorde {
         z.hitFlashSec -= dt;
         if (z.hitFlashSec <= 0) {
           z.sprite.clearTint();
-          z.sprite.setTint(z.visual.tint);
+          z.sprite.clearTint();
         }
       }
 
@@ -504,10 +504,11 @@ export class ZombieHorde {
       if (z.spitWindupSec > 0) {
         const progress = 1 - z.spitWindupSec / SPIT_WINDUP_SEC;
         const pulse = 0.65 + 0.35 * Math.sin(animTimeSec * 36);
+        const mouth = getSpitterMouth(z);
         g.fillStyle(0xa8ff3e, (0.28 + progress * 0.45) * pulse);
-        g.fillCircle(z.x, z.y - 24, 9 + progress * 8);
+        g.fillCircle(mouth.x, mouth.y, 5 + progress * 7);
         g.lineStyle(2, 0xe8ffb0, 0.75);
-        g.strokeCircle(z.x, z.y - 24, 10 + progress * 7);
+        g.strokeCircle(mouth.x, mouth.y, 6 + progress * 6);
       }
     }
   }

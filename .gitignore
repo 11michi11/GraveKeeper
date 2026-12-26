@@ -16,4 +16,5 @@ Thumbs.db
 !.idea/runConfigurations/
 !.idea/runConfigurations/**
 qa-shots/
-docs/art-samples/work/*/import/
+docs/art-samples/work/
+docs/art-samples/candidates/

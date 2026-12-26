@@ -18,8 +18,13 @@ import { isPointBlockedForProjectile } from './collision';
 
 export const KEEPER_HIT_IFRAMES_SEC = 0.6;
 export const FLOATING_DAMAGE_DURATION_SEC = 1.0;
-export const ZOMBIE_COLLISION_RADIUS_PX = 16;
-export const DREAD_BRUTE_COLLISION_RADIUS_PX = 22;
+/** Room on the floor. Narrower than the picture, so every type fits through one square. */
+export const ZOMBIE_COLLISION_RADIUS_PX: Readonly<Record<ZombieArchetypeId, number>> = {
+  shambler: 16,
+  ghoul: 16,
+  blight_spitter: 20,
+  dread_brute: 26,
+};
 export const KEEPER_COLLISION_RADIUS_PX = 16;
 
 export interface EffectiveZombieStats {
@@ -64,8 +69,8 @@ export interface ScreenEdgeIndicator {
 const ZOMBIE_HITBOX_BOUNDS: Readonly<Record<ZombieArchetypeId, ZombieHitboxBounds>> = {
   shambler: { halfWidthPx: 22, topOffsetPx: 54, bottomOffsetPx: 18 },
   ghoul: { halfWidthPx: 20, topOffsetPx: 46, bottomOffsetPx: 16 },
-  blight_spitter: { halfWidthPx: 22, topOffsetPx: 52, bottomOffsetPx: 18 },
-  dread_brute: { halfWidthPx: 28, topOffsetPx: 68, bottomOffsetPx: 20 },
+  blight_spitter: { halfWidthPx: 30, topOffsetPx: 74, bottomOffsetPx: 18 },
+  dread_brute: { halfWidthPx: 38, topOffsetPx: 102, bottomOffsetPx: 20 },
 };
 
 function clamp01(value: number): number {
@@ -177,9 +182,6 @@ export function computeEffectiveZombieStats(
   );
   const speedPx = Math.max(1, Math.round(def.speedPx * speedMult));
 
-  const collisionRadiusPx =
-    archetypeId === 'dread_brute' ? DREAD_BRUTE_COLLISION_RADIUS_PX : ZOMBIE_COLLISION_RADIUS_PX;
-
   return {
     archetypeId: def.id,
     name: def.name,
@@ -190,7 +192,7 @@ export function computeEffectiveZombieStats(
     attackRangePx: def.attackRangePx ?? null,
     projectileSpeedPx: def.projectileSpeedPx ?? null,
     knockbackResistance: def.knockbackResistance,
-    collisionRadiusPx,
+    collisionRadiusPx: ZOMBIE_COLLISION_RADIUS_PX[archetypeId],
     relicDropBonus: spade?.relicDropBonus ?? 0,
   };
 }

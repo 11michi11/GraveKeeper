@@ -6,7 +6,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { cleanUp, countResidue, cutOut, getMargins, place, tint } from './convert.mjs';
+import { cleanUp, countResidue, cutOut, getMargins, mirror, place, tint } from './convert.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORDERS = 'docs/art-samples/ORDERS.md';
@@ -50,7 +50,7 @@ async function convertPart(part, source) {
     : part.cells;
   if (names.length !== total) fail(`${total} cells in the grid, but ${names.length} in "cells"`);
 
-  return names.flatMap((name, index) => {
+  const cells = names.flatMap((name, index) => {
     if (name === null) return [];
     const swap = (part.swap ?? []).find((pair) => pair.includes(name));
     const from = swap ? names.indexOf(swap.find((other) => other !== name)) : index;
@@ -85,6 +85,14 @@ async function convertPart(part, source) {
       { name, pixels, width, height, key, kind, keepColours, mayTouchEdge, image, area, source: margins },
     ];
   });
+  // Rows count from 1, and a sheet has no skipped cells.
+  for (const [from, to] of part.mirrorRows ?? []) {
+    for (let column = 0; column < columns; column++) {
+      const { pixels } = cells[(from - 1) * columns + column];
+      cells[(to - 1) * columns + column].pixels = Buffer.from(mirror(pixels, width, height));
+    }
+  }
+  return cells;
 }
 
 function inspect({ name, pixels, width, height, key, kind, keepColours, mayTouchEdge, source }) {

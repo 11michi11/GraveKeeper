@@ -13,6 +13,14 @@ import type { ActiveZombie } from './types';
 
 const DAWN_MAGNET_SAFETY_CAP_SEC = 1.4;
 const DEPTH_LOOT = 9000;
+/** The art fills a bit more than half of its 64 px picture. */
+const LOOT_SCALE = 0.75;
+/** A soft light behind the picture, so loot is easy to see at night. */
+const GLOW_COLOUR: Record<LootDropKind, number> = {
+  relic: 0xf5b942,
+  healing_soul: 0x63e6a0,
+  rare_item: 0xb983ff,
+};
 
 interface LootPickup {
   kind: LootDropKind;
@@ -20,7 +28,7 @@ interface LootPickup {
   x: number;
   y: number;
   bobPhase: number;
-  container: Phaser.GameObjects.Graphics;
+  container: Phaser.GameObjects.Container;
 }
 
 /** Loot on the ground, and the magnet that pulls it to the Keeper at Dawn. */
@@ -72,50 +80,12 @@ export class LootSystem {
     y: number,
     rareItemId?: RareItemId,
   ): void {
-    const g = this.scene.add.graphics();
-    g.setDepth(DEPTH_LOOT);
-    g.setPosition(x, y);
-
-    if (kind === 'relic') {
-      g.fillStyle(0xf5b942, 0.28);
-      g.fillCircle(0, 0, 14);
-      g.fillStyle(0xffe17d, 1);
-      g.lineStyle(1.5, 0x3b2406, 1);
-      g.beginPath();
-      g.moveTo(0, -9);
-      g.lineTo(7, 0);
-      g.lineTo(0, 9);
-      g.lineTo(-7, 0);
-      g.closePath();
-      g.fillPath();
-      g.strokePath();
-    } else if (kind === 'healing_soul') {
-      g.fillStyle(0x63e6a0, 0.28);
-      g.fillCircle(0, 0, 14);
-      g.fillStyle(0x9bf5c2, 1);
-      g.lineStyle(1.5, 0x11452b, 1);
-      g.fillCircle(0, -1, 7);
-      g.strokeCircle(0, -1, 7);
-      g.fillStyle(0xe8fff2, 0.9);
-      g.fillCircle(-2, -3, 2.5);
-    } else {
-      g.fillStyle(0xb983ff, 0.34);
-      g.fillCircle(0, 0, 17);
-      g.lineStyle(2, 0xffe48a, 0.95);
-      g.strokeCircle(0, 0, 11);
-      g.fillStyle(0xdfc2ff, 1);
-      g.beginPath();
-      g.moveTo(0, -10);
-      g.lineTo(3, -3);
-      g.lineTo(10, 0);
-      g.lineTo(3, 3);
-      g.lineTo(0, 10);
-      g.lineTo(-3, 3);
-      g.lineTo(-10, 0);
-      g.lineTo(-3, -3);
-      g.closePath();
-      g.fillPath();
-    }
+    const glow = this.scene.add.graphics();
+    glow.fillStyle(GLOW_COLOUR[kind], 0.28);
+    glow.fillCircle(0, 0, kind === 'rare_item' ? 19 : 16);
+    const image = this.scene.add.image(0, 0, `icon_${kind}`).setScale(LOOT_SCALE);
+    const container = this.scene.add.container(x, y, [glow, image]);
+    container.setDepth(DEPTH_LOOT);
 
     this.drops.push({
       kind,
@@ -123,7 +93,7 @@ export class LootSystem {
       x,
       y,
       bobPhase: Math.random() * Math.PI * 2,
-      container: g,
+      container,
     });
   }
 

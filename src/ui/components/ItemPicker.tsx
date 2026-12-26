@@ -1,9 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import type { ItemIconId } from '../itemInfo';
+import { ItemIcon } from './ItemIcon';
 
 export interface PickerItem {
   readonly id: string;
   readonly name: string;
+  readonly icon?: ItemIconId;
   /** Short state under the name, e.g. `Lv 2` or `Zone 3`. */
   readonly note: string;
   readonly isAvailable: boolean;
@@ -38,8 +41,11 @@ export function ItemPicker({ items, unselected }: ItemPickerProps) {
             }`}
             onClick={() => setSelectedId(item.id)}
           >
-            <span>{item.name}</span>
-            <span class="shop-item-note">{item.note}</span>
+            {item.icon && <ItemIcon icon={item.icon} />}
+            <span class="shop-item-text">
+              <span>{item.name}</span>
+              <span class="shop-item-note">{item.note}</span>
+            </span>
           </button>
         ))}
       </div>

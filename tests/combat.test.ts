@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGraveyardMap, TILE_SIZE, ZOMBIE_ARCHETYPES, type GraveyardMapData, type RareToolId } from '../src/data';
 import {
-  DREAD_BRUTE_COLLISION_RADIUS_PX,
   ZOMBIE_COLLISION_RADIUS_PX,
   applySpeedModifiers,
   computeDamageAgainstZombie,
@@ -40,9 +39,9 @@ describe('computeEffectiveZombieStats', () => {
       expect(stats.attackRangePx).toBe(def.attackRangePx ?? null);
       expect(stats.projectileSpeedPx).toBe(def.projectileSpeedPx ?? null);
       expect(stats.knockbackResistance).toBe(def.knockbackResistance);
-      expect(stats.collisionRadiusPx).toBe(
-        id === 'dread_brute' ? DREAD_BRUTE_COLLISION_RADIUS_PX : ZOMBIE_COLLISION_RADIUS_PX,
-      );
+      expect(stats.collisionRadiusPx).toBe(ZOMBIE_COLLISION_RADIUS_PX[id]);
+      // Must fit through an opening of one square, with room to steer.
+      expect(stats.collisionRadiusPx * 2).toBeLessThanOrEqual(TILE_SIZE - 12);
     }
   });
 
@@ -132,8 +131,8 @@ describe('zombie full-silhouette hitbox', () => {
     expect(isPointInZombieHitbox(zx, zy + 30, zx, zy, 'shambler', 6)).toBe(false);
 
     // Dread brute has taller & wider silhouette
-    expect(isPointInZombieHitbox(zx, zy - 66, zx, zy, 'dread_brute')).toBe(true);
-    expect(isPointInZombieHitbox(zx + 26, zy - 30, zx, zy, 'dread_brute')).toBe(true);
+    expect(isPointInZombieHitbox(zx, zy - 100, zx, zy, 'dread_brute')).toBe(true);
+    expect(isPointInZombieHitbox(zx + 36, zy - 30, zx, zy, 'dread_brute')).toBe(true);
   });
 });
 

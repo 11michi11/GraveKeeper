@@ -1,30 +1,39 @@
 Read AGENTS.md and activate the gk-art-fulfill skill.
-Read only the order table plus Order 2 and Order 3 in docs/art-samples/ORDERS.md.
+Read only the order table and Order 7 in docs/art-samples/ORDERS.md.
 
-Completed in previous session (ready for Claude Code integration — do NOT regenerate):
-- Order 5 (Blight Spitter): Approved & archived at docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg (user-approved R3=flipX(R2) fix + scale 0.60). Claude prompt: `Integrate approved order 5.`
-- Order 6 (Dread Brute): Approved & archived at docs/art-references/ref_zombie_dread_brute_spritesheet.jpg (user-approved R3=flipX(R2) fix + scale 0.80). Claude prompt: `Integrate approved order 6.`
+Completed / parked (do NOT regenerate):
+- Orders 1 & 4: Integrated.
+- Order 2 (Skill icons): Integrated (docs/art-references/ref_skill_icons_base.jpg + docs/art-references/ref_wave2b_patch.jpg, scale 1.25 for consecrated_bolt).
+- Order 3 (Pickups and money): Integrated (docs/art-references/ref_pickups_base.jpg + docs/art-references/ref_wave2b_patch.jpg, scale 1.45 for healing_soul).
+- Order 5 (Blight Spitter): Integrated (docs/art-references/ref_zombie_blight_spitter_spritesheet.jpg, R3=flipX(R2) + scale 0.60).
+- Order 6 (Dread Brute): Integrated (docs/art-references/ref_zombie_dread_brute_spritesheet.jpg, R3=flipX(R2) + scale 0.80).
 
-Goal of this session: fulfill Wave 2B — Order 2 (Skill icons, 10 icons, 5x2 grid padded to 16:9, magenta #FF00FF key) and Order 3 (Pickups and money, 6 sprites, 3x2 grid, 3:2, cyan #00FFFF key).
+Goal of this session: fulfill **Wave 3 — Order 7 (Standard graves `1x2`, gate for Order 8)** in **1 single-shot `image-generator` call** (`1:1` `2048x2048`, `4x2` grid of `512x1024` cells, flat magenta `#FF00FF`, NO auto-retries, NO extra variants).
 
-Generate them as 2 SEPARATE single-shot `image-generator` calls (1 per order, 2 calls total, NO auto-retries, NO extra variants). Keep them separate rather than merging because Order 2's muted-blue holy icons need magenta (#FF00FF) while Order 3's violet rare-item cloth needs cyan (#00FFFF).
+Pre-flight (0 quota):
+- Run:
+  `pwsh -NoProfile -Command "& '.agents/skills/gk-art-fulfill/scripts/prepare_order.ps1' -OutDir 'docs/art-samples/work/order-7' -Cols 4 -Rows 2 -CanvasWidth 2048 -CanvasHeight 2048 -KeyColor 'magenta' -CellPaddingPct 0.05 -Refs @('docs/art-references/ref_graves_spikes_decals.jpg','docs/art-references/ref_option_b_unified_walls.jpg')"`
+- Reference hygiene — attach these EXACT 3 positive references max (zero cyan):
+  1. `docs/art-samples/work/order-7/refs/ref_1.jpg` (`ref_graves_spikes_decals.jpg` — approved graves: style, stone block scale, tier steps)
+  2. `docs/art-samples/work/order-7/refs/ref_2.jpg` (`ref_option_b_unified_walls.jpg` — surrounding walls/ground stone family; graves must read as free-standing graves, never wall pieces)
+  3. `docs/art-samples/work/order-7/blueprint.png` (`2048x2048` `1:1` `4x2` magenta blueprint)
+  *(Do NOT add `tile_path_0.png` as a 4th attachment; reserve it for `qa_candidate.ps1 -NeighborBg` and `art:import -- 7 --try`.)*
 
-Pre-flight & QA:
-- Order 2 (Skill icons, magenta #FF00FF):
-  - Pre-flight: `.agents/skills/gk-art-fulfill/scripts/prepare_order.ps1 -OutDir docs/art-samples/work/order-2 -Cols 5 -Rows 2 -CanvasWidth 2560 -CanvasHeight 1440 -KeyColor magenta -Refs <Order 2 refs>` (4x upscale small refs <= 512 px; padded 16:9 blueprint: cells are 512x720, each icon stays in the middle 512x512 square).
-  - QA: `.agents/skills/gk-art-fulfill/scripts/qa_candidate.ps1 -Candidate <raw> -OutPath docs/art-samples/work/order-2/qa_sheet.png -Cols 5 -Rows 2 -NativeCellW 128 -NativeCellH 128 -PreviewSize 44 -KeyColor magenta -Mode grid`
-  - Import check: `npm run art:import -- 2 --try <raw>` (report every `FAIL` and `NOTE` line verbatim).
-- Order 3 (Pickups and money, cyan #00FFFF):
-  - Pre-flight: `.agents/skills/gk-art-fulfill/scripts/prepare_order.ps1 -OutDir docs/art-samples/work/order-3 -Cols 3 -Rows 2 -CanvasWidth 1536 -CanvasHeight 1024 -KeyColor cyan -Refs <Order 3 refs>` (4x upscale small refs <= 512 px; 3:2 blueprint).
-  - QA: `.agents/skills/gk-art-fulfill/scripts/qa_candidate.ps1 -Candidate <raw> -OutPath docs/art-samples/work/order-3/qa_sheet.png -Cols 3 -Rows 2 -NativeCellW 64 -NativeCellH 64 -PreviewSize 24 -KeyColor cyan -Mode grid -NeighborBg public/assets/tiles/tile_path_0.png`
-  - Import check: `npm run art:import -- 3 --try <raw>` (report every `FAIL` and `NOTE` line verbatim).
+Prompt:
+- Use Order 7's exact prompt from `docs/art-samples/ORDERS.md`, explicitly referencing image 3 (`blueprint.png`) for the `4x2` grid placement only — DO NOT render any grid lines, outer borders, or dashed safe-zone boxes.
+- One flat bright magenta `#FF00FF` background everywhere outside the 7 graves and in the empty cell `R2C4`.
+- Identical outer footprint and cell position across all 7 graves; clear visual tier upgrades for T4 (Reinforced Crypt) and T5 (Hallowed Vault) over T3 (Stone Tomb); free-standing graves only (never wall pieces); zero pink/magenta/violet inside the art.
+- Call `image-generator` **once** (`1:1`, 1 image ONLY, NO auto-retries, NO extra variants).
+
+Archive & QA (0 quota):
+- Copy raw output losslessly to `docs/art-samples/candidates/order-7-attempt-1.<ext>`.
+- Run `qa_candidate.ps1`:
+  `pwsh -NoProfile -File .agents/skills/gk-art-fulfill/scripts/qa_candidate.ps1 -Candidate docs/art-samples/candidates/order-7-attempt-1.<ext> -OutPath docs/art-samples/work/order-7/qa_sheet.png -Cols 4 -Rows 2 -NativeCellW 128 -NativeCellH 256 -PreviewSize 0 -KeyColor magenta -Mode grid -Reference docs/art-references/ref_graves_spikes_decals.jpg -NeighborBg public/assets/tiles/tile_path_0.png`
+- Run `npm run art:import -- 7 --try docs/art-samples/candidates/order-7-attempt-1.<ext>` (writes `docs/art-samples/work/order-7/import/compare.png`, changes no game file).
+- Inspect `qa_sheet.png` and `import/compare.png` at high resolution. Report flaws honestly (identical footprint & alignment across all 7 graves, T4 & T5 clearly richer than T3, stone block scale match vs `ref_graves_spikes_decals.jpg`, zero wall-like silhouette, `R2C4` empty magenta, zero residue / zero edge-touching).
+- Update Order 7 in `ORDERS.md` (`Status: Sampled`, `Attempts: 1`, `Candidate` path), rewrite `ART_RESUME.txt` for Mode B approval, and wait for user approval before unlocking Wave 4 (Order 8).
 
 Hard rules:
-- Run `prepare_order.ps1` pre-flight first (`0` quota) for both orders.
-- Attach 2-3 positive references max per order (style anchor + prepared blueprint). Never attach negative references.
-- Generate EXACTLY 1 image per order with `image-generator` (NO auto-retries, NO extra variants). Record `Attempts` immediately in ORDERS.md.
-- Copy raw outputs losslessly to `docs/art-samples/candidates/order-2-attempt-1.<ext>` and `docs/art-samples/candidates/order-3-attempt-1.<ext>`.
-- Inspect `qa_sheet.png` (both orders) and Order 2's `compare.png` at high resolution, report flaws honestly (especially 44 px icon readability / Fan Volley vs Lead Tempest / beam vs pillar for Order 2, and 24 px pickup readability on cobblestones for Order 3).
-- Update ORDERS.md to `Sampled`, rewrite ART_RESUME.txt for Mode B review, and wait for user approval.
+- Generate EXACTLY 1 image with `image-generator` (NO auto-retries, NO extra variants).
 - Do not touch game code, `scripts/`, `TECHNICAL_SPEC.md`, `RESUME.txt`, or `DEV_LOG.md`.
 - Never open anything on the user's screen.

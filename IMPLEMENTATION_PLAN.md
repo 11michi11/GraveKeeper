@@ -39,7 +39,7 @@ flowchart LR
 
 #### Leftovers
 - [ ] **Grave Art for `1×2` and `2×2`:** Bespoke Nano Banana art via Sample-and-Approve; enlarged `1×1` PNGs are placeholders until then.
-- [ ] **Remaining Nano Banana Assets (Pending Sample-and-Approve, Dec 25 Reset):** *(Done: the Ghoul sheet and the 16 item icons.)* Deliver transparent RGBA `4×4` zombie spritesheets for `zombie_blight_spitter_spritesheet.png` and `zombie_dread_brute_spritesheet.png` *(in M4, all 4 archetypes use full distinct stats/AI/projectiles with `Blight Spitter` and `Dread Brute` temporarily rendered via distinct scaled & tinted placeholder variants of approved `zombie_shambler_spritesheet.png` — Option A pending Dec 25 quota reset)*, bespoke 4-way **Gravekeeper shooting animation spritesheet** `keeper_shoot_spritesheet.png` (`4×4` hi-bit matching `keeper_spritesheet.png`), bespoke grave tier sprites `tile_grave_t4.png` (Reinforced Crypt) and `tile_grave_t5.png` (Hallowed Vault) *(temporarily reusing `tile_grave_t3.png`)*, and the bespoke PWA app icon.
+- [ ] **Remaining Nano Banana Assets (Pending Sample-and-Approve, Dec 25 Reset):** *(Done: all 4 zombie sheets, the item and skill icons, pickups and money.)* Deliver the bespoke 4-way **Gravekeeper shooting animation spritesheet** `keeper_shoot_spritesheet.png` (`4×4` hi-bit matching `keeper_spritesheet.png`), bespoke grave tier sprites `tile_grave_t4.png` (Reinforced Crypt) and `tile_grave_t5.png` (Hallowed Vault) *(temporarily reusing `tile_grave_t3.png`)*, and the bespoke PWA app icon.
 
 ---
 

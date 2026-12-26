@@ -204,16 +204,16 @@ export function HudOverlay({
           </div>
 
           <div class="hud-resources">
-            <div class="resource-pill res-gold" title="Gold">
-              <span>Gold</span>
+            <div class="resource-pill res-gold" title="Gold" aria-label={`Gold ${hud.gold}`}>
+              <ItemIcon icon="gold" />
               <strong>{hud.gold}</strong>
             </div>
-            <div class="resource-pill res-faith" title="Faith">
-              <span>Faith</span>
+            <div class="resource-pill res-faith" title="Faith" aria-label={`Faith ${hud.faith}`}>
+              <ItemIcon icon="faith" />
               <strong>{hud.faith}</strong>
             </div>
-            <div class="resource-pill res-relic" title="Relics">
-              <span>Relics</span>
+            <div class="resource-pill res-relic" title="Relics" aria-label={`Relics ${hud.relics}`}>
+              <ItemIcon icon="relic" />
               <strong>{hud.relics}</strong>
             </div>
             <div class="resource-pill res-score" title="Nights Survived">
@@ -272,24 +272,26 @@ export function HudOverlay({
             </button>
           )}
 
-          <button
-            type="button"
-            class={`btn hud-action-btn hud-keeper-btn${hud.hasUnseenGear ? ' has-news' : ''}`}
-            aria-label={hud.hasUnseenGear ? 'Keeper, new items' : 'Keeper'}
-            title="Equipment and skills (I)"
-            onClick={() => bridge.dispatchIntent({ type: 'OPEN_PLAYER_SCREEN' })}
-          >
-            Keeper
-          </button>
+          <div class="hud-corner">
+            <button
+              type="button"
+              class={`btn hud-action-btn hud-keeper-btn${hud.hasUnseenGear ? ' has-news' : ''}`}
+              aria-label={hud.hasUnseenGear ? 'Keeper, new items' : 'Keeper'}
+              title="Equipment and skills (I)"
+              onClick={() => bridge.dispatchIntent({ type: 'OPEN_PLAYER_SCREEN' })}
+            >
+              Keeper
+            </button>
 
-          <button
-            type="button"
-            class="btn btn-icon"
-            aria-label="Pause Menu"
-            onClick={() => bridge.dispatchIntent({ type: 'SET_PAUSED', paused: true })}
-          >
-            ☰
-          </button>
+            <button
+              type="button"
+              class="btn btn-icon"
+              aria-label="Pause Menu"
+              onClick={() => bridge.dispatchIntent({ type: 'SET_PAUSED', paused: true })}
+            >
+              ☰
+            </button>
+          </div>
         </div>
       </header>
 
@@ -502,6 +504,8 @@ export function HudOverlay({
                       class={`skill-slot ${slot.isTargeting ? 'is-targeting' : ''} ${
                         slot.skillId ? '' : 'is-empty'
                       }`}
+                      title={slot.name ?? undefined}
+                      aria-label={slot.name ? `${slot.name}, ${slot.manaCost} Mana` : 'Empty skill slot'}
                       disabled={
                         !slot.skillId ||
                         !slot.isReady ||
@@ -512,7 +516,11 @@ export function HudOverlay({
                       )}
                     >
                       {isDesktop && <span class="hotkey-badge">{slot.slotIndex + 1}</span>}
-                      <span class="slot-label">{slot.name ?? 'Empty'}</span>
+                      {slot.skillId ? (
+                        <ItemIcon icon={slot.skillId} />
+                      ) : (
+                        <span class="slot-label">Empty</span>
+                      )}
                       {slot.manaCost > 0 && <span class="mana-badge">{slot.manaCost}</span>}
                       {cdPct > 0 && (
                         <div class="cooldown-overlay" style={{ height: `${cdPct}%` }} />

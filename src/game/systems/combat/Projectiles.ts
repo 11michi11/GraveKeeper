@@ -18,6 +18,7 @@ import {
 } from '../../core/combat';
 import { weakenDamage } from '../../core/skills';
 import type { Effects } from './Effects';
+import { getSpitterMouth } from './zombieView';
 import type { ActiveZombie, GunContext, KeeperHurt, NightCombatUpdateContext } from './types';
 import type { ZombieHorde } from './ZombieHorde';
 
@@ -25,6 +26,8 @@ const PROJECTILE_SUBSTEP_PX = 14;
 const BULLET_HIT_PADDING_PX = 7;
 const BILE_HIT_RADIUS_PX = KEEPER_COLLISION_RADIUS_PX + 8;
 const KEEPER_TORSO_OFFSET_Y = -14;
+const BILE_GLIDE_SEC = 0.3;
+const BILE_SCALE = 0.5;
 
 const DEPTH_PLAYER_PROJECTILE = 14000;
 
@@ -55,10 +58,15 @@ interface EnemyBileOrb {
   damage: number;
   remainingRangePx: number;
   ageSec: number;
+  /** From the real start to the mouth: the orb is drawn there first, then glides onto its path. */
+  mouthDx: number;
+  mouthDy: number;
+  image: Phaser.GameObjects.Image;
 }
 
 /** Everything that flies: the Keeper's bullets and the spitters' bile, plus the gun's cooldown. */
 export class Projectiles {
+  private readonly scene: Phaser.Scene;
   private readonly map: GraveyardMapData;
   private readonly effects: Effects;
   private readonly horde: ZombieHorde;
@@ -69,6 +77,7 @@ export class Projectiles {
   private fireCooldownSec = 0;
 
   constructor(scene: Phaser.Scene, map: GraveyardMapData, effects: Effects, horde: ZombieHorde) {
+    this.scene = scene;
     this.map = map;
     this.effects = effects;
     this.horde = horde;
@@ -153,14 +162,22 @@ export class Projectiles {
   spawnBile(z: ActiveZombie, targetX: number, targetY: number): void {
     const angle = Math.atan2(targetY + KEEPER_TORSO_OFFSET_Y - (z.y - 12), targetX - z.x);
     const speed = z.stats.projectileSpeedPx ?? 320;
+    const x = z.x + Math.cos(angle) * 18;
+    const y = z.y - 12 + Math.sin(angle) * 18;
+    const mouth = getSpitterMouth(z);
+    const image = this.scene.add.image(mouth.x, mouth.y, 'icon_bile');
+    image.setDepth(DEPTH_PLAYER_PROJECTILE + 1);
     this.bileOrbs.push({
-      x: z.x + Math.cos(angle) * 18,
-      y: z.y - 12 + Math.sin(angle) * 18,
+      x,
+      y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       damage: weakenDamage(z.stats.damage, z.isWeakened),
       remainingRangePx: (z.stats.attackRangePx ?? 0) * 1.35,
       ageSec: 0,
+      mouthDx: mouth.x - x,
+      mouthDy: mouth.y - y,
+      image,
     });
   }
 
@@ -299,6 +316,7 @@ export class Projectiles {
       }
 
       if (removeOrb) {
+        orb.image.destroy();
         this.bileOrbs.splice(i, 1);
       }
     }
@@ -309,15 +327,14 @@ export class Projectiles {
     g.clear();
     g.setDepth(DEPTH_PLAYER_PROJECTILE);
 
-    // Enemy bile orbs (drawn first inside shared graphics layer).
     for (const orb of this.bileOrbs) {
       const pulse = 1 + Math.sin(orb.ageSec * 20) * 0.14;
       g.fillStyle(0x7fe82c, 0.28);
-      g.fillCircle(orb.x, orb.y, 13 * pulse);
-      g.fillStyle(0xa8ff47, 0.96);
-      g.fillCircle(orb.x, orb.y, 6.5 * pulse);
-      g.fillStyle(0xeaffc4, 1);
-      g.fillCircle(orb.x - 1.5, orb.y - 1.5, 2.5);
+      const fromMouth = Math.max(0, 1 - orb.ageSec / BILE_GLIDE_SEC);
+      const x = orb.x + orb.mouthDx * fromMouth;
+      const y = orb.y + orb.mouthDy * fromMouth;
+      g.fillCircle(x, y, 14 * pulse);
+      orb.image.setPosition(x, y).setScale(BILE_SCALE * pulse).setRotation(orb.ageSec * 5);
     }
 
     // Player brass-gold bullet tracers (clamped to origin so frame-1 tracers never poke behind Keeper).
@@ -346,6 +363,7 @@ export class Projectiles {
 
   clear(): void {
     this.bullets = [];
+    for (const orb of this.bileOrbs) orb.image.destroy();
     this.bileOrbs = [];
     this.fireCooldownSec = 0;
   }

@@ -6,7 +6,7 @@
 
 ## Progress So Far
 
-Summary of Entries 1–44 (2026-12-18 to 2026-12-26). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
+Summary of Entries 1–45 (2026-12-18 to 2026-12-26). Details are in the [archive](docs/dev-log-archive.md) and in the entries below.
 
 ### M1 and M2 — Scaffold, map, camera, input
 - Spec-driven project: Vite, TypeScript, Phaser 3, Preact, Vitest and PWA. Pure rules live in `src/game/core/`, data in `src/data/`, and a typed bridge links Preact and Phaser.
@@ -44,7 +44,7 @@ Summary of Entries 1–44 (2026-12-18 to 2026-12-26). Details are in the [archiv
 - The Sacrificial Altar is opened at the altar itself.
 - Everything sells for half its value, except starting items and items in use. The Sell button sells at once; a gun or spade dragged to the shop asks first.
 - The inventory grid may scroll (the only exception to the no-scrolling rule).
-- Items show their Nano Banana icons in all slots, the Building Bar and the potion buttons. The Ghoul has its own walking sheet.
+- Items show their Nano Banana icons in all slots, the Building Bar and the potion buttons. All four zombie types have their own walking sheet. Skills, money, loot and bile have icons too.
 
 ### Bug fixes and process
 - Shooting works by Day too (hold 0.18 s; silent in Build Mode).
@@ -64,7 +64,7 @@ Summary of Entries 1–44 (2026-12-18 to 2026-12-26). Details are in the [archiv
 | **M2.5 — Hi-Bit Graphics** | Done in code; some Nano Banana art still pending |
 | **M3 — Day Loop, Funerals & Zones** | Done |
 | **M4 — Night Combat & Dawn Loop** | Done (full loop confirmed by playtest) |
-| **M5 — Stations, Skills & Pause-to-Aim** | All steps built; step 4 playtested on desktop, its new effects await a playtest |
+| **M5 — Stations, Skills & Pause-to-Aim** | All steps built; step 4 playtested on desktop; its new effects and Entry 45 await a playtest |
 | **M6 — Audio** | Planned (defenses moved to M5, lighting already done) |
 | **M7 — Saves, PWA & Polish** | Planned (PWA install and fullscreen already done) |
 
@@ -73,29 +73,27 @@ Summary of Entries 1–44 (2026-12-18 to 2026-12-26). Details are in the [archiv
 ## Open Items
 
 **Next** (order approved by the user, one session each)
-1. Fix what the playtest of the new skill effects finds, then integrate the approved Orders 5 and 6 (Blight Spitter, Dread Brute), then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
+1. Fix what the playtest of Entries 44 and 45 finds, then Milestone 6 (audio). Any time later: S4 and S5 of the [code split](docs/REFACTORING_PLAN.md).
 
 **Waiting for the user**
-- Playtest the new skill effects (Entry 44) with a mouse, and the aimed skills on a real phone.
+- Playtest Entry 45 (large zombies, icons, phone layout), the new skill effects (Entry 44) with a mouse, and the aimed skills on a real phone.
+- Decide: the mist of a locked zone covers the heads of figures right below its wall. The tall Brute loses its whole head there. Leave it, or keep the mist off that strip?
 - Where exactly do collisions at wall ends feel wrong? (Idea 6 in `IDEAS_TO_EXPLORE.md`)
 - Generate the remaining Nano Banana images in [docs/art-samples/ORDERS.md](docs/art-samples/ORDERS.md).
 
 **Art (Nano Banana, sample and approve first; prompts in [ORDERS.md](docs/art-samples/ORDERS.md))**
-- Zombie sheets for Blight Spitter and Dread Brute: approved, not integrated (now tinted and scaled Shamblers).
 - Keeper shooting animation, and a Keeper portrait (now the enlarged sprite).
 - Grave tiers 4 and 5 (now tier 3 art), and `1×2` / `2×2` graves (now enlarged `1×1` art).
 - Final ivy for the vertical Zone 1 walls ([order](docs/art-samples/zone1-vertical-ivy/nano_banana_brief.md)); the current one is an approved placeholder.
-- 10 skill icons (now names).
 - Skill effects (now drawn by code): Orders 13 and 14 for the 6 aimed skills, then Order 15 for the four older ones, which still have their first simple shapes.
-- Pickups on the ground, bile and the money symbols (now drawn by code or CSS; never listed before).
 - App icon (now a placeholder made from the Chapel medallion).
 
 **Testing and known gaps**
-- Not confirmed on a real phone: the third-finger skill tap, the camera cutout fix, ground repaint, and Entries 43 and 44. The user playtested steps 3b, Entry 34 and Entry 42 with no problems.
+- Not confirmed on a real phone: the third-finger skill tap, the camera cutout fix, ground repaint, and Entries 43 to 45. The user playtested steps 3b, Entry 34 and Entry 42 with no problems.
 - The graphics load of the skill effects on a phone was not measured (Lead Tempest is the heaviest).
 - A crowded night and long sessions (heat) were not measured with the performance recorder.
 - Never decided: moving the lighting to the GPU (Entry 25).
-- Minor: the top ~6 px of a Dread Brute's head cannot be hit when it stands right below a wall. Courtyard lantern posts can be walked through.
+- Accepted: about the top 35 px of a Dread Brute (calculated) cannot be hit when it stands right below a wall; chest shots hit. Courtyard lantern posts can be walked through.
 
 **Before release**
 - Remove the temporary DEV QA panel / Debug drawer (zone unlocks, lighting moods, `+ Riches`, `+ Rare items`, performance recorder).
@@ -103,11 +101,28 @@ Summary of Entries 1–44 (2026-12-18 to 2026-12-26). Details are in the [archiv
 
 ---
 
-**Latest Verified Build (Entry 44):**
+**Latest Verified Build (Entry 45):**
 - `tsc --noEmit`: **0 errors**
-- `vitest run`: **28 test files, 247/247 tests passing**
-- `npm run qa:layout`: **1480 views, 200 action checks pass**; `npm run qa:sim`: **23 scenarios, 400 checks pass**
+- `vitest run`: **28 test files, 248/248 tests passing**
+- `npm run qa:layout`: **1774 views, 200 action checks pass**; `npm run qa:sim`: **23 scenarios, 425 checks pass**
 - `vite build` + PWA: **Clean build** (`dist/sw.js`, `dist/manifest.webmanifest`)
+
+---
+
+## Entry 45 — 2026-12-26 · Orders 2, 3, 5, 6 and Phone Layout (DONE, awaiting playtest)
+
+- **Phone layout** (user's screenshots): the camera cutout was counted twice, so the HUD started about 34 px too far right. Dialogs now keep the same distance on both sides: centred, and clear of rounded corners. Messages use the free space in the top row, or the row below if it is too narrow (usually by day, because of Begin Night).
+- **Blight Spitter and Dread Brute:** own sheets at scale 0.60 and 0.80, walking right is walking left mirrored (new recipe field `mirrorRows`). Bullet targets, shadows and HP bars follow the drawn size. Floor radius 16 to 20 px and 22 to 26 px, as approved.
+- **Bile:** the charging glow is at the mouth; the bile is drawn leaving the mouth and glides onto its unchanged path within 0.3 s.
+- **Icons:** skills (night slots, Weapons Master, Chapel Altar, Keeper Screen), Gold/Faith/Relics in the resource bar, loot on the ground, bile. The Keeper Screen shows skills as 2 rows of 5 with the icon beside the name.
+- **Checks:** `qa:layout` has a phone with a cutout, checks the message, the left gap and centred dialogs, runs in 15 s instead of 38 s, and can run single states (`-- hud keeper`).
+- Done by the main agent without workers: it had already read all files involved.
+
+### Verification
+- All checks pass (see Latest Verified Build). Orders 1 and 4 imported again: unchanged. New sim checks: both sheets in 4 directions, a Brute walks through 8 openings of one square, a level shot hits it right below a wall, bile starts at the mouth, loot pictures.
+- **Determinism recorded again.** Cause proven: with only the old body sizes put back, the old recording matched exactly.
+- Pictures of all changes looked at, on desktop and phone sizes.
+- **Limits:** nothing tested on a real phone. Rounded corners cannot be simulated.
 
 ---
 
@@ -144,20 +159,3 @@ Playtest of Entry 43: the skills work, but the code-drawn effects look raw and b
 - Diffs read; pictures of all effects, the previews and the buttons on 5 screen sizes looked at.
 - After the review: a touch target now also starts inside the visible screen. This has no own scenario.
 - **Limits:** nothing was tested on a real phone. Effects look dim in dark places. Gravebreaker aimed at a wall right in front of the Keeper shows only a tiny box, which is correct but may look like a bug.
-
----
-
-## Entry 42 — 2026-12-25 · Playtest Feedback: Messages, Ward, Item Names, Drag to Equip (DONE, playtested)
-
-- **Messages:** one at a time for 1.5 s, the others wait in a queue (`GameBridge.pushToast`, `App`). Repeats are skipped, waiting Relic messages are added up (`pushRelicToast`), texts have at most 45 characters. No message for a placed defense or a consecrated grave. A new run clears the queue. The short reasons inside the Blacksmith and Keeper Screen also last 1.5 s.
-- **Sanctuary Ward:** 10 / 12.5 / 15 s, shield still 35 / 44 / 53. The 10 s cooldown starts when the shield is gone; until then the skill bar shows the full 10 s. The speed bonus stays for the full time, also after the shield broke.
-- **Item boxes:** short name at the top (`shortName` in `weapons.ts`), taller boxes, same icons. Item dialogs keep the full name and description.
-- **Blacksmith:** the upgrade slot stands in the exact middle of the tab, text above, button below. The Sell button sells at once; only a gun or spade dragged to the shop asks.
-- **Keeper Screen:** mouse drag and drop equips and swaps guns and spades (`DragGhost`, `useNotice` are now shared with the Blacksmith). No skill is selected when the Skills tab opens.
-- 5 new ideas in `IDEAS_TO_EXPLORE.md` (4–8). The collision idea is written from the code (every wall square blocks its full 64 px); the exact spot the user saw is not known.
-
-### Verification
-- All checks pass (see Latest Verified Build). New: the queue is timed on the real screen, the slot's position is measured, Keeper drags are played, and `qa:sim` fails on any message over 45 characters it meets.
-- The determinism digest was recorded again: the first 5 samples are identical, the first difference is at second 12, after the old ward would have ended (cast at second 5).
-- `qa:layout` has fewer views than before because the question after a tap on Sell no longer exists.
-- **Limits:** nothing was tested on a real phone or with a real mouse.

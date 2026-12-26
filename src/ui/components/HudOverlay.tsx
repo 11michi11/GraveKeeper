@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { BridgeState, GameBridge, HudSnapshot } from '../../bridge';
-import { SKILLS, type DefenseType, type LightingMood } from '../../data';
+import type { LightingMood } from '../../data';
 import {
   isDocumentFullscreen,
   isFullscreenSupported,
   subscribeFullscreenChange,
   toggleDocumentFullscreen,
 } from '../fullscreen';
+import { BuildCancel, BuildSlot, PotionButton, SkillSlot } from './HudSlots';
 import { ItemIcon } from './ItemIcon';
-import { onPress } from './onPress';
-import { TargetingButtons } from './TargetingButtons';
 import { ToastArea } from './ToastArea';
+import { TouchBottomBar } from './TouchBottomBar';
 
 interface HudOverlayProps {
   hud: HudSnapshot;
@@ -30,11 +30,6 @@ const DEV_QA_LIGHT_MODES: readonly { label: string; mood: LightingMood | null }[
   { label: 'Night', mood: 'night' },
 ];
 
-const BUILD_SLOTS: readonly { defenseType: DefenseType; label: string; hotkey: string }[] = [
-  { defenseType: 'iron_spikes', label: 'Iron Spikes', hotkey: '1' },
-  { defenseType: 'lantern_post', label: 'Lantern Post', hotkey: '2' },
-];
-
 function formatClock(hours: number): string {
   const totalMinutes = Math.round(hours * 60);
   const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
@@ -42,11 +37,17 @@ function formatClock(hours: number): string {
   return `${hh}:${mm}`;
 }
 
+function readCoarsePointer(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  );
+}
+
 function readCompactViewport(): boolean {
   if (typeof window === 'undefined') return false;
-  const hasCoarsePointer =
-    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return hasCoarsePointer || window.innerHeight <= 540;
+  return readCoarsePointer() || window.innerHeight <= 540;
 }
 
 function FullscreenIcon({ active }: { active: boolean }) {
@@ -147,6 +148,7 @@ export function HudOverlay({
   const [fullscreenSupported] = useState(() => isFullscreenSupported());
   const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
   const [isCompactViewport, setIsCompactViewport] = useState(() => readCompactViewport());
+  const [hasCoarsePointer, setHasCoarsePointer] = useState(() => readCoarsePointer());
   const [isDebugOpen, setIsDebugOpen] = useState(false);
 
   useEffect(() => {
@@ -157,6 +159,7 @@ export function HudOverlay({
   useEffect(() => {
     const handleResize = () => {
       setIsCompactViewport(readCompactViewport());
+      setHasCoarsePointer(readCoarsePointer());
     };
     handleResize();
     window.addEventListener('resize', handleResize);
@@ -173,7 +176,8 @@ export function HudOverlay({
 
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
   const manaPct = Math.max(0, Math.min(100, (hud.mana / Math.max(1, hud.maxMana)) * 100));
-  const isDesktop = hud.inputMode === 'desktop';
+  // A phone gets the touch layout from the first frame, before any touch has set the input mode.
+  const isTouchLayout = hud.inputMode === 'touch' || hasCoarsePointer;
   const isDuskReady = hud.phase === 'day' && hud.canStartNight && hud.isDusk;
   const activeLightOverride = hud.devLightingOverride ?? null;
   const fpsValue = Math.max(0, Math.round(hud.fps));
@@ -186,6 +190,24 @@ export function HudOverlay({
       : hud.activeBuildDefense === 'lantern_post'
         ? 'Lantern Post'
         : null;
+
+  const vitals = (
+    <div class="vitals-group">
+      <div class="vital-bar" aria-label={`HP ${hud.hp} of ${hud.maxHp}`}>
+        <div class="vital-fill vital-hp" style={{ width: `${hpPct}%` }} />
+        <span class="vital-text">
+          HP {Math.ceil(hud.hp)}/{hud.maxHp}
+          {hud.shieldHp > 0 && <span class="vital-shield"> +{hud.shieldHp}</span>}
+        </span>
+      </div>
+      <div class="vital-bar" aria-label={`Mana ${hud.mana} of ${hud.maxMana}`}>
+        <div class="vital-fill vital-mana" style={{ width: `${manaPct}%` }} />
+        <span class="vital-text">
+          MP {Math.ceil(hud.mana)}/{hud.maxMana}
+        </span>
+      </div>
+    </div>
+  );
 
   return (
     <div class="hud-layer">
@@ -295,6 +317,13 @@ export function HudOverlay({
         </div>
       </header>
 
+      {/* On touch the hint keeps to the top, clear of the corners and below the message. */}
+      {isTouchLayout && hud.phase === 'day' && activeBuildLabel && (
+        <div class="build-hint-pill is-top" role="status" aria-live="polite">
+          Tap a nearby alley square
+        </div>
+      )}
+
       {/* TEMPORARY QA: remove after zone mist & lighting mood testing */}
       {!isMobileCompact && (
         <aside class="dev-zone-panel" aria-label="Temporary QA Controls">
@@ -400,155 +429,53 @@ export function HudOverlay({
         </aside>
       )}
 
-      <footer class="hud-bottom">
-        <div class="hud-bottom-stack">
-          {hud.phase === 'day' && activeBuildLabel && (
-            <div class="build-hint-pill" role="status" aria-live="polite">
-              Placing {activeBuildLabel} — Click a nearby alley square (within reach)
-            </div>
-          )}
-
-          {isTargeting && isDesktop && (
-            <div class="build-hint-pill target-hint" role="status">
-              Left-click: cast · Right-click: cancel
-            </div>
-          )}
-
-          <div class="vitals-group">
-            <div class="vital-bar" aria-label={`HP ${hud.hp} of ${hud.maxHp}`}>
-              <div class="vital-fill vital-hp" style={{ width: `${hpPct}%` }} />
-              <span class="vital-text">
-                HP {Math.ceil(hud.hp)}/{hud.maxHp}
-                {hud.shieldHp > 0 && <span class="vital-shield"> +{hud.shieldHp}</span>}
-              </span>
-            </div>
-            <div class="vital-bar" aria-label={`Mana ${hud.mana} of ${hud.maxMana}`}>
-              <div class="vital-fill vital-mana" style={{ width: `${manaPct}%` }} />
-              <span class="vital-text">
-                MP {Math.ceil(hud.mana)}/{hud.maxMana}
-              </span>
-            </div>
-          </div>
-
-          {hud.phase === 'day' ? (
-            <div class="build-bar" role="toolbar" aria-label="Daytime Building Bar">
-              {BUILD_SLOTS.map(({ defenseType, label, hotkey }) => {
-                const count = hud.defenseInventory[defenseType];
-                const isSelected = hud.activeBuildDefense === defenseType;
-                const isDisabled = count <= 0 && !isSelected;
-
-                return (
-                  <button
-                    key={defenseType}
-                    type="button"
-                    class={`build-slot${isSelected ? ' is-selected' : ''}`}
-                    disabled={isDisabled}
-                    title={label}
-                    aria-label={`${label}, ${count}`}
-                    aria-pressed={isSelected}
-                    onClick={() =>
-                      bridge.dispatchIntent({
-                        type: 'SELECT_BUILD_DEFENSE',
-                        defenseType: isSelected ? null : defenseType,
-                      })
-                    }
-                  >
-                    {isDesktop && <span class="hotkey-badge">{hotkey}</span>}
-                    <ItemIcon icon={defenseType} />
-                    <span class="build-slot-count">{count}</span>
-                  </button>
-                );
-              })}
-
-              {hud.activeBuildDefense !== null && (
-                <button
-                  type="button"
-                  class="build-cancel-btn"
-                  aria-label="Cancel Placement"
-                  onClick={() =>
-                    bridge.dispatchIntent({
-                      type: 'SELECT_BUILD_DEFENSE',
-                      defenseType: null,
-                    })
-                  }
-                >
-                  {isDesktop && <span class="hotkey-badge">Esc</span>}
-                  <span>Cancel</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div class="action-bar">
-              <button
-                type="button"
-                class="potion-btn potion-hp"
-                disabled={hud.potions.hp <= 0 || isTargeting}
-                aria-label="Use HP Potion"
-                {...onPress(() => bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'hp' }))}
-              >
-                {isDesktop && <span class="hotkey-badge">Q</span>}
-                <ItemIcon icon="hp_potion" />
-                <span class="potion-count">{hud.potions.hp}</span>
-              </button>
-
-              <div class="skill-slots">
-                {hud.skillSlots.map((slot) => {
-                  const cdPct =
-                    slot.cooldownTotalSec > 0
-                      ? Math.min(100, (slot.cooldownRemainingSec / slot.cooldownTotalSec) * 100)
-                      : 0;
-                  return (
-                    <button
-                      key={slot.slotIndex}
-                      type="button"
-                      class={`skill-slot ${slot.isTargeting ? 'is-targeting' : ''} ${
-                        slot.skillId ? '' : 'is-empty'
-                      }`}
-                      title={slot.name ?? undefined}
-                      aria-label={slot.name ? `${slot.name}, ${slot.manaCost} Mana` : 'Empty skill slot'}
-                      disabled={
-                        !slot.skillId ||
-                        !slot.isReady ||
-                        (isTargeting && SKILLS[slot.skillId].targeting === 'instant')
-                      }
-                      {...onPress(() =>
-                        bridge.dispatchIntent({ type: 'USE_SKILL', slotIndex: slot.slotIndex }),
-                      )}
-                    >
-                      {isDesktop && <span class="hotkey-badge">{slot.slotIndex + 1}</span>}
-                      {slot.skillId ? (
-                        <ItemIcon icon={slot.skillId} />
-                      ) : (
-                        <span class="slot-label">Empty</span>
-                      )}
-                      {slot.manaCost > 0 && <span class="mana-badge">{slot.manaCost}</span>}
-                      {cdPct > 0 && (
-                        <div class="cooldown-overlay" style={{ height: `${cdPct}%` }} />
-                      )}
-                    </button>
-                  );
-                })}
+      {isTouchLayout ? (
+        <TouchBottomBar hud={hud} bridge={bridge}>
+          {vitals}
+        </TouchBottomBar>
+      ) : (
+        <footer class="hud-bottom">
+          <div class="hud-bottom-stack">
+            {hud.phase === 'day' && activeBuildLabel && (
+              <div class="build-hint-pill" role="status" aria-live="polite">
+                Placing {activeBuildLabel} — Click a nearby alley square (within reach)
               </div>
+            )}
 
-              <button
-                type="button"
-                class="potion-btn potion-mana"
-                disabled={hud.potions.mana <= 0 || isTargeting}
-                aria-label="Use Mana Potion"
-                {...onPress(() =>
-                  bridge.dispatchIntent({ type: 'USE_POTION', potionType: 'mana' }),
-                )}
-              >
-                {isDesktop && <span class="hotkey-badge">E</span>}
-                <ItemIcon icon="mana_potion" />
-                <span class="potion-count">{hud.potions.mana}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </footer>
+            {isTargeting && (
+              <div class="build-hint-pill target-hint" role="status">
+                Left-click: cast · Right-click: cancel
+              </div>
+            )}
 
-      {isTargeting && !isDesktop && <TargetingButtons bridge={bridge} />}
+            {vitals}
+
+            {hud.phase === 'day' ? (
+              <div class="build-bar" role="toolbar" aria-label="Daytime Building Bar">
+                <BuildSlot hud={hud} bridge={bridge} hotkeys defenseType="iron_spikes" />
+                <BuildSlot hud={hud} bridge={bridge} hotkeys defenseType="lantern_post" />
+                {hud.activeBuildDefense !== null && <BuildCancel bridge={bridge} hotkeys />}
+              </div>
+            ) : (
+              <div class="action-bar">
+                <PotionButton hud={hud} bridge={bridge} hotkeys potionType="hp" />
+                <div class="skill-slots">
+                  {hud.skillSlots.map((slot) => (
+                    <SkillSlot
+                      key={slot.slotIndex}
+                      hud={hud}
+                      bridge={bridge}
+                      hotkeys
+                      slot={slot}
+                    />
+                  ))}
+                </div>
+                <PotionButton hud={hud} bridge={bridge} hotkeys potionType="mana" />
+              </div>
+            )}
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

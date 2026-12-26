@@ -3,6 +3,58 @@ Older entries moved verbatim from [DEV_LOG.md](../DEV_LOG.md), newest first. The
 
 ---
 
+## Entry 46 — 2026-12-26 · Option A Wall Redesign & Visual-Matched Wall Collision (Orders 16–21 in the game, DONE, awaiting playtest)
+
+Root-cause comparison between live walls (`wall_*.png` `128×128`, `gate_pillars.png`) and the approved master concept (`docs/art-references/ref_option_b_unified_walls.jpg`) found four compounding causes: (1) vertical walls (`50 px`) are nearly `2×` wider relative to wall height (`107 px`) than the concept (`~32 px` / `133 px`) and `1.6×` wider than their own horizontal coping (`31 px`), swelling corners; (2) horizontal walls were vertically squashed into `1×1` (`128×128`) tiles, compressing gothic arches and brick courses; (3) `gate_pillars.png` uses chunkier `58/71 px` dimensions with `1.5–2×` larger stone/brick courses and a recessed shaft seam; and (4) 47-tile auto-tiling stripped open-end pilasters, arches on Crypt/Catacomb corners & junctions, long-run rhythm variety, and base contact shading.
+
+### What Changed (Phase 1 — Specs & Art Queue Only)
+- **Specs updated** (`ART_DIRECTION_SPEC.md`, `GAME_DESIGN_SPEC.md`, `DATA_AND_BALANCE_SPEC.md`, `TECHNICAL_SPEC.md`):
+  - Removed all `2×2` / `2×2+` solid wall bastion/roof/parapet requirements (preserving `2×2` graves and `2×2` stations; zero `2×2` walls exist on the map or will be generated).
+  - Locked **Option A (`128×160 px`/frame, `32` hi-res px north overhang)** single-tile wall architecture: `~138 px` height, `30–32 px` coping (`~22–23%`), slim `36 px` vertical width (`~1:1` corner match), integrated open-end pilasters, arches on Crypt/Catacomb corners & junctions, `H_A/H_B` & `V_A/V_B` rhythm variants, tight `3–4 px` painted base contact shading, and slim `46–48 px` horizontal / `46–50 px` vertical `gate_pillars.png` frames (`896×160 px`).
+  - Locked **Visual-Matched Sub-Tile Wall Collision** (`collision.ts` `getWallMovementRects` / `getWallProjectileRects`, keeping `flowField.ts` tile-based): vertical spine `x = 23..41`, horizontal base `y = 16..62`, trimmed open horizontal end-pilasters, vertical gate pillars `x = 20..44`, projectile facade `y = -14..62`.
+- **Art queue (`docs/art-samples/ORDERS.md`, `docs/art-samples/ART_RESUME.txt`):**
+  - Marked **Order 12** (`zone1-vertical-ivy`) **Canceled** (replaced by Order 17 `wall_hedge`).
+  - Added **Order 16** (Option A Wall Pilot: `stone_wall` + horizontal & vertical pillars, `2048×2048` `1:1` magenta kit) and queued gated **Orders 17–21** for the remaining 5 wall families.
+  - Rewrote `ART_RESUME.txt` for fresh-session **Phase 2A** (Order 16 single-shot generation & QA).
+- Moved Entry 43 verbatim to `docs/dev-log-archive.md`.
+
+### What Changed (Phase 2B — Pilot in the Game)
+- **Art:** Order 16 imported with a new, reusable wall kit importer (`scripts/art/wallKit.mjs`, recipe in the order): `wall_stone_wall.png` (18 frames of `128×160`) and pillar frames 0, 5, 6. The three approved slicing fixes are in it. Doors reach the slimmer pillars.
+- **Drawing:** the Courtyard walls are sorted by row, so the Keeper disappears behind them and stands in front of them. The mist crests know both frame heights.
+- **Collision (all wall families):** bodies and shots fit the drawn wall instead of its whole square.
+- **Found while building, not in the plan:** a body beside a thin wall can have its centre inside the wall's square. Without a rule for that, zombies walked into the wall on the wrong side. Bile and lines of sight test the floor, not the tall front face, or the Keeper would be safe right behind a wall.
+
+### Verification
+- `npm test` 258/258, `npm run build`, both type checks, `qa:layout` (1774 views) and `qa:sim` (24 scenarios, 434 checks) pass. Orders 1 and 4 imported again: 0 changed.
+- New: scenario `walls` (drawing, contact, zombies walk around thin walls), `tests/wallKit.test.ts`, and a flood test that no gap leads into a locked Zone (it fails when a gap is made on purpose).
+- Determinism recorded again: with whole-square walls put back, the old recording still matched, so only the new wall shapes changed it. In `targeting`, shots are now counted while they fly, because the wall below the alley stops them sooner.
+- Pictures of all Courtyard corners, gates, the archway and both sides of the walls looked at.
+- **Limits:** no real phone, no frame rate measured. Slim Courtyard walls meet the older, wider zone walls with a visible step until Orders 17–21. A locked gate still blocks its whole square, also the side gates, whose bars are thin.
+
+### Wall Kit Joins Fixed, Orders 16–18 in the Game (Phase 2C)
+The user approved the fixed previews of 16 and 18, and Attempt 1 of Order 17.
+- **Side junctions and crossing (`NES`, `NSW`, `NESW`):** joined from `teeNorth` (turn to the wall above) and `teeSouth` (arms, wall front, wall below) inside the flat coping stone, along the line where both differ least. A side without an arm gets the straight edge of a slab of the vertical run. No new pieces in the blueprint needed.
+- **Joint finder:** leaves and their outlines are left out, and a joint must be dark across the bare stone.
+- **Edges:** a leaf above the coping no longer moves a piece, and is drawn instead of cut. All arms stand on the same row as the straight wall, corners on the line of the vertical run. `yard.png` now also shows a four-way crossing.
+- **In the game:** `wall_stone_wall` imported again, `wall_hedge` (Zone 1), `wall_garden_wall` and pillar frame 1 (Zone 2) are new. Both families are sorted by row, hide who stands behind them, and their open ends stop bodies at the end pillar.
+- **Verified:** `npm test` 263/263, build, `qa:layout` and `qa:sim` (24 scenarios, 436 checks). The new kit tests fail with the old importer. Pictures of junctions, gates and pillars in Zones 1 and 2 looked at.
+- **Determinism recorded again** (one zombie, samples 5 to 7). Cause proven: with only the open ends of the two new families put back, the old recording matched.
+- **Limits:** no real phone, and the frame rate with more single wall images was not measured. The slab right above a side junction is short (about 15 px). Order 17 has a few cut leaves (accepted).
+
+### Walls of Zones 3, 4 and 5 (Phase 2D)
+- **In the game:** `wall_crypt_wall`, `wall_ossuary_wall` + `wall_ossuary_wall_plain`, `wall_catacomb_wall` and pillar frames 2 to 4 (Orders 19, 20, 21). All live walls now use one format; the rules for the older, wider pillars are removed. Only the archived iron barriers, not on the map, keep the old sheets.
+- **Order 20, corners:** the arch of `SE`/`SW` was cut in half at the edge of the square. New recipe option `cornerFronts: "tee"`: these two frames take the wall front of the T-piece of the same picture.
+- **Order 21, coping:** a 1 px step at pieces with a wall above, because the run is drawn 2 px lower. The importer now fits both to the same lines. The sheets of the other orders stay byte-identical.
+- **Mist edge from Phase 2C explained:** only in test pictures. The mist follows the view of the camera, which is not updated by test steps without drawing. The scenario now updates it, and the edge is gone.
+- **Verified:** `npm test` 271/271, build, `qa:layout`, `qa:sim` (24 scenarios, 443 checks). Determinism unchanged. Junctions and gates of Zones 3 to 5 looked at (`docs/art-samples/work/in-game/`).
+- **Drawing cost** (headless desktop, processor time per frame): 3.2 ms with all 1,101 wall squares, 2.2 ms with only the 28 in view, 2.0 ms without walls. Not measured on a phone; if it is slow there, hide the walls outside the view.
+- **Limits:** thick piers in Zone 5 end beside slim ones at some junctions, and its vertical walls repeat one drawing (both approved with the picture).
+
+### Next Steps
+- Playtest, then the mobile screen and zoom (`RESUME.txt`). Antigravity goes on with the remaining orders (`ART_RESUME.txt`).
+
+---
+
 ## Entry 45 — 2026-12-26 · Orders 2, 3, 5, 6 and Phone Layout (DONE, awaiting playtest)
 
 - **Phone layout** (user's screenshots): the camera cutout was counted twice, so the HUD started about 34 px too far right. Dialogs now keep the same distance on both sides: centred, and clear of rounded corners. Messages use the free space in the top row, or the row below if it is too narrow (usually by day, because of Begin Night).

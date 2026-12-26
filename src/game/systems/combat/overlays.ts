@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { TILE_SIZE, type GraveyardMapData } from '../../../data';
+import { getScreenPin } from '../../core/cameraZoom';
 import { computeScreenEdgeIndicator } from '../../core/combat';
 import type { NightSpawnerState } from '../../core/spawner';
 import type { ActiveZombie } from './types';
@@ -79,11 +80,9 @@ export class Overlays {
       return;
     }
 
-    // Match DayNightLightingRenderer's zoom compensation for scrollFactor(0) objects.
-    const viewW = camW / zoom;
-    const viewH = camH / zoom;
-    const offsetX = (camW - viewW) * 0.5;
-    const offsetY = (camH - viewH) * 0.5;
+    // Drawn in screen pixels: the same size and distance to the edge at every zoom.
+    const pin = getScreenPin(camW, camH, zoom);
+    g.setPosition(pin.x, pin.y).setScale(pin.scale);
     const worldView = camera.worldView;
     const viewLeft = worldView.width > 0 ? worldView.x : camera.scrollX;
     const viewTop = worldView.width > 0 ? worldView.y : camera.scrollY;
@@ -94,16 +93,16 @@ export class Overlays {
       lastZombie.y,
       viewLeft,
       viewTop,
-      viewW,
-      viewH,
-      44,
+      camW / zoom,
+      camH / zoom,
+      44 / zoom,
     );
     if (!indicator.visible) {
       return;
     }
 
-    const px = offsetX + indicator.screenX;
-    const py = offsetY + indicator.screenY;
+    const px = indicator.screenX * zoom;
+    const py = indicator.screenY * zoom;
     const pulse = 1 + Math.sin(animTimeSec * 8) * 0.14;
     const cos = Math.cos(indicator.angleRad);
     const sin = Math.sin(indicator.angleRad);

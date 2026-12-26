@@ -57,6 +57,7 @@ import {
   placeDefense,
 } from '../core/graves';
 import type { SkillCast } from '../core/aimedSkills';
+import { getAutoZoom, getNextZoomLevel, loadZoomLevel, saveZoomLevel } from '../core/cameraZoom';
 import { KEEPER_MUZZLE_HEIGHT_PX } from '../core/combat';
 import { PerfRecorder } from '../core/perfLog';
 import {
@@ -130,6 +131,7 @@ export class GameplayScene extends Phaser.Scene {
   private skills!: SkillController;
   private nightFlow!: NightFlow;
   private targeting!: TargetingController;
+  private zoomLevel = loadZoomLevel();
 
   private readonly run = createRunState();
   private lightingState: LightingState = createLightingState('day');
@@ -225,6 +227,7 @@ export class GameplayScene extends Phaser.Scene {
       onSquareClickOrTap: (wx, wy) => this.handleSquareInteract(wx, wy),
       onInputModeChange: (mode) => this.bridge.updateHud({ inputMode: mode }),
       isBuildMode: () => this.activeBuildDefense !== null,
+      onWheel: (deltaY, deltaMode) => this.handleWheelZoom(deltaY, deltaMode),
       onTargetPointer: (stage, pointer, isTouch) => {
         const action = this.targeting.handlePointer(stage, pointer, isTouch);
         if (action === 'confirm') {
@@ -1230,19 +1233,39 @@ export class GameplayScene extends Phaser.Scene {
   }
 
   private handleResize(): void {
-    this.updateCameraZoom();
-    // The held camera has to be put back on the Keeper by hand.
-    if (this.targeting.active) {
-      const { x, y } = this.keeperView.sprite;
-      this.cameras.main.centerOn(x, y - FOLLOW_OFFSET_Y);
+    this.refreshView();
+  }
+
+  private handleWheelZoom(deltaY: number, deltaMode: number): void {
+    const level = getNextZoomLevel(this.zoomLevel, deltaY, deltaMode);
+    if (level === this.zoomLevel) {
+      return;
+    }
+    this.zoomLevel = level;
+    saveZoomLevel(level);
+    this.refreshView();
+    // A touch target stays on the screen; a mouse target follows the cursor by itself.
+    const { point } = this.targeting;
+    if (point && this.bridge.getState().hud.inputMode === 'touch') {
+      this.targeting.moveTo(point.x, point.y, this.cameras.main.worldView);
     }
   }
 
+  private refreshView(): void {
+    this.updateCameraZoom();
+    const camera = this.cameras.main;
+    // The held camera has to be put back on the Keeper by hand.
+    if (this.targeting.active) {
+      const { x, y } = this.keeperView.sprite;
+      camera.centerOn(x, y - FOLLOW_OFFSET_Y);
+    }
+    // Lights, mist and the pointer read the view before the next render.
+    camera.preRender();
+  }
+
   private updateCameraZoom(): void {
-    const cam = this.cameras.main;
-    const minDim = Math.min(this.scale.width, this.scale.height);
-    const zoom = minDim >= 640 ? 1.0 : minDim >= 420 ? 0.85 : 0.72;
-    cam.setZoom(zoom);
+    const { width, height } = this.scale;
+    this.cameras.main.setZoom(getAutoZoom(width, height) * this.zoomLevel);
   }
 
   private syncInputEnablement(): void {

@@ -57,6 +57,8 @@ export interface InputManagerCallbacks {
   ) => void;
   /** In Build Mode nothing fires and a press only places the structure. */
   isBuildMode?: () => boolean;
+  /** The mouse wheel over the field, only while playing. */
+  onWheel?: (deltaY: number, deltaMode: number) => void;
 }
 
 export class InputManager {
@@ -120,9 +122,16 @@ export class InputManager {
     scene.input.on('pointermove', this.handlePointerMove, this);
     scene.input.on('pointerup', this.handlePointerUp, this);
     scene.input.on('pointerupoutside', this.handlePointerUp, this);
+    // Own listener: Phaser's would also block Ctrl + wheel, the zoom of the browser. Only the
+    // canvas is heard, so lists in dialogs over it scroll as usual.
+    if (scene.input.mouse) {
+      scene.input.mouse.preventDefaultWheel = false;
+    }
+    scene.game.canvas.addEventListener('wheel', this.handleWheel, { passive: false });
   }
 
   destroy(): void {
+    this.scene.game.canvas.removeEventListener('wheel', this.handleWheel);
     this.scene.input.off('pointerdown', this.handlePointerDown, this);
     this.scene.input.off('pointermove', this.handlePointerMove, this);
     this.scene.input.off('pointerup', this.handlePointerUp, this);
@@ -315,6 +324,16 @@ export class InputManager {
       inputMode: this.inputMode,
     };
   }
+
+  private readonly handleWheel = (event: WheelEvent): void => {
+    if (event.ctrlKey) {
+      return;
+    }
+    event.preventDefault();
+    if (this.enabled && event.deltaY !== 0) {
+      this.callbacks.onWheel?.(event.deltaY, event.deltaMode);
+    }
+  };
 
   private setInputMode(mode: 'desktop' | 'touch'): void {
     if (this.inputMode === mode) {

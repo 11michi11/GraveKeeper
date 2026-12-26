@@ -248,6 +248,17 @@ export function hudStates(): Record<string, Partial<HudSnapshot>> {
     isReady: slotIndex === 0,
     isTargeting: false,
   });
+  const emptySlot = (slotIndex: 0 | 1 | 2 | 3) => ({
+    slotIndex,
+    skillId: null,
+    name: null,
+    cooldownRemainingSec: 0,
+    cooldownTotalSec: 0,
+    manaCost: 0,
+    isReady: false,
+    isTargeting: false,
+  });
+  const night: Partial<HudSnapshot> = { phase: 'night', zombiesRemaining: 10, potions: { hp: 1, mana: 1 } };
   const targeting: Partial<HudSnapshot> = {
     ...long,
     phase: 'night',
@@ -263,10 +274,33 @@ export function hudStates(): Record<string, Partial<HudSnapshot>> {
   return {
     'hud-day': {},
     'hud-targeting': targeting,
+    'hud-targeting-third': {
+      ...targeting,
+      targetingSkillId: 'consecrated_bolt',
+      skillSlots: [
+        slot(0, 'shovel_sweep'),
+        slot(1, 'hallowed_chains'),
+        { ...slot(2, 'consecrated_bolt'), cooldownRemainingSec: 0, isReady: true, isTargeting: true },
+        slot(3, 'divine_judgment'),
+      ],
+    },
     'hud-day-long': long,
     'hud-build-spikes': { ...long, activeBuildDefense: 'iron_spikes' },
     'hud-build-lantern': { ...long, activeBuildDefense: 'lantern_post' },
-    'hud-night': { phase: 'night', zombiesRemaining: 10, potions: { hp: 1, mana: 1 } },
+    'hud-night': night,
+    'hud-night-some-skills': {
+      ...night,
+      skillSlots: [
+        emptySlot(0),
+        slot(1, 'hallowed_chains'),
+        emptySlot(2),
+        slot(3, 'divine_judgment'),
+      ],
+    },
+    'hud-night-no-skills': {
+      ...night,
+      skillSlots: [emptySlot(0), emptySlot(1), emptySlot(2), emptySlot(3)],
+    },
     'hud-night-long': {
       ...long,
       phase: 'night',

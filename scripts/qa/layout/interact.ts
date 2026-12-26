@@ -434,3 +434,89 @@ export async function runTargetingEsc(
     sent.join() === 'CANCEL_SKILL_TARGET' ? [] : [`Targeting: Esc sent "${sent.join()}"`];
   return { checks: 1, failures };
 }
+
+/** The corners on touch: where a touch passes to the canvas, and that a press acts once. */
+export async function runTouchCorners(
+  bridge: GameBridge,
+  settle: () => Promise<void>,
+): Promise<{ checks: number; failures: string[] }> {
+  const failures: string[] = [];
+  let checks = 0;
+  if (!matchMedia('(pointer: coarse)').matches) return { checks, failures };
+  const check = (what: string, ok: boolean) => {
+    checks++;
+    if (!ok) failures.push(`Corners: ${what}`);
+  };
+  const rect = (selector: string) => find(selector)!.getBoundingClientRect();
+  const hitAt = (x: number, y: number) => document.elementFromPoint(x, y)!;
+  const onHud = (x: number, y: number) => hitAt(x, y).closest('.hud-layer') !== null;
+  const inGap = (x: number, y: number) => onHud(x, y) && hitAt(x, y).closest('button') === null;
+  const skillSlots = bridge.getState().hud.skillSlots;
+  const filled = (...indexes: number[]) =>
+    skillSlots.map((slot) =>
+      indexes.includes(slot.slotIndex)
+        ? { ...slot, skillId: 'shovel_sweep' as const, name: 'Shovel Sweep', isReady: true }
+        : { ...slot, skillId: null, name: null },
+    ) as typeof skillSlots;
+  const slotRect = (side: 'left' | 'right', index: number) =>
+    document
+      .querySelectorAll(`.corner-${side} .skill-slot`)
+      [index]!.getBoundingClientRect();
+
+  bridge.setDialog(null);
+  bridge.updateHud({
+    inputMode: 'touch',
+    phase: 'night',
+    targetingSkillId: null,
+    potions: { hp: 1, mana: 1 },
+    skillSlots: filled(1, 2, 3),
+  });
+  await settle();
+  const empty = slotRect('left', 0);
+  check('an empty slot lets touches through', !onHud(empty.x + empty.width / 2, empty.y + empty.height / 2));
+  const potion = rect('.corner-left .potion-btn');
+  check('beside the potion lets touches through', !onHud(potion.right + 20, potion.y + potion.height / 2));
+  check('below a potion over an empty slot lets touches through', !onHud(potion.x + 20, potion.bottom + 4));
+  const [s3, s4] = [slotRect('right', 0), slotRect('right', 1)];
+  check('the gap between two skills is caught', inGap((s3.right + s4.left) / 2, s3.y + s3.height / 2));
+  const mana = rect('.corner-right .potion-btn');
+  check('the gap below a potion is caught', inGap(mana.x + mana.width / 2, (mana.bottom + s4.top) / 2));
+  bridge.updateHud({ targetingSkillId: 'hallowed_chains' });
+  await settle();
+  const [cancel, cast] = [rect('.target-cancel'), rect('.target-cast')];
+  check('the gap between Cancel and Cast is caught', inGap((cancel.right + cast.left) / 2, cast.y + 20));
+  check('no Mana Potion while aiming', find('.potion-mana') === null);
+
+  const sent: unknown[] = [];
+  const unsubscribe = bridge.onIntent((intent) => {
+    if (intent.type === 'SELECT_BUILD_DEFENSE') sent.push(intent.defenseType);
+  });
+  bridge.updateHud({
+    phase: 'day',
+    targetingSkillId: null,
+    activeBuildDefense: null,
+    defenseInventory: { iron_spikes: 2, lantern_post: 0 },
+  });
+  await settle();
+  // What a tap sends: the press, then a click that counts it.
+  const press = async (selector: string) => {
+    const button = find(selector)!;
+    pointer(button, 'pointerdown', 'touch', 0, 0);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+  };
+  await press('.corner-left .build-slot');
+  check('a press on a structure selects it once', sent.join() === 'iron_spikes');
+  sent.length = 0;
+  await press('.corner-right .build-slot');
+  check('a press on a structure with none left does nothing', sent.length === 0);
+  bridge.updateHud({ activeBuildDefense: 'iron_spikes' });
+  await settle();
+  await press('.build-cancel-btn');
+  check('a press on Cancel cancels once', sent.length === 1 && sent[0] === null);
+
+  unsubscribe();
+  bridge.updateHud({ activeBuildDefense: null, inputMode: 'desktop', skillSlots });
+  await settle();
+  return { checks, failures };
+}

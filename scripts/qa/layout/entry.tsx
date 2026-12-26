@@ -4,7 +4,14 @@ import { GameBridge } from '../../../src/bridge';
 import '../../../src/ui/styles.css';
 import { App } from '../../../src/ui/App';
 import { checkDialog, checkHud, type Problem } from './checks';
-import { createDrag, runInteractions, runKeeperInteractions, runMessages, runTargetingEsc } from './interact';
+import {
+  createDrag,
+  runInteractions,
+  runKeeperInteractions,
+  runMessages,
+  runTargetingEsc,
+  runTouchCorners,
+} from './interact';
 import { baseHud, blacksmithSample, dialogStates, hudStates } from './states';
 
 interface View {
@@ -192,9 +199,11 @@ let views: AsyncGenerator<View> | null = null;
     const keeper = await runKeeperInteractions(bridge, blacksmithSample().run, settle);
     const messages = await runMessages(bridge, settle);
     const esc = await runTargetingEsc(bridge, settle);
+    const corners = await runTouchCorners(bridge, settle);
+    const all = [smithy, keeper, messages, esc, corners];
     return {
-      checks: smithy.checks + keeper.checks + messages.checks + esc.checks,
-      failures: [...smithy.failures, ...keeper.failures, ...messages.failures, ...esc.failures],
+      checks: all.reduce((sum, result) => sum + result.checks, 0),
+      failures: all.flatMap((result) => result.failures),
     };
   },
   open(name: string, isTouch: boolean) {

@@ -1,10 +1,10 @@
 import type { GameBridge } from '../../bridge';
 import { onPress } from './onPress';
 
-/** Confirm and cancel of a targeted skill on touch, under the right thumb. */
+/** Cancel and confirm of a targeted skill on touch, above the right skills; Cast at the edge. */
 export function TargetingButtons({ bridge }: { bridge: GameBridge }) {
   return (
-    <div class="target-buttons">
+    <>
       <button
         type="button"
         class="btn target-btn target-cancel"
@@ -19,6 +19,6 @@ export function TargetingButtons({ bridge }: { bridge: GameBridge }) {
       >
         Cast
       </button>
-    </div>
+    </>
   );
 }

@@ -41,3 +41,7 @@ Captured during Game Design brainstorming. These features are intentionally defe
 ## 8. A Purpose for the Chapel
 - **Concept:** The Chapel is the largest building but only scenery. Give it a function, by day or by night.
 - **Possible Directions:** the objective to defend (idea 1), a daily blessing for Faith, a place to heal, or the home of the tutorial NPC (idea 7).
+
+## 9. Hide Walls Outside the View
+- **Concept:** Every wall square is its own picture (1,101 in total). Hiding those outside the view saves most of their cost (measured in Entry 46 of the development log).
+- **When:** only if the frame rate drops, for example on a phone or when zoomed far out. No problem has been seen so far.

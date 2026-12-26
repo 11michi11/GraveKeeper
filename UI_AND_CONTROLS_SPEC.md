@@ -42,6 +42,13 @@
 +-------------------------------------------------------------------------+
 ```
 
+The picture shows desktop at Night. On touch the bottom edge is split (left: Night, right: while aiming):
+
+```text
+| [HP Pot]                                                   [Cancel][Cast] |
+| [S1][S2]          [HP ████████] [MP ████████]                  [S3][S4] |
+```
+
 - **Canvas Layer (`z-index: 0`):** Occupies `100vw × 100dvh` with `touch-action: none` and `user-select: none`.
 - **UI Overlay Root (`z-index: 10`):** `pointer-events: none` by default; only interactive HUD elements and open dialogs enable `pointer-events: auto`.
 - **HUD Elements:**
@@ -55,7 +62,13 @@
     - **Combat Skill Bar (Night Phase):** Switches back to the full combat bar (`[HP Pot] [S1–S4] [MP Pot]`):
       - **4 customizable Skill Slots (`S1–S4`)** displaying icon, cooldown radial/fill overlay, Mana cost badge (dimmed if insufficient Mana), and keyboard hotkey label (`1–4`, shown on desktop only).
       - **2 compact Potion Buttons** flanking the skill bar: **HP Potion** (left, `Q` on desktop) and **Mana Potion** (right, `E` on desktop) showing remaining inventory count.
-    - On mobile, the bottom stack stays compact and centered with guaranteed horizontal clearance from the left and right virtual analog stick zones.
+  - **Bottom Edge on Touch (phones and tablets):** The bars and buttons above are arranged differently; what they do is the same.
+    - **Bottom centre:** only the HP and Mana bars, at the very bottom.
+    - **Day corners:** **Iron Spikes** bottom left, **Lantern Post** bottom right. While placing, **Cancel** stands above the Lantern Post; tapping the selected structure again also cancels. The hint `Tap a nearby alley square` appears at the top centre, below the messages.
+    - **Night corners:** `S1 S2` bottom left, `S3 S4` bottom right, in one row per side. **HP Potion** above `S1` and **Mana Potion** above `S4`, at the outer edges.
+    - **While aiming:** the skills stay where they are, so another skill can be chosen. **Cancel** and **Cast** (outer edge) replace the Mana Potion above `S3 S4`, so a double tap on a skill never casts.
+    - **Empty skill slots are hidden.** The other slots keep their places, and the free space belongs to the thumb stick.
+    - **Sticks and buttons:** A button reacts only to a new touch; a thumb that slides over it from a stick does nothing. A touch in the small gap between two buttons of a corner does nothing and starts no stick.
   - **Desktop Responsive Scaling (`--u`):** Desktop viewports (`@media (min-width: 901px) and (min-height: 501px)`) scale all HUD, action bar, vital bar, title screen, dialog, and toast dimensions via a shared CSS unit `--u: clamp(1px, min(calc(0.055vw + 0.33px), calc(0.095dvh + 0.33px)), 2.15px)` (`1×` at 720p, `~1.36×` at 1080p 16:9, `~1.70×` at both 1440p 16:9 and `3440×1440` 21:9 ultrawide so ultrawide never stretches UI, clamped at `2.15×` on 4K). Compact and mobile landscape viewports remain fixed at `--u: 1px` with mobile media rules untouched.
   - **Touch Hit Targets:** Every interactive button on mobile meets at least **`44×44 px`** (`48×48 px` preferred for primary skill slots).
 
@@ -76,6 +89,10 @@ The **Input Manager** automatically switches between **Desktop** and **Mobile To
 | **Use HP / Mana Potion** | `Q` (HP) / `E` (Mana) or click button | Tap HP / MP Potion button | D-Pad Left / Right |
 | **Daytime Square Action** | Hover square + Left-click square | Tap square directly on the map | Focus cursor / `A` |
 | **Cancel / Pause / Close Dialog** | `Esc` or Right-click (targeting) | Tap **Cancel** (targeting) / **Pause (`=`)** / red **X** (dialogs) | `Start` / `B` |
+
+### 3.1b Camera Zoom
+- **Desktop:** The mouse wheel zooms, centred on the Keeper: up is closer, down is farther. The zoom level is remembered on this device. It works by Day and Night and while aiming, but not on the title screen, in a dialog, or while paused; there the wheel only scrolls lists. `Ctrl` + wheel stays the zoom of the browser.
+- **Mobile:** No zoom control. Every phone shows about the same number of squares (numbers: `DATA_AND_BALANCE_SPEC.md`, Viewport-to-Zone Scale).
 
 ### 3.2 Dual Virtual Analog Sticks (Mobile Night Combat)
 - **Floating Origin:** Touching anywhere inside the lower-left zone spawns the **Move Stick** centered on the thumb touchdown point (clamped within safe bounds); lifting releases it cleanly.
@@ -145,6 +162,7 @@ stateDiagram-v2
 ```
 
 ### 5.1 Targeting Preview
+- **Zoom while aiming:** The mouse wheel works here too. The target and its preview follow the new view.
 - Entering `TargetingPaused` freezes enemy movement, projectiles, timers, and animations, dims non-target areas slightly, and renders a clear pixel-styled AoE circle or directional beam preview on the canvas (clamped to the skill's max range: aiming too far keeps the target at the maximum, and confirming casts there).
 - **Freeze:** Everything on the field stops: zombies, the Keeper, bullets, cooldowns, floating numbers, sprite animations, tweens, mist and lantern flicker. This is true for every pause and dialog, not only for targeting. Messages keep running.
 - **Preview shape:** Always the exact hit area. *Gravebreaker Shot* ends at the first wall. *Lead Tempest* darkens the parts of the circle that are behind walls. A circle has the stone rune ring of Order 14 as its border, scaled so that its outer edge is exactly the radius. Lines are drawn by code, because their length changes: thin, with small worn tick marks, never a thick blocky border.
@@ -158,7 +176,7 @@ stateDiagram-v2
   - **Right-click** or **`Esc`** (or pressing the same skill key again) → **Cancel** cleanly without spending Mana or triggering cooldown.
 - **Mobile (Deliberate Confirm — Option B):**
   - **Tap** anywhere on the arena to put the target there. **Drag** from anywhere to move the target by the same distance as the thumb, like a touchpad, so the thumb never covers it. The target stays on the visible screen. The thumb sticks are off while targeting, and a finger already on a stick does not move the target.
-  - Two large thumb-friendly buttons appear at the bottom-right: **Cast** (green/gold) and **Cancel** (muted red/gray).
+  - Two large thumb-friendly buttons appear at the bottom-right, above the skills: **Cast** (green/gold) and **Cancel** (muted red/gray).
   - Tapping **Cast** executes the skill and resumes combat; tapping **Cancel** aborts with zero cost.
 
 ---

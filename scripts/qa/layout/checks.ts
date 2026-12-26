@@ -16,8 +16,13 @@ const HUD_GROUPS = [
   '.vitals-group',
   '.build-bar',
   '.action-bar',
-  '.target-buttons',
+  // Row by row: a corner is not a rectangle.
+  '.corner-left .corner-top',
+  '.corner-left .corner-main',
+  '.corner-right .corner-top',
+  '.corner-right .corner-main',
 ];
+const MIN_CORNER_BUTTON_PX = 44;
 const TEXT_BOXES = 'button, h2, h3, p, li, span, strong, label, .vital-bar';
 
 function nameOf(element: Element): string {
@@ -168,6 +173,13 @@ export function checkHud(): Problem[] {
   const gap = groups.find(({ selector }) => selector === '.phase-row')!.rect.left - freeLeft;
   if (gap < 0 || gap > MAX_LEFT_GAP_PX) {
     problems.push({ rule: 'off-screen', text: `top left group is ${Math.round(gap)} px from the edge` });
+  }
+  for (const button of hud.querySelectorAll('.corner button')) {
+    const { width, height } = button.getBoundingClientRect();
+    if (Math.min(width, height) < MIN_CORNER_BUTTON_PX - 0.5) {
+      const size = `${Math.round(width)}×${Math.round(height)}`;
+      problems.push({ rule: 'small-button', text: `${nameOf(button)} is ${size} px` });
+    }
   }
   return [...problems, ...textOverflow(hud), ...missingImages(hud)];
 }

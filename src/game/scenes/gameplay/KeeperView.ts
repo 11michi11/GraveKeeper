@@ -8,6 +8,7 @@ import {
   type Vec2,
 } from '../../../data';
 import { STICK_MAX_RADIUS, type InputManager } from '../../../input';
+import { getScreenPin } from '../../core/cameraZoom';
 import { resolveStandTile } from '../../core/collision';
 import { KEEPER_MUZZLE_HEIGHT_PX } from '../../core/combat';
 
@@ -132,6 +133,9 @@ export class KeeperView {
 
   drawSticks({ left, right }: ReturnType<InputManager['getStickVisuals']>): void {
     this.stickOverlay.clear();
+    const { width, height, zoom } = this.scene.cameras.main;
+    const pin = getScreenPin(width, height, zoom);
+    this.stickOverlay.setPosition(pin.x, pin.y).setScale(pin.scale);
 
     for (const [stick, color] of [
       [left, 0xd9ae54],

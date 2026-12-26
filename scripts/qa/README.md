@@ -18,7 +18,7 @@ styles, combat, input or shop rules. They do not check balance, art or how the g
 
 - `FAIL <state>: <problem> [sizes] (first: <tab › item>)`: see `qa-shots/layout-<size>-<state>.png`
   (the first failing view of that state). Rules: dialog off the screen; anything but a long list
-  scrolls; text does not fit; a dialog button under 40 px on touch sizes; HUD groups or the message overlap or
+  scrolls; text does not fit; a dialog button under 40 px on touch sizes; a HUD corner button under 44 px; HUD groups or the message overlap or
   leave the screen; the HUD starts too far from the left edge; a dialog is off centre.
 - `FAIL <scenario>: <what should hold> (got …)`: see `sim/scenarios/<scenario>.ts`; the screen at
   the end is in `qa-shots/sim-<scenario>-failure.png`. `crashed:` usually means a scene internal used

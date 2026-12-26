@@ -1,54 +1,27 @@
 Read AGENTS.md, then Progress So Far, Current Snapshot and Open Items in DEV_LOG.md.
 Read other documents only where the task needs them. Use the gk-step skill.
 
-Goal of this session: a better mobile screen, and camera zoom.
+Goal of this session: Milestone 6, sound. First my playtest notes, if there are any below.
 
-What I want:
-1. Mobile, bottom centre: only the HP and Mana bars. Today the building bar (day) and the skill bar (night)
-   sit below them and cover the bottom part of the screen.
-2. Mobile, bottom corners: structures and skills, split evenly.
-   Day: 1 structure per side (Iron Spikes, Lantern Post). Night: 2 skills per side.
-3. Mobile: the game is a little more zoomed out, for a larger field of view.
-4. Desktop: the mouse wheel changes the zoom level.
-The desktop bottom bar was not part of my request.
+My playtest notes for Entries 44 to 49 (new phone screen, zoom, walls, graves, new zombies, skill effects,
+aimed skills): none yet.
 
-Not decided yet; ask me, each with a recommendation:
-- Where do the HP and Mana potion buttons go on mobile at night? They are in the skill bar now.
-- Thumb sticks appear where the thumb lands, anywhere in the left or right half of the screen. How do the
-  corner buttons stay easy to reach without being pressed by accident or taking the thumb's place?
-- Cast and Cancel use the bottom right corner while a skill is aimed. What happens to the skills there?
-- Where does Cancel for placing a structure go?
-- How far out on mobile? Show me pictures of 2 or 3 zoom levels on a phone size to choose from.
-- Desktop zoom: the closest and farthest level, whether it is remembered, and whether seeing farther makes
-  the night too easy.
+Sound is what is left of Milestone 6; defenses and lighting are already done.
+Places to look at: IMPLEMENTATION_PLAN.md (Milestone 6), and search for "audio" in TECHNICAL_SPEC.md,
+GAME_DESIGN_SPEC.md, UI_AND_CONTROLS_SPEC.md and DATA_AND_BALANCE_SPEC.md.
 
-Places to look at:
-- Bars and slots: src/ui/components/HudOverlay.tsx, TargetingButtons.tsx, src/ui/styles.css (.hud-bottom,
-  .build-bar, .action-bar, .target-buttons, and the phone block "@media (max-height: 440px)").
-- Zoom: updateCameraZoom in src/game/scenes/GameplayScene.ts (now 1.0, 0.85 or 0.72 by screen size).
-  No mouse wheel handling exists yet; it must not zoom while a dialog is open or a list is scrolled.
-- Must follow every zoom level: DayNightLightingRenderer.ts, ZoneMistRenderer.ts, combat/overlays.ts,
-  TargetingController.ts, tapping squares, and the frame rate on a phone when zoomed out.
-- Sticks: src/input/InputManager.ts. Specs: UI_AND_CONTROLS_SPEC.md (HUD, 3.2 sticks, targeting),
-  TECHNICAL_SPEC.md (Camera & World Scaling), DATA_AND_BALANCE_SPEC.md (Viewport-to-Zone Scale).
+To decide with me before building, each with a recommendation:
+- Where the sounds and the music come from, and under which licence.
+- Which sounds come first, and whether Day, Dusk and Night have their own music.
+- Volume settings: which sliders, where they are, and whether they are remembered.
+- What happens to sound in a pause, while aiming, in a dialog, and when the browser tab is hidden.
 
 Keep in mind:
-- Touch buttons are at least 44x44 px, react to pointerdown, and work with a third finger while both sticks
-  are held. The HUD stays clear of the camera cutout and of rounded screen corners.
-- npm run qa:layout checks the HUD on phone sizes, one with a cutout. Add the new corner groups to HUD_GROUPS
-  in scripts/qa/layout/checks.ts. "-- hud --shots" runs and pictures only the HUD.
-- If the determinism scenario changes, explain why before recording it again.
+- Phones only allow sound after the first touch.
+- Many shots and zombies at once must not become loud or slow.
 - Run the unit tests before the browser checks, not beside them (two tests have time limits).
-- The new walls and their collision (DEV_LOG.md, Entry 46), the new graves, the Keeper portrait and the app icon
-  (Entry 47), and the ground marks and rune ring of the skills (Entry 48) are built and committed.
-- The rune ring is the border of an aimed circle (TargetingController.ts). Check it at every zoom level.
-- Every wall square is now one image (1,101), and about 28 are in view. Zooming out shows more of them: hiding
-  those outside the view saves most of their cost (measurement in Entry 46).
-- Milestone 6 (sound) comes after this session.
-
-My playtest notes for Entries 44 to 48 (phone layout, new zombies, icons, skill effects, aimed skills, walls,
-graves): none yet.
-Mist over the heads of tall zombies beside a locked zone: leave it as it is.
+- If the determinism scenario changes, explain why before recording it again.
+- Mist over the heads of tall zombies beside a locked zone: leave it as it is.
 
 First walk through a day and a night as a player on a phone and on desktop, tell me in a few lines what you
 understand, and ask your open questions in one round. Then wait for me before you change anything.

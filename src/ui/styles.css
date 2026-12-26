@@ -2274,14 +2274,72 @@ button.item-slot:hover {
   }
 }
 
-/* Targeting on touch: beside the centred skill bar, also on the narrowest screen. */
-.target-buttons {
-  position: absolute;
-  right: max(0px, calc(6px - env(safe-area-inset-right)));
-  bottom: max(0px, calc(6px - env(safe-area-inset-bottom)));
+/*
+ * Bottom edge on touch: the two corners and the bars between them. Both sides are two skills wide,
+ * which keeps the bars centred; Cancel and Cast reach over that towards the middle.
+ */
+.hud-bottom.is-touch {
+  display: grid;
+  grid-template-columns: calc(118 * var(--u)) minmax(0, 1fr) calc(118 * var(--u));
+  align-items: end;
+  column-gap: calc(8 * var(--u));
+  padding-bottom: 0;
+}
+
+.hud-bottom.is-touch .vitals-group {
+  justify-self: center;
+  max-width: calc(300 * var(--u));
+}
+
+.corner {
   display: flex;
   flex-direction: column;
-  gap: calc(10 * var(--u));
+  align-items: flex-start;
+}
+
+.corner-right {
+  align-items: flex-end;
+}
+
+.corner-top,
+.corner-main {
+  display: flex;
+  width: max-content;
+}
+
+.corner-top {
+  gap: calc(8 * var(--u));
+  padding-bottom: calc(8 * var(--u));
+}
+
+.corner-main {
+  gap: calc(6 * var(--u));
+}
+
+/* Only rows that are all buttons catch the touches in their gaps; elsewhere the thumb stick gets them. */
+.corner .is-joined {
+  pointer-events: auto;
+}
+
+.corner .skill-slot {
+  width: calc(56 * var(--u));
+  height: calc(50 * var(--u));
+}
+
+/* A hidden slot keeps its place. */
+.corner .skill-slot.is-empty {
+  visibility: hidden;
+}
+
+.corner .potion-btn {
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+}
+
+.build-hint-pill.is-top {
+  align-self: center;
+  /* Leaves room for a message that had to move below the top row. */
+  margin: calc(36 * var(--u)) 0 auto;
 }
 
 .target-btn {

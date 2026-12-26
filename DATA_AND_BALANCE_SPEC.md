@@ -11,6 +11,8 @@ The graveyard is a single hand-crafted **square tilemap** (**`64×64` logical wo
 
 - **Organic Environmental Framing:** Non-walkable `WALL` and perimeter areas are richly dressed with dark gothic cypress/orchard trees, mossy boulders, weathered stumps, overgrown mossy turf, and each Zone's cohesive perimeter walls & locked wrought-iron gates. **No static structure or prop renders a synthetic shadow underneath it** (only moving characters render a subtle ground shadow).
 - **Viewport-to-Zone Scale:** At native `1.0×` camera zoom on a `1280×720` screen (~`20×11` visible squares), even **Zone 1** (`~28×19` squares spanning north of the Courtyard) extends comfortably beyond a single screen, encouraging active exploration and camera follow from Day 1.
+  - **Automatic zoom:** `min(1, shorter screen side / 656)`, so at least about `10` squares are visible from top to bottom. A phone of `832×354` gets `0.54` (`24×10` squares).
+  - **Mouse wheel (desktop):** multiplies the automatic zoom by `0.75` (farthest) to `1.5` (closest), `1.0` at first. Gun range and darkness do not change with the zoom.
 
 ```text
                     +----------------------------+

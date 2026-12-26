@@ -7,10 +7,16 @@ const VIEWPORTS = [
   { width: 568, height: 320, touch: true, interact: true },
   { width: 667, height: 331, touch: true },
   { width: 832, height: 354, touch: true },
+  { width: 832, height: 355, touch: true, cutout: 44 },
   { width: 1280, height: 720, touch: false, interact: true },
   { width: 3440, height: 1277, touch: false },
 ];
 const MAX_LINES = 40;
+/** Each size is split into jobs that take every n-th state, so no browser waits for the slowest size. */
+const PARTS = 3;
+const JOBS = VIEWPORTS.flatMap((viewport) =>
+  Array.from({ length: PARTS }, (_, part) => ({ ...viewport, part })),
+);
 
 const started = Date.now();
 const shootAll = process.argv.includes('--shots');
@@ -20,7 +26,7 @@ const page = await servePage(`import './layout/entry.tsx';`);
 
 await clearShots('layout-');
 const results = await runInBrowsers(
-  VIEWPORTS,
+  JOBS,
   async (browser, viewport) => {
     const size = `${viewport.width}x${viewport.height}`;
     const found = [];
@@ -34,7 +40,8 @@ const results = await runInBrowsers(
     if ((await browser.evaluate('window.qa.isTouchDevice()')) !== viewport.touch) {
       throw new Error('touch emulation is not in effect');
     }
-    for (const state of await browser.evaluate('window.qa.names')) {
+    const states = await browser.evaluate('window.qa.names');
+    for (const state of states.filter((_, i) => i % PARTS === viewport.part)) {
       await browser.evaluate(`window.qa.open('${state}', ${viewport.touch})`);
       let shot = false;
       for (;;) {
@@ -54,7 +61,7 @@ const results = await runInBrowsers(
       }
     }
     let actions = 0;
-    if (viewport.interact) {
+    if (viewport.interact && viewport.part === 0) {
       const result = await browser.evaluate('window.qa.interact()');
       actions = result.checks;
       for (const text of result.failures) {

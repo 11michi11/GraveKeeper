@@ -289,11 +289,12 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  /* #ui-root already keeps clear of the camera cutout: only what is missing to the usual gap. */
   padding:
-    max(calc(10 * var(--u)), env(safe-area-inset-top))
-    max(calc(12 * var(--u)), env(safe-area-inset-right))
-    max(calc(10 * var(--u)), env(safe-area-inset-bottom))
-    max(calc(12 * var(--u)), env(safe-area-inset-left));
+    max(0px, calc(10 * var(--u) - env(safe-area-inset-top)))
+    max(0px, calc(12 * var(--u) - env(safe-area-inset-right)))
+    max(0px, calc(10 * var(--u) - env(safe-area-inset-bottom)))
+    max(0px, calc(12 * var(--u) - env(safe-area-inset-left)));
 }
 
 .hud-top {
@@ -875,9 +876,13 @@ body {
   pointer-events: none;
 }
 
-/* Fixed, so it also covers the areas beside a camera cutout; the padding keeps the card clear. */
+/*
+ * Fixed, so it also covers the areas beside a camera cutout; the padding keeps the card clear.
+ * Both sides get the larger inset: the card stays centred, and clear of rounded screen corners.
+ */
 .dialog-backdrop {
   --pad: calc(16 * var(--u));
+  --side: max(env(safe-area-inset-left), env(safe-area-inset-right));
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -887,9 +892,8 @@ body {
   justify-content: center;
   background: rgba(8, 9, 14, 0.72);
   padding: calc(var(--pad) + env(safe-area-inset-top))
-    calc(var(--pad) + env(safe-area-inset-right))
-    calc(var(--pad) + env(safe-area-inset-bottom))
-    calc(var(--pad) + env(safe-area-inset-left));
+    calc(var(--pad) + var(--side))
+    calc(var(--pad) + env(safe-area-inset-bottom));
 }
 
 .dialog-card {
@@ -1860,10 +1864,10 @@ button.item-slot:hover {
 @media (max-height: 440px), (max-width: 900px) and (max-height: 500px) {
   .hud-layer {
     padding:
-      max(6px, env(safe-area-inset-top))
-      max(8px, env(safe-area-inset-right))
-      max(6px, env(safe-area-inset-bottom))
-      max(8px, env(safe-area-inset-left));
+      max(0px, calc(6px - env(safe-area-inset-top)))
+      max(0px, calc(8px - env(safe-area-inset-right)))
+      max(0px, calc(6px - env(safe-area-inset-bottom)))
+      max(0px, calc(8px - env(safe-area-inset-left)));
   }
 
   /* Without room for one row, the first buttons move below; Keeper and the menu keep the corner. */
@@ -1873,6 +1877,37 @@ button.item-slot:hover {
 
   .hud-top-left {
     flex: none;
+  }
+
+  /* Messages use the free space between the two groups; if it is too narrow, the row below. */
+  .hud-top .toast-area {
+    position: relative;
+    flex: 1 1 0;
+    align-self: stretch;
+    top: 0;
+    left: 0;
+    transform: none;
+    min-width: 0;
+    margin-left: calc(-10 * var(--u));
+    container-type: inline-size;
+  }
+
+  .hud-top .toast {
+    width: fit-content;
+    margin: 0 auto;
+    padding: 5px 8px;
+    font-size: 12px;
+    text-wrap: balance;
+  }
+
+  @container (max-width: 169px) {
+    .hud-top .toast {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 50%;
+      width: max-content;
+      transform: translateX(-50%);
+    }
   }
 
   .hud-top-right {
@@ -2178,8 +2213,8 @@ button.item-slot:hover {
 /* Targeting on touch: beside the centred skill bar, also on the narrowest screen. */
 .target-buttons {
   position: absolute;
-  right: max(6px, env(safe-area-inset-right));
-  bottom: max(6px, env(safe-area-inset-bottom));
+  right: max(0px, calc(6px - env(safe-area-inset-right)));
+  bottom: max(0px, calc(6px - env(safe-area-inset-bottom)));
   display: flex;
   flex-direction: column;
   gap: calc(10 * var(--u));

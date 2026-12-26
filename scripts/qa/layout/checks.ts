@@ -10,6 +10,7 @@ const HUD_GROUPS = [
   '.phase-row',
   '.hud-resources',
   '.hud-top-right',
+  '.toast',
   '.dev-zone-panel',
   '.build-hint-pill',
   '.vitals-group',
@@ -44,6 +45,9 @@ function outside(inner: DOMRect, outer: { left: number; top: number; right: numb
 }
 
 const screenRect = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+
+/** The widest gap between the HUD and the free part of the screen, which starts beside the camera. */
+const MAX_LEFT_GAP_PX = 30;
 
 /** Text wider or taller than its box, or sticking out of its button. */
 function textOverflow(root: Element): Problem[] {
@@ -84,7 +88,12 @@ export function checkDialog(isTouch: boolean): Problem[] {
   const problems: Problem[] = [];
 
   for (const each of backdrops) {
-    const over = outside(each.querySelector('.dialog-card')!.getBoundingClientRect(), screenRect());
+    const rect = each.querySelector('.dialog-card')!.getBoundingClientRect();
+    const shift = Math.abs(rect.left - (innerWidth - rect.right));
+    if (shift > 1) {
+      problems.push({ rule: 'off-screen', text: `dialog is ${Math.round(shift)} px off centre` });
+    }
+    const over = outside(rect, screenRect());
     if (over > 0.5) {
       problems.push({ rule: 'off-screen', text: `dialog is ${Math.ceil(over)} px off the screen` });
     }
@@ -116,7 +125,7 @@ export function checkDialog(isTouch: boolean): Problem[] {
 
 /** What a group really covers: its box can be stretched far past its content. */
 function contentRect(group: Element): DOMRect | null {
-  const parts = group.matches('.build-hint-pill') ? [group] : [...group.children];
+  const parts = group.matches('.build-hint-pill, .toast') ? [group] : [...group.children];
   const rects = parts.filter(isShown).map((part) => part.getBoundingClientRect());
   if (rects.length === 0) return null;
   const left = Math.min(...rects.map((r) => r.left));
@@ -155,5 +164,10 @@ export function checkHud(): Problem[] {
       }
     }
   });
+  const freeLeft = parseFloat(getComputedStyle(document.getElementById('ui-root')!).paddingLeft);
+  const gap = groups.find(({ selector }) => selector === '.phase-row')!.rect.left - freeLeft;
+  if (gap < 0 || gap > MAX_LEFT_GAP_PX) {
+    problems.push({ rule: 'off-screen', text: `top left group is ${Math.round(gap)} px from the edge` });
+  }
   return [...problems, ...textOverflow(hud), ...missingImages(hud)];
 }

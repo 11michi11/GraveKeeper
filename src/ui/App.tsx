@@ -4,6 +4,7 @@ import { Dialogs } from './components/Dialogs';
 import { HudOverlay } from './components/HudOverlay';
 import { RotateOverlay } from './components/RotateOverlay';
 import { TitleScreen } from './components/TitleScreen';
+import { ToastArea } from './components/ToastArea';
 
 interface AppProps {
   bridge: GameBridge;
@@ -97,7 +98,10 @@ export function App({ bridge }: AppProps) {
   return (
     <div class="ui-overlay">
       {state.screen === 'title' && <TitleScreen state={state} bridge={bridge} />}
-      {state.screen === 'playing' && <HudOverlay hud={state.hud} bridge={bridge} />}
+      {state.screen === 'playing' && (
+        <HudOverlay hud={state.hud} toasts={state.toasts} bridge={bridge} />
+      )}
+      {state.screen !== 'playing' && <ToastArea toasts={state.toasts} />}
       <Dialogs state={state} bridge={bridge} />
       {needsLandscape && <RotateOverlay />}
     </div>

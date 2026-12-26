@@ -151,7 +151,7 @@ export async function launchChrome() {
     /** Uncaught page errors since the last `open`. */
     errors,
     evaluate,
-    async open(url, { width, height, touch = false }) {
+    async open(url, { width, height, touch = false, cutout = 0 }) {
       await send('Emulation.setDeviceMetricsOverride', {
         width,
         height,
@@ -159,6 +159,8 @@ export async function launchChrome() {
         mobile: touch,
       });
       await send('Emulation.setTouchEmulationEnabled', { enabled: touch });
+      // A camera beside the picture, as on a phone held sideways.
+      await send('Emulation.setSafeAreaInsetsOverride', { insets: { left: cutout, leftMax: cutout } });
       errors.length = 0;
       // The blank page first, so `ready` below cannot see the previous one.
       await send('Page.navigate', { url: 'about:blank' });

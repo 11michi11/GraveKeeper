@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { GameBridge, HudSnapshot } from '../../bridge';
+import type { BridgeState, GameBridge, HudSnapshot } from '../../bridge';
 import { SKILLS, type DefenseType, type LightingMood } from '../../data';
 import {
   isDocumentFullscreen,
@@ -10,6 +10,7 @@ import {
 import { ItemIcon } from './ItemIcon';
 import { onPress } from './onPress';
 import { TargetingButtons } from './TargetingButtons';
+import { ToastArea } from './ToastArea';
 
 interface HudOverlayProps {
   hud: HudSnapshot;
@@ -138,7 +139,11 @@ function DevPerfControls({ hud, bridge }: HudOverlayProps) {
   );
 }
 
-export function HudOverlay({ hud, bridge }: HudOverlayProps) {
+export function HudOverlay({
+  hud,
+  toasts,
+  bridge,
+}: HudOverlayProps & { toasts: BridgeState['toasts'] }) {
   const [fullscreenSupported] = useState(() => isFullscreenSupported());
   const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
   const [isCompactViewport, setIsCompactViewport] = useState(() => readCompactViewport());
@@ -217,6 +222,8 @@ export function HudOverlay({ hud, bridge }: HudOverlayProps) {
             </div>
           </div>
         </div>
+
+        <ToastArea toasts={toasts} />
 
         <div class="hud-top-right">
           {/* TEMPORARY QA: collapsible Debug toggle on mobile */}

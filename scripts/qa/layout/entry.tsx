@@ -14,6 +14,9 @@ interface View {
   shot?: string;
 }
 
+/** 45 characters, the limit for messages. */
+const LONGEST_MESSAGE = 'Your bag is full, so the Spade was sold here.';
+
 const bridge = new GameBridge();
 const dialogs = dialogStates();
 const huds = hudStates();
@@ -157,8 +160,10 @@ async function* walk(name: string, isTouch: boolean): AsyncGenerator<View> {
   const hud = huds[name];
   if (hud) {
     bridge.updateHud({ ...baseHud(), inputMode: isTouch ? 'touch' : 'desktop', ...hud });
+    bridge.pushToast(LONGEST_MESSAGE);
     await settle();
     yield { view: 'shown', problems: checkHud() };
+    for (const { id } of bridge.getState().toasts) bridge.dismissToast(id);
     return;
   }
   bridge.updateHud({ ...baseHud(), inputMode: isTouch ? 'touch' : 'desktop' });

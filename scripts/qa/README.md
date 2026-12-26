@@ -5,7 +5,7 @@ Chrome, Chromium or Edge is found in the usual places; otherwise set `CHROME_PAT
 
 | Command | What it checks |
 | --- | --- |
-| `npm run qa:layout` | The real Preact UI with sample states: every dialog, tab, gear slot, item and the HUD, at 568x320, 667x331, 832x354 (touch), 1280x720 and 3440x1277. |
+| `npm run qa:layout` | The real Preact UI with sample states: every dialog, tab, gear slot, item and the HUD, at 568x320, 667x331, 832x354 (touch), 832x355 (touch, with a camera cutout on the left), 1280x720 and 3440x1277. |
 | `npm run qa:layout -- --shots` | The same, and saves a picture of every state, not only failing ones. |
 | `npm run qa:sim` | All scenarios: the real game, stepped frame by frame with fixed random numbers. |
 | `npm run qa:sim -- guns bodies` | Only those scenarios. |
@@ -17,8 +17,8 @@ styles, combat, input or shop rules. They do not check balance, art or how the g
 
 - `FAIL <state>: <problem> [sizes] (first: <tab › item>)`: see `qa-shots/layout-<size>-<state>.png`
   (the first failing view of that state). Rules: dialog off the screen; anything but a long list
-  scrolls; text does not fit; a dialog button under 40 px on touch sizes; HUD groups overlap or leave
-  the screen.
+  scrolls; text does not fit; a dialog button under 40 px on touch sizes; HUD groups or the message overlap or
+  leave the screen; the HUD starts too far from the left edge; a dialog is off centre.
 - `FAIL <scenario>: <what should hold> (got …)`: see `sim/scenarios/<scenario>.ts`; the screen at
   the end is in `qa-shots/sim-<scenario>-failure.png`. `crashed:` usually means a scene internal used
   by a scenario was renamed.

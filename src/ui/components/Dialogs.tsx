@@ -308,18 +308,10 @@ function GameOverDialog({
 }
 
 export function Dialogs({ state, bridge }: DialogsProps) {
-  const { activeDialog, settings, toasts } = state;
+  const { activeDialog, settings } = state;
 
   return (
     <>
-      {toasts[0] && (
-        <div class="toast-area" aria-live="polite">
-          <div key={toasts[0].id} class={`toast toast-${toasts[0].tone}`}>
-            {toasts[0].text}
-          </div>
-        </div>
-      )}
-
       {activeDialog?.kind === 'funeral' && (
         <FuneralDialog
           key={`${activeDialog.plotId}:${activeDialog.tileX}:${activeDialog.tileY}`}
